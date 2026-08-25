@@ -1,5 +1,7 @@
 #pragma once
 
+#include <qstring.h>
+
 #include "settings/objectnode.hpp"
 #include "common.hpp"
 #include "enums.hpp"
@@ -21,6 +23,7 @@ class LockConfig : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(bool, triggerFaceAuthOnWake, true)
     CONFIG_PROPERTY(bool, hideNotifs, false)
     CONFIG_GLOBAL_PROPERTY(bool, enableSessionControls, false)
+    CONFIG_PROPERTY(QString, pfpShape, QStringLiteral("ClamShell"))
 };
 
 } // namespace caelestia::shell::config

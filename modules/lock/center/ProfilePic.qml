@@ -16,9 +16,21 @@ Item {
     required property int centerWidth
     readonly property color bgColour: Colours.tPalette.surfaceContainerHighest
 
+    function resolveShape(name: string): int {
+        if (!name)
+            return MaterialShape.ClamShell;
+
+        if (name !== "Custom" && typeof MaterialShape[name] === "number" && MaterialShape[name] >= 0)
+            return MaterialShape[name];
+
+        console.warn(`[ProfilePic] Unknown shape "${name}", falling back to ClamShell`);
+        return MaterialShape.ClamShell;
+    }
+
     implicitWidth: Math.round(centerWidth * 0.7)
     implicitHeight: {
-        CUtils.dependency(shape.height); // Force update when shape height changes
+        CUtils.dependency(shape.height);
+        CUtils.dependency(shape.shape); // Force update when shape changes
         return shape.pathBounds().height;
     }
 
@@ -28,7 +40,7 @@ Item {
         anchors.centerIn: parent
         implicitSize: root.implicitWidth
 
-        shape: MaterialShape.ClamShell
+        shape: root.resolveShape(Config.lock.pfpShape)
         color: Qt.alpha(root.bgColour, 1)
         opacity: root.bgColour.a
         layer.enabled: true

@@ -804,7 +804,8 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
         "maxFaceAuthTries": 3,
         "triggerFaceAuthOnWake": true,
         "hideNotifs": false,
-        "enableSessionControls": true
+        "enableSessionControls": true,
+        "pfpShape": "ClamShell"
     },
     "nexus": {
         "wallpapersPerRow": 4,
