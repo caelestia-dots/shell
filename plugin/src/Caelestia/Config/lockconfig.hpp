@@ -8,6 +8,8 @@
 
 namespace caelestia::shell::config {
 
+using Qt::StringLiterals::operator""_s;
+
 class LockConfig : public settings::ObjectNode {
     CONFIG_NODE(LockConfig, settings::ObjectNode)
 
@@ -23,7 +25,7 @@ class LockConfig : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(bool, triggerFaceAuthOnWake, true)
     CONFIG_PROPERTY(bool, hideNotifs, false)
     CONFIG_GLOBAL_PROPERTY(bool, enableSessionControls, false)
-    CONFIG_PROPERTY(QString, pfpShape, QStringLiteral("ClamShell"))
+    CONFIG_PROPERTY(QString, pfpShape, u"ClamShell"_s)
 };
 
 } // namespace caelestia::shell::config
