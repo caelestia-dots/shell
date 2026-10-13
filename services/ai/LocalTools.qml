@@ -1,6 +1,7 @@
 import Quickshell
 import QtQuick
 import Quickshell.Services.UPower
+import Quickshell.Bluetooth
 import qs.services
 import qs.modules.launcher.services
 
@@ -101,6 +102,82 @@ QtObject {
                     const b = UPower.displayDevice;
                     return [`Focused window: ${t ? `${t.title} (${t.lastIpcObject?.class ?? "?"})` : "none"}`, b.isLaptopBattery ? `Battery: ${Math.round(b.percentage * 100)}%${UPower.onBattery ? " (discharging)" : " (charging)"}` : "Battery: none (desktop)", `Network: ${Nmcli.isConnected ? "connected" : "offline"}`].join("\n");
                 }
+            },
+            "media_control": {
+                description: "Control the music/video player: play, pause, next or previous",
+                params: {action: {type: "string", description: "play, pause, next or previous"}},
+                required: ["action"],
+                run: a => {
+                    const p = Players.active;
+                    if (!p)
+                        return "No media player is running";
+                    if (a.action === "play")
+                        p.play();
+                    else if (a.action === "pause")
+                        p.pause();
+                    else if (a.action === "next")
+                        p.next();
+                    else if (a.action === "previous")
+                        p.previous();
+                    else
+                        return "Unknown action " + a.action;
+                    return `${a.action} on ${p.trackTitle || Players.getIdentity(p)}`;
+                }
+            },
+            "lock_screen": {
+                description: "Lock the screen",
+                confirm: true,
+                run: () => {
+                    Quickshell.execDetached(["qs", "-c", "caelestia", "ipc", "call", "lock", "lock"]);
+                    return "Screen locked";
+                }
+            },
+            "toggle_dnd": {
+                description: "Turn Do Not Disturb (silence notifications) on or off",
+                params: {enabled: {type: "boolean", description: "true to silence notifications"}},
+                required: ["enabled"],
+                run: a => {
+                    Notifs.dnd = !!a.enabled;
+                    return "Do Not Disturb " + (a.enabled ? "on" : "off");
+                }
+            },
+            "toggle_bluetooth": {
+                description: "Turn Bluetooth on or off",
+                confirm: true,
+                params: {enabled: {type: "boolean", description: "true to turn on"}},
+                required: ["enabled"],
+                run: a => {
+                    const ad = Bluetooth.defaultAdapter; // qmllint disable unresolved-type
+                    if (!ad)
+                        return "No Bluetooth adapter";
+                    ad.enabled = !!a.enabled;
+                    return "Bluetooth " + (a.enabled ? "on" : "off");
+                }
+            },
+            "set_timer": {
+                description: "Notify the user after a number of minutes (a quick reminder timer)",
+                params: {minutes: {type: "number", description: "Minutes from now"}, label: {type: "string", description: "What the timer is for"}},
+                required: ["minutes"],
+                run: a => {
+                    const m = Math.max(0.1, Number(a.minutes));
+                    Quickshell.execDetached(["sh", "-c", "sleep \"$1\"; notify-send -u critical Timer \"$2\"", "_", String(Math.round(m * 60)), a.label || "Time is up"]);
+                    return `Timer set for ${m} minutes`;
+                }
+            },
+            "take_note": {
+                description: "Save a quick note to ~/Documents/coco-notes.md",
+                params: {text: {type: "string", description: "Note text"}},
+                required: ["text"],
+                run: a => {
+                    Quickshell.execDetached(["sh", "-c", "mkdir -p ~/Documents && printf '%s  %s\\n' \"$(date '+%F %R')\" \"$1\" >> ~/Documents/coco-notes.md", "_", a.text]);
+                    return "Note saved";
+                }
+            },
+            "remember": {
+                description: "Remember a lasting fact about the user (name, preferences, projects) for future chats. Use when the user asks you to remember something.",
+                params: {fact: {type: "string", description: "The fact, as a short sentence"}},
+                required: ["fact"],
+                run: a => Ai.remember(a.fact)
             },
             "read_clipboard": {
                 description: "Read the user's clipboard text",

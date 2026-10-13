@@ -17,7 +17,7 @@ Item {
     property color eye: "#FFFFFF"
     property color accent: "#B3261E"
 
-    // transient reaction: "" | "happy" | "annoyed" | "dizzy" | "love"
+    // transient reaction: "" | "happy" | "annoyed" | "dizzy" | "love" | "confused"
     property string emote: ""
     // "" | cap | bow | shades | crown | pumpkin | santa | party | wizard | catears | halo | headphones | tophat | flower
     property string outfit: ""
@@ -116,6 +116,14 @@ Item {
         hop.restart();
         rollAnim.restart();
         sparkAnim.restart();
+    }
+
+    function confuse(): void {
+        Qt.callLater(() => {
+            emote = "confused";
+            emoteTimer.interval = 2400;
+            emoteTimer.restart();
+        });
     }
 
     function poke(): void {
@@ -612,6 +620,7 @@ Item {
                         readonly property bool dizzy: root.emote === "dizzy"
                         readonly property bool annoyed: root.emote === "annoyed"
                         readonly property bool love: root.emote === "love"
+                        readonly property bool confused: root.emote === "confused"
 
                         width: 10
                         height: 16
@@ -620,7 +629,7 @@ Item {
                         Rectangle {
                             visible: !eyeSlot.happy && !eyeSlot.dizzy && !eyeSlot.love
                             width: root.waiting || root.failing ? 10 : 8
-                            height: root.sleeping ? 2.5 : root.yawning || root.failing ? 3 : eyeSlot.annoyed ? 4 : Math.max(2.5, (root.waiting ? 15 : root.worried ? 14 : root.tired ? 6 : 11) * root.blink)
+                            height: root.sleeping ? 2.5 : root.yawning || root.failing ? 3 : eyeSlot.annoyed || (eyeSlot.confused && eyeSlot.index === 1) ? 4 : eyeSlot.confused ? 14 : Math.max(2.5, (root.waiting ? 15 : root.worried ? 14 : root.tired ? 6 : 11) * root.blink)
                             radius: Math.min(width, height) / 2
                             gradient: Gradient {
                                 GradientStop {
@@ -723,6 +732,16 @@ Item {
                 }
             }
 
+            Text {
+                visible: root.emote === "confused"
+                x: parent.width / 2 + 16
+                y: -4
+                text: "?"
+                color: root.eye
+                font.pixelSize: 15
+                font.bold: true
+            }
+
             // mouth
             Rectangle {
                 readonly property bool ring: root.waiting || root.yawning || root.emote === "dizzy"
@@ -737,7 +756,7 @@ Item {
                         return 12;
                     if (root.emote === "love")
                         return 11;
-                    if (root.emote === "dizzy" || root.emote === "annoyed" || root.failing)
+                    if (root.emote === "dizzy" || root.emote === "annoyed" || root.emote === "confused" || root.failing)
                         return 9;
                     return root.waiting ? 8 : root.working ? 6 : 10;
                 }
@@ -746,11 +765,12 @@ Item {
                         return 11;
                     if (root.emote === "happy" || root.emote === "love" || root.emote === "dizzy")
                         return 6;
-                    if (root.emote === "annoyed" || root.failing)
+                    if (root.emote === "annoyed" || root.emote === "confused" || root.failing)
                         return 2.5;
                     return root.waiting ? 8 : root.working ? 6 : 3.5;
                 }
                 radius: Math.min(width, height) / 2
+                rotation: root.emote === "confused" ? -12 : 0
                 color: ring ? "transparent" : root.eye
                 border.width: ring ? 2 : 0
                 border.color: root.eye

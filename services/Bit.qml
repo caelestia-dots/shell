@@ -65,6 +65,7 @@ Singleton {
 
     property bool askOpen: false
     property string lastHabitNudge: ""
+    property string lastBriefing: ""
     property double lastMusicCheer: 0
     property var lastNotif: null
 
@@ -264,8 +265,24 @@ Singleton {
                 return;
             if (/download/i.test(n.summary) && /complete|finish|done/i.test(`${n.summary} ${n.body}`))
                 root.reacted(Tr.tr("Your download is finished!"), true);
+            else if (/telegram|discord|whatsapp|signal|element|slack|fractal|thunderbird|geary|kdeconnect|messag/i.test(n.appName) && n.body.length > 0)
+                root.announce(Tr.tr("%1 sent a message.").arg(n.summary || n.appName), `Draft a short, friendly reply to this message and give two options.\n\nFrom: ${n.summary}\n${n.body}`);
             else if (n.body.length > 200)
                 root.announce(Tr.tr("Long message from %1.").arg(n.appName || n.summary), `Summarize this notification in two lines.\n\n${n.summary}\n${n.body}`);
+        }
+    }
+
+    Timer {
+        interval: 60 * 1000
+        running: root.desktop && root.remind && root.loaded
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            const today = Habits.isoDate(new Date());
+            if (Time.hours >= 5 && Time.hours < 12 && root.lastBriefing !== today && root.announce(Tr.tr("Good morning! Want your briefing for today?"), "/briefing")) {
+                root.lastBriefing = today;
+                root.save();
+            }
         }
     }
 
@@ -308,6 +325,7 @@ Singleton {
                     walk: root.walk,
                     talk: root.talk,
                     remind: root.remind,
+                    lastBriefing: root.lastBriefing,
                     deskX: root.deskX,
                     deskY: root.deskY
                 }));
@@ -328,6 +346,7 @@ Singleton {
                 root.walk = d.walk !== false;
                 root.talk = d.talk !== false;
                 root.remind = d.remind !== false;
+                root.lastBriefing = String(d.lastBriefing ?? "");
                 root.deskX = Number(d.deskX ?? -1);
                 root.deskY = Number(d.deskY ?? -1);
             } catch (e) {

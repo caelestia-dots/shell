@@ -23,6 +23,9 @@ Coco is the mascot in `modules/dashboard/dash/Mascot.qml`, drawn for a 64x64 box
 - Task and calendar reminders are spoken by Coco (`Bit.announce`), falling back to a notification when quiet or Coco is off
 - Proactive help: due tasks, calendar events and notifications with a long body offer help; tap the bubble and Coco starts on it
 - Warns when Claude usage is almost full
+- Morning briefing offer (first time after 05:00 each day); tap it and Coco summarizes events, tasks, habits and weather
+- Messages from chat apps (Telegram, Discord, WhatsApp, Signal, Slack, mail...) offer a drafted reply
+- Looks confused (`?` and a lopsided face) when an AI request fails
 
 ### Quick-ask (`QuickAsk.qml`)
 - Right-click Coco, type a question, the answer shows in the bubble even in quiet mode
@@ -38,19 +41,25 @@ Coco is the mascot in `modules/dashboard/dash/Mascot.qml`, drawn for a 64x64 box
 - Attach files or images: drop them on the chat, `/attach [path]`, `/paste` for the clipboard image, `/screenshot`
 - Empty screen has starter prompts and clipboard chips (explain, translate, summarize what you copied)
 - Personas (`/persona`): coder, tutor, brief, translator, editor
+- Memory: `/remember`, `/memory`, `/forget`; facts live in `coco-memory.json` and go into every chat; the AI can save facts itself
+- Voice: mic button (or the voice shortcut) records, transcribes with whisper and sends
+- History panel has a search box over all saved chats (also `/search`)
+- Cost readout in the header and `/tokens`; set the price per model with `/price [input] [output]`
+- `/briefing` sends today's events, tasks, habits and weather for a summary
 - Routines (`/routine`): named lists of commands saved in `coco-routines.json`, run with `/name`; `/focus` ships as a default
 
 ### Slash commands
-`/clear` `/stop` `/retry` `/undo` `/summary` `/model` `/temp` `/tool` `/key` `/prompt` `/system` `/persona` `/tokens` `/copy` `/screenshot` `/attach` `/paste` `/todo` `/pomodoro` `/volume` `/brightness` `/open` `/wifi` `/routine` `/save` `/load` `/rename` `/delete` `/chats` `/export` `/help`
+`/clear` `/stop` `/remember` `/memory` `/forget` `/briefing` `/search` `/price` `/retry` `/undo` `/summary` `/model` `/temp` `/tool` `/key` `/prompt` `/system` `/persona` `/tokens` `/copy` `/screenshot` `/attach` `/paste` `/todo` `/pomodoro` `/volume` `/brightness` `/open` `/wifi` `/routine` `/save` `/load` `/rename` `/delete` `/chats` `/export` `/help`
 
 ### Tools the AI can call (`services/ai/LocalTools.qml`)
-- Run without asking: `add_todo`, `list_todos`, `get_upcoming_events`, `set_volume`, `set_brightness`, `read_clipboard`, `notify`, `pomodoro`, `get_system_status`
-- Ask for Allow/Deny first: `open_app`, `set_wifi`, `add_event` (Google Calendar), `run_shell_command`
+- Run without asking: `add_todo`, `list_todos`, `get_upcoming_events`, `set_volume`, `set_brightness`, `read_clipboard`, `notify`, `pomodoro`, `get_system_status`, `media_control`, `toggle_dnd`, `set_timer`, `take_note`, `remember`
+- Ask for Allow/Deny first: `open_app`, `set_wifi`, `toggle_bluetooth`, `lock_screen`, `add_event` (Google Calendar), `run_shell_command`
 
 ## Not done
-- Voice input (a `Voice.qml` service exists but is not wired to the chat)
-- Extra mascot expressions (happy, confused) need new art in `Mascot.qml`
-- Cost readout (no per-model pricing data); CPU and RAM tools (need an always-on service)
+- `search_files` tool: tools answer synchronously, so file search goes through `run_shell_command` (asks first)
+- Cost needs a price you set per model; no built-in price table
+- Reply drafts only copy-paste; Coco can't send the reply itself
+- Interactions added in the last batch (mic, history search, drafts, briefing offer, confused face) were loaded but not clicked through
 
 ## Skip
 Anything that needs a new background service (screen-watching, voice). The cost is high and the payoff is low.

@@ -151,6 +151,14 @@ Item {
         }
 
         Connections {
+            target: Ai
+
+            function onFailed(): void {
+                mascot.confuse();
+            }
+        }
+
+        Connections {
             target: Pomodoro
 
             function onFocusChanged(): void {
@@ -367,7 +375,8 @@ Item {
                     onClicked: {
                         bubble.shown = false;
                         if (Bit.suggestion) {
-                            Ai.sendUserMessage(Bit.suggestion);
+                            if (!Ai.runCommand(Bit.suggestion))
+                                Ai.sendUserMessage(Bit.suggestion);
                             Bit.suggestion = "";
                         }
                         ShellState.forActive().aiChat = true;

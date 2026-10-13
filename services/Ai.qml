@@ -31,6 +31,7 @@ Singleton {
     readonly property string apiKeyEnvVarName: "API_KEY"
 
     signal responseFinished()
+    signal failed()
     signal messageUpdated(string messageId)
     signal messagesChanged()
 
@@ -69,8 +70,14 @@ Singleton {
         })
     readonly property bool busy: requester.running || commandExecutionProc.running
     property bool awaiting: false
+    property var memory: []
+    // price per 1M tokens {input, output}, keyed by model id; set with /price
+    property var prices: ({})
+    property real sessionCost: 0
+    readonly property var price: prices[currentModelId] ?? null
+    property list<var> searchHits: []
     property string systemPrompt: {
-        let prompt = (root.promptOverride || (GlobalConfig.ai?.systemPrompt ?? "")) + (root.personas[root.persona] ? "\n\n" + root.personas[root.persona] : "");
+        let prompt = (root.promptOverride || (GlobalConfig.ai?.systemPrompt ?? "")) + (root.personas[root.persona] ? "\n\n" + root.personas[root.persona] : "") + (root.memory.length ? "\n\nThings you know about the user (use them when relevant):\n- " + root.memory.join("\n- ") : "");
         for (let key in root.promptSubstitutions) {
             // prompt = prompt.replaceAll(key, root.promptSubstitutions[key]);
             // QML/JS doesn't support replaceAll, so use split/join
@@ -867,6 +874,7 @@ Singleton {
         root.tokenCount.input = -1;
         root.tokenCount.output = -1;
         root.tokenCount.total = -1;
+        root.sessionCost = 0;
     }
 
     FileView {
@@ -880,6 +888,8 @@ Singleton {
         property ApiStrategy currentStrategy
 
         function markDone() {
+            if (!requester.message.done && root.price && root.tokenCount.input >= 0)
+                root.sessionCost += (root.tokenCount.input * root.price.input + Math.max(0, root.tokenCount.output) * root.price.output) / 1e6;
             requester.message.doneAt = Date.now();
             requester.message.done = true;
             root.messageUpdated(requester.message.id);
@@ -1017,6 +1027,9 @@ Singleton {
                 requester.markDone();
             }
 
+            if (exitCode !== 0 || requester.message.content.trim() === "")
+                root.failed();
+
             // Handle error responses
             if (requester.message.content.includes("API key not valid") || requester.message.content.includes("invalid x-api-key")) {
                 root.addApiKeyAdvice(models[requester.message.model]);
@@ -1058,6 +1071,12 @@ Singleton {
         {name: "open", hint: "[app]", desc: "launch an app"},
         {name: "wifi", hint: "[on|off]", desc: "turn Wi-Fi on or off"},
         {name: "routine", hint: "[name | add name step; step | rm name]", desc: "run or edit routines (a routine is a list of commands, run it with /name)"},
+        {name: "remember", hint: "[fact]", desc: "teach Coco a fact about you (kept across chats)"},
+        {name: "forget", hint: "[number | all]", desc: "forget a remembered fact"},
+        {name: "memory", hint: "", desc: "list what Coco remembers"},
+        {name: "briefing", hint: "", desc: "summary of today: events, tasks, habits and weather"},
+        {name: "search", hint: "[text]", desc: "search your saved chats"},
+        {name: "price", hint: "[input output]", desc: "set the price per 1M tokens for the current model, for the cost readout"},
         {name: "persona", hint: "[name]", desc: "switch personality (coder, tutor, brief, translator, editor, off)"},
         {name: "retry", hint: "", desc: "regenerate the last reply"},
         {name: "undo", hint: "", desc: "remove the last exchange"},
@@ -1100,6 +1119,75 @@ Singleton {
             } catch (e) {
                 console.log("[AI] Could not read routines: ", e);
             }
+        }
+    }
+
+    FileView {
+        id: memoryFile
+
+        printErrors: false
+        path: `${Paths.data}/coco-memory.json`
+        onLoaded: {
+            try {
+                root.memory = JSON.parse(text());
+            } catch (e) {
+                console.log("[AI] Could not read memory: ", e);
+            }
+        }
+    }
+
+    FileView {
+        id: priceFile
+
+        printErrors: false
+        path: `${Paths.data}/coco-prices.json`
+        onLoaded: {
+            try {
+                root.prices = JSON.parse(text());
+            } catch (e) {
+                console.log("[AI] Could not read prices: ", e);
+            }
+        }
+    }
+
+    function remember(fact: string): string {
+        const f = fact.trim();
+        if (!f)
+            return qsTr("Nothing to remember");
+        if (!root.memory.includes(f)) {
+            root.memory = [...root.memory, f];
+            memoryFile.setText(JSON.stringify(root.memory));
+        }
+        return qsTr("Remembered: %1").arg(f);
+    }
+
+    function briefingPrompt(): string {
+        const today = Habits.isoDate(new Date());
+        const todos = Todos.items.filter(i => !i.done).map(i => `- ${i.text}${i.dueDate ? " (due " + i.dueDate + " " + i.dueTime + ")" : ""}`);
+        const habits = Habits.habits.filter(h => !Habits.isDone(h.id, today)).map(h => `- ${h.text}`);
+        const events = GCalendar.upcoming.map(e => `- ${GCalendar.formatEventTime(e)} ${e.summary}`);
+        return `Give me a short, friendly briefing for today (${DateTimeInfo.collapsedCalendarFormat}). Two or three lines, then a suggestion for what to start with.\n\nWeather: ${Weather.description}, ${Weather.temp}\nEvents:\n${events.join("\n") || "none"}\nOpen tasks:\n${todos.join("\n") || "none"}\nHabits not done yet:\n${habits.join("\n") || "none"}`;
+    }
+
+    function searchChats(q: string): void {
+        const t = q.trim();
+        if (!t) {
+            root.searchHits = [];
+            return;
+        }
+        searchProc.query = t;
+        searchProc.running = false;
+        searchProc.running = true;
+    }
+
+    Process {
+        id: searchProc
+
+        property string query: ""
+
+        command: ["grep", "-rliF", "--include=*.json", "--", query, Paths.aiChats]
+        stdout: StdioCollector {
+            onStreamFinished: root.searchHits = text.split("\n").filter(l => l.length)
         }
     }
 
@@ -1153,6 +1241,39 @@ Singleton {
         case "stop":
             root.stop();
             break;
+        case "remember":
+            say(root.remember(arg));
+            break;
+        case "memory":
+            say(root.memory.length ? qsTr("I remember:\n%1").arg(root.memory.map((m, i) => `${i + 1}. ${m}`).join("\n")) : qsTr("I don't remember anything yet. Try /remember [fact]"));
+            break;
+        case "forget": {
+            if (arg === "all")
+                root.memory = [];
+            else if (/^\d+$/.test(arg) && root.memory[Number(arg) - 1] !== undefined)
+                root.memory = root.memory.filter((m, i) => i !== Number(arg) - 1);
+            else return say(qsTr("Usage: /forget [number | all] (see /memory)")), true;
+            memoryFile.setText(JSON.stringify(root.memory));
+            say(qsTr("Forgotten"));
+            break;
+        }
+        case "briefing":
+            root.sendUserMessage(root.briefingPrompt());
+            break;
+        case "search":
+            if (!arg) return say(qsTr("Usage: /search [text]")), true;
+            root.searchChats(arg);
+            say(qsTr("Searching your chats for \"%1\"; open the history panel to see the matches").arg(arg));
+            break;
+        case "price": {
+            const [pin, pout] = rest.map(Number);
+            if (!(pin >= 0) || !(pout >= 0) || rest.length < 2)
+                return say(root.price ? qsTr("Price for %1: $%2 in, $%3 out per 1M tokens. Change it with /price [input] [output]").arg(root.currentModelId).arg(root.price.input).arg(root.price.output) : qsTr("Usage: /price [input] [output], dollars per 1M tokens for the current model")), true;
+            root.prices = Object.assign({}, root.prices, {[root.currentModelId]: {input: pin, output: pout}});
+            priceFile.setText(JSON.stringify(root.prices));
+            say(qsTr("Price saved for %1").arg(root.currentModelId));
+            break;
+        }
         case "persona":
             if (!arg) say(qsTr("Persona: %1\n\nAvailable: %2, off").arg(root.persona || "default").arg(Object.keys(root.personas).join(", ")));
             else if (arg === "off" || arg === "default") {
@@ -1204,7 +1325,7 @@ Singleton {
             say(arg ? qsTr("System prompt overridden for this session") : qsTr("System prompt reset"));
             break;
         case "tokens":
-            say(root.tokenCount.total < 0 ? qsTr("No token usage yet") : qsTr("Tokens — input: %1, output: %2, total: %3").arg(root.tokenCount.input).arg(root.tokenCount.output).arg(root.tokenCount.total));
+            say(root.tokenCount.total < 0 ? qsTr("No token usage yet") : qsTr("Tokens — input: %1, output: %2, total: %3").arg(root.tokenCount.input).arg(root.tokenCount.output).arg(root.tokenCount.total) + (root.price ? qsTr("\nCost this chat: ~$%1").arg(root.sessionCost.toFixed(4)) : qsTr("\nSet a price with /price [input] [output] to see the cost")));
             break;
         case "copy": {
             const last = root.messageIDs.map(id => root.messageByID[id]).reverse().find(m => m.role === "assistant");

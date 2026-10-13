@@ -95,7 +95,7 @@ Item {
                     }
 
                     StyledText {
-                        text: (Ai.awaiting ? qsTr("Waiting for you") : root.busy ? qsTr("Thinking…") : qsTr("Ready")) + (Ai.persona ? ` · ${Ai.persona}` : "") + (Ai.tokenCount.total > 0 ? ` · ${root.formatTokens(Ai.tokenCount.total)} tokens` : "")
+                        text: (Ai.awaiting ? qsTr("Waiting for you") : root.busy ? qsTr("Thinking…") : qsTr("Ready")) + (Ai.persona ? ` · ${Ai.persona}` : "") + (Ai.tokenCount.total > 0 ? ` · ${root.formatTokens(Ai.tokenCount.total)} tokens` : "") + (Ai.sessionCost > 0 ? ` · ~$${Ai.sessionCost.toFixed(3)}` : "")
                         font: Tokens.font.label.small
                         color: root.busy ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
                     }
@@ -419,18 +419,31 @@ Item {
                         }
                     }
 
+                    StyledTextField {
+                        id: historySearch
+
+                        Layout.fillWidth: true
+                        font.pointSize: Tokens.font.body.small.pointSize
+                        placeholderText: qsTr("Search your chats")
+                        onTextChanged: Ai.searchChats(text)
+                        onVisibleChanged: if (!visible)
+                            text = ""
+                    }
+
                     StyledText {
-                        visible: Ai.savedChats.length === 0
-                        text: qsTr("Nothing saved yet")
+                        visible: historyList.count === 0
+                        text: historySearch.text ? qsTr("No chat contains that") : qsTr("Nothing saved yet")
                         color: Colours.palette.m3onSurfaceVariant
                     }
 
                     StyledListView {
+                        id: historyList
+
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
                         spacing: 2
-                        model: Ai.savedChats
+                        model: historySearch.text ? Ai.searchHits : Ai.savedChats
 
                         delegate: StyledRect {
                             id: chatRow
@@ -730,6 +743,13 @@ Item {
                                 cursorShape: Qt.IBeamCursor
                                 acceptedButtons: Qt.NoButton
                             }
+                        }
+
+                        IconButton {
+                            icon: Voice.state === "listening" ? "stop_circle" : Voice.state === "thinking" ? "hourglass_top" : "mic"
+                            type: Voice.state === "listening" ? IconButton.Tonal : IconButton.Text
+                            disabled: Voice.state === "thinking"
+                            onClicked: Voice.toggle()
                         }
 
                         IconButton {
