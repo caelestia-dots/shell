@@ -96,6 +96,7 @@ Item {
             yawn();
     }
 
+    readonly property alias drag: area.drag
     signal secondaryClicked
     signal primaryDoubleClicked
     signal primaryClicked
@@ -816,6 +817,8 @@ Item {
     }
 
     MouseArea {
+        id: area
+
         anchors.fill: parent
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton

@@ -25,7 +25,7 @@ Item {
         property int walkMs: 1500
 
         Behavior on x {
-            enabled: spot.walking
+            enabled: spot.walking && !mascot.drag.active
 
             NumberAnimation {
                 duration: spot.walkMs
@@ -34,7 +34,7 @@ Item {
         }
 
         Behavior on y {
-            enabled: spot.walking
+            enabled: spot.walking && !mascot.drag.active
 
             NumberAnimation {
                 duration: spot.walkMs
@@ -131,7 +131,7 @@ Item {
         Timer {
             id: clickTimer
 
-            interval: 250
+            interval: Qt.styleHints.mouseDoubleClickInterval
             onTriggered: ShellState.forActive().aiChat = true
         }
 
@@ -147,12 +147,30 @@ Item {
             onTriggered: spot.walking = false
         }
 
+        Connections {
+            target: mascot.drag
+
+            function onActiveChanged(): void {
+                if (mascot.drag.active) {
+                    walkDone.stop();
+                    spot.walking = false;
+                } else {
+                    Bit.moveDesktop(spot.x, spot.y);
+                }
+            }
+        }
+
         BitMascot {
             id: mascot
 
             mood: (spot.walking || playing.running) && Bit.mood === "sleep" ? "idle" : Bit.mood
             anchors.fill: parent
             scale: 1.5
+            drag.target: spot
+            drag.minimumX: 0
+            drag.maximumX: root.width - spot.width
+            drag.minimumY: 0
+            drag.maximumY: root.height - spot.height
             onPrimaryClicked: clickTimer.restart()
             onPrimaryDoubleClicked: {
                 clickTimer.stop();
@@ -214,7 +232,7 @@ Item {
             repeat: true
             onTriggered: {
                 interval = 6000 + Math.random() * 10000;
-                if (drag.active || spot.walking || (Pomodoro.running && Pomodoro.focus) || Bit.mood === "working" || Bit.mood === "waiting")
+                if (mascot.drag.active || spot.walking || (Pomodoro.running && Pomodoro.focus) || Bit.mood === "working" || Bit.mood === "waiting")
                     return;
                 const chat = !bubble.shown && Math.random() < 0.35;
                 if (Bit.walk && Math.random() < 0.5 && spot.walk()) {
@@ -313,24 +331,6 @@ Item {
                     Pomodoro.reset();
                     spot.say(Tr.tr("Timer cleared."));
                 }
-            }
-        }
-
-        // Sits above the mascot's MouseArea, which would otherwise swallow the press before a parent handler sees it.
-        Item {
-            anchors.fill: parent
-            z: 1
-
-            DragHandler {
-                id: drag
-
-                target: spot
-                xAxis.minimum: 0
-                xAxis.maximum: root.width - spot.width
-                yAxis.minimum: 0
-                yAxis.maximum: root.height - spot.height
-                onActiveChanged: if (!active)
-                    Bit.moveDesktop(spot.x, spot.y)
             }
         }
     }
