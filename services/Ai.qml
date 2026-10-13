@@ -516,6 +516,32 @@ Singleton {
             "key_get_link": "https://openrouter.ai/settings/keys",
             "key_get_description": qsTr("**Pricing**: pay as you go, very cheap. Data use policy varies depending on your OpenRouter account settings.\n\n**Instructions**: Log into OpenRouter account, go to Keys on the topright menu, click Create API Key"),
         }),
+        "xai-grok-4-7": aiModelComponent.createObject(this, {
+            "name": "Grok 4.7",
+            "icon": "xai-symbolic",
+            "description": qsTr("Online | xAI's model\nFlagship model for coding and knowledge work"),
+            "homepage": "https://docs.x.ai/docs/models",
+            "endpoint": "https://api.x.ai/v1/chat/completions",
+            "model": "grok-4.7",
+            "requires_key": true,
+            "key_id": "xai",
+            "key_get_link": "https://console.x.ai",
+            "key_get_description": qsTr("**Pricing**: pay as you go.\n\n**Instructions**: Log into the xAI console, go to API Keys, click Create API key"),
+            "api_format": "openai",
+        }),
+        "xai-grok-4-3": aiModelComponent.createObject(this, {
+            "name": "Grok 4.3",
+            "icon": "xai-symbolic",
+            "description": qsTr("Online | xAI's model\nCheaper, 1M context window"),
+            "homepage": "https://docs.x.ai/docs/models",
+            "endpoint": "https://api.x.ai/v1/chat/completions",
+            "model": "grok-4.3",
+            "requires_key": true,
+            "key_id": "xai",
+            "key_get_link": "https://console.x.ai",
+            "key_get_description": qsTr("**Pricing**: pay as you go.\n\n**Instructions**: Log into the xAI console, go to API Keys, click Create API key"),
+            "api_format": "openai",
+        }),
     }
     property var modelList: Object.keys(root.models)
     readonly property var providerNames: ({
@@ -526,7 +552,8 @@ Singleton {
         "openai": "OpenAI",
         "ollama": "Ollama",
         "mistral": "Mistral",
-        "openrouter": "OpenRouter"
+        "openrouter": "OpenRouter",
+        "xai": "Grok"
     })
     readonly property string currentProvider: providerOf(currentModelId)
     readonly property var providers: modelList.map(id => providerOf(id)).filter((p, i, all) => p && all.indexOf(p) === i)
@@ -579,6 +606,10 @@ Singleton {
         root.models[modelName] = aiModelComponent.createObject(this, data);
     }
 
+    function refreshOllama() {
+        if (!getOllamaModels.running) getOllamaModels.running = true;
+    }
+
     Process {
         id: getOllamaModels
         running: true
@@ -588,7 +619,11 @@ Singleton {
                 try {
                     if (data.length === 0) return;
                     const dataJson = JSON.parse(data);
-                    root.modelList = [...root.modelList, ...dataJson];
+                    const installed = dataJson.map(model => root.safeModelName(model));
+                    Object.keys(root.models).forEach(id => {
+                        if (root.models[id].endpoint === "http://localhost:11434/v1/chat/completions" && !installed.includes(id))
+                            delete root.models[id];
+                    });
                     dataJson.forEach(model => {
                         const safeModelName = root.safeModelName(model);
                         root.addModel(safeModelName, {

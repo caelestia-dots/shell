@@ -23,6 +23,8 @@ Item {
 
     signal closeRequested
 
+    Component.onCompleted: Ai.refreshOllama()
+
     property bool busy: false
     property color surface: Colours.palette.m3surfaceContainerHigh
 
