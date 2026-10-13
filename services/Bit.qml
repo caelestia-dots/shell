@@ -3,6 +3,8 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.UPower
+import Caelestia.Services
 import qs.utils
 
 // Bit's state (mirrors the agents) and the user's choices for it: outfit, desktop Bit, sounds.
@@ -28,6 +30,10 @@ Singleton {
     readonly property string mood: sessions.some(x => x.state === "waiting") ? "waiting" : sessions.some(x => x.state === "error") ? "error" : sessions.some(x => x.state === "working") ? "working" : sessions.length > 0 ? "idle" : "sleep"
     readonly property bool dancing: Players.active?.isPlaying ?? false
     readonly property bool tired: ClaudeUsage.enabled && Math.max(ClaudeUsage.sessionUtilization, ClaudeUsage.weeklyUtilization) >= 0.95
+    readonly property bool night: Time.hours >= 23 || Time.hours < 6
+    readonly property bool lowBattery: UPower.displayDevice.isLaptopBattery && UPower.onBattery && UPower.displayDevice.percentage <= 0.2
+    property int hotTicks: 0
+    readonly property bool worried: lowBattery || hotTicks >= 3
     readonly property bool alarmed: mood === "waiting" || mood === "error"
     readonly property color body: alarmed ? Colours.palette.m3errorContainer : Colours.palette.m3primary
     readonly property color eye: alarmed ? Colours.palette.m3onErrorContainer : Colours.palette.m3onPrimary
@@ -120,6 +126,18 @@ Singleton {
         if (pending > prevPending)
             play("ask");
         prevPending = pending;
+    }
+
+    ServiceRef {
+        service: root.desktop ? Cpu : null
+    }
+
+    // ponytail: three 5s samples above 90% = "high CPU"; no smoothing beyond that
+    Timer {
+        interval: 5000
+        running: root.desktop
+        repeat: true
+        onTriggered: root.hotTicks = Cpu.percentage > 0.9 ? root.hotTicks + 1 : 0
     }
 
     Timer {

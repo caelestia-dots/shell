@@ -2,6 +2,8 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
+import qs.utils
 
 Singleton {
     id: root
@@ -22,6 +24,22 @@ Singleton {
 
     // Wall-clock end time, so the countdown doesn't drift if a tick is delayed
     property double endsAt: 0
+
+    property bool loaded: false
+
+    function save(): void {
+        if (loaded)
+            saveTimer.restart();
+    }
+
+    onFocusChanged: save()
+    onRunningChanged: save()
+    onTaskIdChanged: save()
+    onSessionsTodayChanged: save()
+    onSecondsLeftChanged: {
+        if (!running)
+            save();
+    }
 
     function toggle(): void {
         if (running) {
@@ -44,6 +62,52 @@ Singleton {
     function skip(): void {
         focus = !focus;
         reset();
+    }
+
+    Timer {
+        id: saveTimer
+
+        interval: 500
+        onTriggered: file.setText(JSON.stringify({
+            focus: root.focus,
+            running: root.running,
+            endsAt: root.endsAt,
+            secondsLeft: root.secondsLeft,
+            sessionsToday: root.sessionsToday,
+            day: new Date().toDateString(),
+            taskId: root.taskId
+        }))
+    }
+
+    FileView {
+        id: file
+
+        printErrors: false
+        path: `${Paths.data}/pomodoro.json`
+        onLoaded: {
+            try {
+                const d = JSON.parse(text());
+                root.focus = d.focus !== false;
+                root.taskId = String(d.taskId ?? "");
+                if (d.day === new Date().toDateString())
+                    root.sessionsToday = Number(d.sessionsToday ?? 0);
+                const left = d.running ? Math.round((d.endsAt - Date.now()) / 1000) : Number(d.secondsLeft);
+                // a phase that ended while the shell was down restarts fresh, paused
+                if (left > 0) {
+                    root.secondsLeft = left;
+                    if (d.running) {
+                        root.endsAt = d.endsAt;
+                        root.running = true;
+                    }
+                } else {
+                    root.secondsLeft = root.focus ? root.focusSecs : root.breakSecs;
+                }
+            } catch (e) {
+                console.warn("pomodoro.json unreadable, using defaults");
+            }
+            root.loaded = true;
+        }
+        onLoadFailed: root.loaded = true
     }
 
     Timer {

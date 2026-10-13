@@ -4,7 +4,8 @@ Mascot {
     tool: Bit.tool
     mood: Bit.mood
     dancing: Bit.dancing
-    tired: Bit.tired
+    tired: Bit.tired || Bit.night
+    worried: Bit.worried
     body: Bit.body
     eye: Bit.eye
     accent: Bit.accent

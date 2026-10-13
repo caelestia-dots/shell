@@ -10,6 +10,7 @@ Item {
     property string tool: ""
     property bool dancing: false
     property bool tired: false
+    property bool worried: false
     // pointer position in this item's coordinates (NaN = not hovering)
     property point pointer: Qt.point(NaN, NaN)
     property color body: "#6750A4"
@@ -53,7 +54,7 @@ Item {
                 return "hub";
             return "more_horiz";
         }
-        return tired && !sleeping ? "water_drop" : "";
+        return (tired || worried) && !sleeping ? "water_drop" : "";
     }
 
     property real blink: 1
@@ -233,6 +234,42 @@ Item {
         onTriggered: {
             interval = 2000 + Math.random() * 3000;
             blinkAnim.restart();
+        }
+    }
+
+    // now and then glance sideways while idle
+    Timer {
+        interval: 5000
+        running: !root.sleeping && !root.working && !root.hovering
+        repeat: true
+        onTriggered: {
+            interval = 4000 + Math.random() * 6000;
+            glance.to = (Math.random() < 0.5 ? -1 : 1) * 3.5;
+            glance.restart();
+        }
+    }
+
+    SequentialAnimation {
+        id: glance
+
+        property real to: 0
+
+        NumberAnimation {
+            target: root
+            property: "scanX"
+            to: glance.to
+            duration: 250
+            easing.type: Easing.OutQuad
+        }
+        PauseAnimation {
+            duration: 700
+        }
+        NumberAnimation {
+            target: root
+            property: "scanX"
+            to: 0
+            duration: 250
+            easing.type: Easing.InQuad
         }
     }
 
@@ -583,7 +620,7 @@ Item {
                         Rectangle {
                             visible: !eyeSlot.happy && !eyeSlot.dizzy && !eyeSlot.love
                             width: root.waiting || root.failing ? 10 : 8
-                            height: root.sleeping ? 2.5 : root.yawning || root.failing ? 3 : eyeSlot.annoyed ? 4 : Math.max(2.5, (root.waiting ? 15 : root.tired ? 6 : 11) * root.blink)
+                            height: root.sleeping ? 2.5 : root.yawning || root.failing ? 3 : eyeSlot.annoyed ? 4 : Math.max(2.5, (root.waiting ? 15 : root.worried ? 14 : root.tired ? 6 : 11) * root.blink)
                             radius: Math.min(width, height) / 2
                             gradient: Gradient {
                                 GradientStop {

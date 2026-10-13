@@ -102,6 +102,17 @@ Item {
                 prevPending = Bit.pending;
             }
 
+            function onWorriedChanged(): void {
+                if (!Bit.worried)
+                    return;
+                spot.say(Bit.lowBattery ? Tr.tr("Battery is low, find a charger!") : Tr.tr("The CPU is working really hard."));
+            }
+
+            function onNightChanged(): void {
+                if (Bit.night)
+                    spot.say(Tr.tr("It's late... time to rest?"));
+            }
+
             function onTiredChanged(): void {
                 if (Bit.tired)
                     spot.say(Tr.tr("Claude usage is almost full"));
@@ -112,8 +123,11 @@ Item {
             target: Pomodoro
 
             function onFocusChanged(): void {
-                if (Pomodoro.running)
-                    spot.say(Pomodoro.focus ? Tr.tr("Focus time!") : Tr.tr("Break time! Stretch a little."));
+                if (!Pomodoro.running)
+                    return;
+                if (!Pomodoro.focus)
+                    mascot.cheer();
+                spot.say(Pomodoro.focus ? Tr.tr("Focus time!") : Tr.tr("Break time! Stretch a little."));
             }
         }
 
