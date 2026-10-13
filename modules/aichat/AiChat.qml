@@ -449,7 +449,8 @@ Item {
         const message = inputField.text.trim();
         if (message.length === 0) return;
 
-        Ai.sendUserMessage(message);
+        if (!Ai.runCommand(message))
+            Ai.sendUserMessage(message);
         inputField.text = "";
     }
 

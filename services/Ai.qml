@@ -1009,6 +1009,76 @@ Singleton {
         requester.makeRequest();
     }
 
+    function lastUserIndex() {
+        for (let i = root.messageIDs.length - 1; i >= 0; i--)
+            if (root.messageByID[root.messageIDs[i]]?.role === "user") return i;
+        return -1;
+    }
+
+    function dropFrom(index) {
+        while (root.messageIDs.length > index) root.removeMessage(root.messageIDs.length - 1);
+        root.messagesChanged();
+    }
+
+    // Returns true if text was a slash command (and was handled).
+    function runCommand(text) {
+        if (!text.startsWith("/")) return false;
+        const [cmd, ...rest] = text.slice(1).trim().split(/\s+/);
+        const arg = rest.join(" ");
+        const say = msg => root.addMessage(msg, root.interfaceRole);
+
+        switch (cmd.toLowerCase()) {
+        case "clear":
+        case "new":
+            root.clearMessages();
+            break;
+        case "retry": {
+            const i = root.lastUserIndex();
+            if (i < 0) return say(qsTr("Nothing to retry")), true;
+            root.dropFrom(i + 1);
+            requester.makeRequest();
+            break;
+        }
+        case "undo": {
+            const i = root.lastUserIndex();
+            if (i < 0) return say(qsTr("Nothing to undo")), true;
+            root.dropFrom(i);
+            break;
+        }
+        case "model":
+            if (arg) root.setModel(arg);
+            else say(qsTr("Current model: %1\n\nAvailable: %2").arg(root.currentModelId).arg(root.modelList.join(", ")));
+            break;
+        case "temp":
+            if (arg) root.setTemperature(parseFloat(arg));
+            else root.printTemperature();
+            break;
+        case "prompt":
+            root.printPrompt();
+            break;
+        case "save":
+            if (!arg) say(qsTr("Usage: /save <name>"));
+            else {
+                root.saveChat(arg);
+                say(qsTr("Saved chat as %1").arg(arg));
+            }
+            break;
+        case "load":
+            if (arg) root.loadChat(arg);
+            else say(qsTr("Usage: /load <name>"));
+            break;
+        case "chats":
+            say(root.savedChats.length ? qsTr("Saved chats:\n- %1").arg(root.savedChats.join("\n- ")) : qsTr("No saved chats"));
+            break;
+        case "help":
+            say(qsTr("Commands:\n- /clear — clear chat history\n- /retry — regenerate the last reply\n- /undo — remove the last exchange\n- /model [id] — show or switch model\n- /temp [0-2] — show or set temperature\n- /prompt — show system prompt\n- /save <name> — save this chat\n- /load <name> — load a saved chat\n- /chats — list saved chats\n- /help — this list"));
+            break;
+        default:
+            say(qsTr("Unknown command /%1. Try /help").arg(cmd));
+        }
+        return true;
+    }
+
     function attachFile(filePath: string) {
         root.pendingFilePath = root.trimFileProtocol(filePath);
     }
