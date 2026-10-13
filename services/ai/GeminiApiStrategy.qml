@@ -113,6 +113,14 @@ ApiStrategy {
                 return ({})
             }
 
+            // API error (quota, bad key, overloaded...)
+            if (dataJson.error) {
+                const err = `**${dataJson.error.status ?? dataJson.error.code}:** ${(dataJson.error.message ?? "").split("\n")[0]}`;
+                message.rawContent += err;
+                message.content += err;
+                return { finished: true };
+            }
+
             // No candidates?
             if (!dataJson.candidates) return {};
             

@@ -111,6 +111,8 @@ Singleton {
     // Gemini: https://ai.google.dev/gemini-api/docs/function-calling
     // OpenAI: https://platform.openai.com/docs/guides/function-calling
     property string currentTool: Config?.ai?.tool ?? "search"
+    // Model key whose API key has no search-grounding quota (e.g. Gemini 3.x free tier); requests to it skip the search tool
+    property string searchUnavailableFor: ""
     property var tools: {
         "gemini": {
             "functions": [{"functionDeclarations": [
@@ -846,7 +848,7 @@ Singleton {
             const endpoint = root.currentApiStrategy.buildEndpoint(model);
             const messageArray = root.messageIDs.map(id => root.messageByID[id]);
             const filteredMessageArray = messageArray.filter(message => message.role !== Ai.interfaceRole);
-            const data = root.currentApiStrategy.buildRequestData(model, filteredMessageArray, root.systemPrompt, root.temperature, root.tools[model.api_format][root.currentTool], root.pendingFilePath);
+            const data = root.currentApiStrategy.buildRequestData(model, filteredMessageArray, root.systemPrompt, root.temperature, (root.currentTool === "search" && root.searchUnavailableFor === root.currentModelId) ? [] : root.tools[model.api_format][root.currentTool], root.pendingFilePath);
             // console.log("[Ai] Request data: ", JSON.stringify(data, null, 2));
 
             let requestHeaders = {
@@ -943,7 +945,16 @@ Singleton {
 
         onExited: (exitCode, exitStatus) => {
             const result = requester.currentStrategy.onRequestFinished(requester.message);
-            
+
+            const failed = requester.message;
+            if (failed.content.includes("RESOURCE_EXHAUSTED") && root.currentTool === "search" && root.searchUnavailableFor !== failed.model) {
+                root.searchUnavailableFor = failed.model;
+                delete root.messageByID[failed.id];
+                root.messageIDs = root.messageIDs.filter(id => id !== failed.id);
+                requester.makeRequest();
+                return;
+            }
+
             if (result.finished) {
                 requester.markDone();
             } else if (!requester.message.done) {

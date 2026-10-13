@@ -65,8 +65,10 @@ Item {
                     Layout.preferredHeight: 48
 
                     BitMascot {
-                        anchors.fill: parent
-                        anchors.margins: 6
+                        anchors.centerIn: parent
+                        width: 64
+                        height: 64
+                        scale: 0.7
                         mood: root.busy ? "working" : "idle"
                         tool: ""
                     }
@@ -107,6 +109,9 @@ Item {
 
                     menu.onItemSelected: item => Ai.setProvider(item.modelData)
                     menu.attachTo: providerSelector
+                    menu.surfaceColor: Qt.tint(Colours.palette.m3surfaceContainerHighest, Qt.alpha(Colours.palette.m3primary, 0.1))
+                    menu.activeColor: Colours.palette.m3primaryContainer
+                    menu.onActiveColor: Colours.palette.m3onPrimaryContainer
                     menu.attachSideX: Menu.Left
                     menu.thisSideX: Menu.Left
                     menu.parent: root
@@ -148,6 +153,9 @@ Item {
 
                     menu.onItemSelected: item => Ai.setModel(item.modelData)
                     menu.attachTo: modelSelector
+                    menu.surfaceColor: Qt.tint(Colours.palette.m3surfaceContainerHighest, Qt.alpha(Colours.palette.m3primary, 0.1))
+                    menu.activeColor: Colours.palette.m3primaryContainer
+                    menu.onActiveColor: Colours.palette.m3onPrimaryContainer
                     menu.attachSideX: Menu.Left
                     menu.thisSideX: Menu.Left
                     menu.parent: root
@@ -508,9 +516,12 @@ Item {
 
         BitMascot {
             visible: !messageItem.isUser
-            width: 30
-            height: 30
-            y: 2
+            width: 64
+            height: 64
+            scale: 0.55
+            transformOrigin: Item.TopLeft
+            x: -3
+            y: -3
             mood: messageItem.messageDone ? "idle" : "working"
             tool: ""
         }
