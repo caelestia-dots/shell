@@ -122,6 +122,13 @@ Singleton {
         prevMood = mood;
     }
 
+    onLowBatteryChanged: {
+        if (!lowBattery)
+            return;
+        play("oops");
+        Quickshell.execDetached(["notify-send", "-a", "caelestia-shell", "-u", "critical", "-i", "battery-caution", "Battery low", `${Math.round(UPower.displayDevice.percentage * 100)}% left, plug in a charger.`]);
+    }
+
     onPendingChanged: {
         if (pending > prevPending)
             play("ask");
