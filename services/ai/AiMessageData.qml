@@ -14,6 +14,8 @@ QtObject {
     property string model
     property bool thinking: true
     property bool done: false
+    property double startedAt: 0
+    property double doneAt: 0
     property var annotations: []
     property var annotationSources: []
     property list<string> searchQueries: []

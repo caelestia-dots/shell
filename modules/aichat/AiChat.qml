@@ -26,6 +26,7 @@ Item {
     Component.onCompleted: Ai.refreshOllama()
 
     property bool busy: false
+    property bool showHistory: false
     property color surface: Colours.palette.m3surfaceContainerHigh
 
     Connections {
@@ -43,6 +44,14 @@ Item {
     function refreshBusy(): void {
         const m = Ai.messageByID[Ai.messageIDs[Ai.messageIDs.length - 1]];
         busy = !!m && m.role === "assistant" && !m.done;
+    }
+
+    DropArea {
+        anchors.fill: parent
+        onDropped: drop => {
+            if (drop.hasUrls)
+                Ai.attachFile(drop.urls[0].toString());
+        }
     }
 
     ColumnLayout {
@@ -179,6 +188,12 @@ Item {
                             text: Ai.models[modelData].name
                         }
                     }
+                }
+
+                IconButton {
+                    icon: "history"
+                    type: IconButton.Text
+                    onClicked: root.showHistory = !root.showHistory
                 }
 
                 IconButton {
@@ -366,6 +381,105 @@ Item {
                 }
             }
 
+            // Saved chats
+            StyledRect {
+                anchors.fill: parent
+                visible: root.showHistory
+                color: root.surface
+                z: 3
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: Tokens.padding.large
+                    spacing: Tokens.spacing.small
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: qsTr("Saved chats")
+                            font: Tokens.font.title.small
+                            color: Colours.palette.m3onSurface
+                        }
+
+                        TextButton {
+                            text: qsTr("Save current")
+                            type: TextButton.Tonal
+                            onClicked: Ai.runCommand("/save")
+                        }
+
+                        TextButton {
+                            text: qsTr("New chat")
+                            type: TextButton.Tonal
+                            onClicked: {
+                                Ai.runCommand("/clear");
+                                root.showHistory = false;
+                            }
+                        }
+                    }
+
+                    StyledText {
+                        visible: Ai.savedChats.length === 0
+                        text: qsTr("Nothing saved yet")
+                        color: Colours.palette.m3onSurfaceVariant
+                    }
+
+                    StyledListView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 2
+                        model: Ai.savedChats
+
+                        delegate: StyledRect {
+                            id: chatRow
+
+                            required property string modelData
+                            readonly property string name: Ai.chatName(modelData)
+
+                            width: ListView.view.width
+                            implicitHeight: 40
+                            radius: Tokens.rounding.small
+                            color: "transparent"
+
+                            StateLayer {
+                                onClicked: {
+                                    Ai.loadChat(chatRow.name);
+                                    root.showHistory = false;
+                                }
+                            }
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: Tokens.padding.medium
+                                anchors.rightMargin: Tokens.padding.small
+
+                                MaterialIcon {
+                                    text: chatRow.name === "lastSession" ? "schedule" : "chat_bubble"
+                                    color: Colours.palette.m3primary
+                                    fontStyle: Tokens.font.icon.small
+                                }
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: chatRow.name === "lastSession" ? qsTr("Last session") : chatRow.name
+                                    color: Colours.palette.m3onSurface
+                                }
+
+                                IconButton {
+                                    icon: "delete"
+                                    type: IconButton.Text
+                                    font: Tokens.font.icon.small
+                                    onClicked: Ai.runCommand(`/delete ${chatRow.name}`)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Edge fades so scrolled text melts into the bubble
             Rectangle {
                 anchors.top: parent.top
@@ -434,6 +548,45 @@ Item {
                         type: IconButton.Text
                         disabled: apiKeyField.text.trim().length === 0
                         onClicked: root.saveApiKey()
+                    }
+                }
+
+                // Pending attachment
+                StyledRect {
+                    Layout.alignment: Qt.AlignLeft
+                    visible: Ai.pendingFilePath.length > 0
+                    implicitWidth: Math.min(parent.width, attachRow.implicitWidth + Tokens.padding.medium * 2)
+                    implicitHeight: attachRow.implicitHeight + Tokens.padding.small
+                    radius: Tokens.rounding.full
+                    color: Qt.alpha(Colours.palette.m3tertiary, 0.14)
+
+                    RowLayout {
+                        id: attachRow
+
+                        anchors.centerIn: parent
+                        width: parent.width - Tokens.padding.medium * 2
+                        spacing: Tokens.spacing.small
+
+                        MaterialIcon {
+                            text: "attach_file"
+                            color: Colours.palette.m3tertiary
+                            fontStyle: Tokens.font.icon.small
+                        }
+
+                        StyledText {
+                            Layout.fillWidth: true
+                            elide: Text.ElideMiddle
+                            text: Ai.pendingFilePath.split("/").pop()
+                            color: Colours.palette.m3onSurface
+                            font.pointSize: Tokens.font.body.small.pointSize
+                        }
+
+                        IconButton {
+                            icon: "close"
+                            type: IconButton.Text
+                            font: Tokens.font.icon.small
+                            onClicked: Ai.pendingFilePath = ""
+                        }
                     }
                 }
 
@@ -580,6 +733,12 @@ Item {
                         }
 
                         IconButton {
+                            icon: "attach_file"
+                            type: IconButton.Text
+                            onClicked: Ai.runCommand("/paste")
+                        }
+
+                        IconButton {
                             readonly property bool stopMode: Ai.busy && inputField.text.trim().length === 0
 
                             Layout.preferredWidth: 40
@@ -599,12 +758,21 @@ Item {
         const t = inputField.text;
         if (!t.startsWith("/") || t.includes(" ")) return [];
         const q = t.slice(1).toLowerCase();
-        return Ai.commands.filter(c => c.name.startsWith(q)).slice(0, 6);
+        const routines = Object.keys(Ai.routines).map(n => ({name: n, hint: "", desc: qsTr("routine: %1").arg(Ai.routines[n].join("; "))}));
+        return [...Ai.commands, ...routines].filter(c => c.name.startsWith(q)).slice(0, 6);
     }
 
     function completeCommand(c): void {
         inputField.text = `/${c.name}${c.hint ? " " : ""}`;
         inputField.cursorPosition = inputField.text.length;
+        inputField.forceActiveFocus();
+    }
+
+    function editFrom(i: int): void {
+        const text = Ai.messageByID[Ai.messageIDs[i]]?.rawContent ?? "";
+        Ai.dropFrom(i);
+        inputField.text = text;
+        inputField.cursorPosition = text.length;
         inputField.forceActiveFocus();
     }
 
@@ -673,6 +841,13 @@ Item {
         readonly property bool pendingApproval: {
             revision;
             return message?.functionPending ?? false;
+        }
+
+        readonly property string meta: {
+            revision;
+            if (!message || isUser || !message.model) return "";
+            const secs = message.doneAt > 0 ? ` · ${((message.doneAt - message.startedAt) / 1000).toFixed(1)}s` : "";
+            return (Ai.models[message.model]?.name ?? message.model) + (message.startedAt > 0 ? secs : "");
         }
 
         readonly property bool isUser: messageRole === "user"
@@ -815,7 +990,9 @@ Item {
             z: 2
             anchors.top: messageBubble.top
             anchors.topMargin: -12
-            anchors.right: messageBubble.right
+            anchors.left: isUser ? undefined : messageBubble.left
+            anchors.leftMargin: Tokens.padding.small
+            anchors.right: isUser ? messageBubble.right : undefined
             anchors.rightMargin: Tokens.padding.small
             visible: !isInterface && messageDone && messageContent.length > 0
             opacity: itemHover.hovered || actionsHover.hovered ? 1 : 0
@@ -840,6 +1017,25 @@ Item {
                 id: actionRow
 
                 anchors.centerIn: parent
+                spacing: 0
+
+                StyledText {
+                    visible: messageItem.meta.length > 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    leftPadding: Tokens.padding.small
+                    rightPadding: Tokens.padding.small
+                    text: messageItem.meta
+                    color: Colours.palette.m3outline
+                    font: Tokens.font.mono.small
+                }
+
+                IconButton {
+                    visible: isUser && !messageItem.message?.functionName && !Ai.busy
+                    icon: "edit"
+                    type: IconButton.Text
+                    font: Tokens.font.icon.small
+                    onClicked: root.editFrom(messageItem.index)
+                }
 
                 IconButton {
                     icon: "content_copy"
@@ -854,6 +1050,14 @@ Item {
                     type: IconButton.Text
                     font: Tokens.font.icon.small
                     onClicked: Ai.runCommand("/retry")
+                }
+
+                IconButton {
+                    visible: !isUser && messageItem.index === Ai.messageIDs.length - 1 && !Ai.busy
+                    icon: "fast_forward"
+                    type: IconButton.Text
+                    font: Tokens.font.icon.small
+                    onClicked: Ai.sendUserMessage(qsTr("Continue"))
                 }
             }
         }

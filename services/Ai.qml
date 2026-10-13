@@ -880,6 +880,7 @@ Singleton {
         property ApiStrategy currentStrategy
 
         function markDone() {
+            requester.message.doneAt = Date.now();
             requester.message.done = true;
             root.messageUpdated(requester.message.id);
             if (root.postResponseHook) {
@@ -919,6 +920,7 @@ Singleton {
                 "rawContent": "",
                 "thinking": true,
                 "done": false,
+                "startedAt": Date.now(),
             });
             root.messageIDs = [...root.messageIDs, id];
             root.messageByID[id] = requester.message;
@@ -1049,6 +1051,13 @@ Singleton {
     readonly property var commands: [
         {name: "clear", hint: "", desc: "clear chat history"},
         {name: "stop", hint: "", desc: "stop the current reply"},
+        {name: "attach", hint: "[path]", desc: "attach a file or image to your next message"},
+        {name: "paste", hint: "", desc: "attach the image in your clipboard"},
+        {name: "volume", hint: "[0-100]", desc: "set the volume"},
+        {name: "brightness", hint: "[0-100]", desc: "set the screen brightness"},
+        {name: "open", hint: "[app]", desc: "launch an app"},
+        {name: "wifi", hint: "[on|off]", desc: "turn Wi-Fi on or off"},
+        {name: "routine", hint: "[name | add name step; step | rm name]", desc: "run or edit routines (a routine is a list of commands, run it with /name)"},
         {name: "persona", hint: "[name]", desc: "switch personality (coder, tutor, brief, translator, editor, off)"},
         {name: "retry", hint: "", desc: "regenerate the last reply"},
         {name: "undo", hint: "", desc: "remove the last exchange"},
@@ -1072,6 +1081,41 @@ Singleton {
         {name: "export", hint: "", desc: "export this chat to a markdown file in your home folder"},
         {name: "help", hint: "", desc: "list commands"}
     ]
+
+    function autoName() {
+        const m = root.messageIDs.map(id => root.messageByID[id]).find(x => x.role === "user");
+        return (m?.rawContent ?? "").replace(/[^\w ]/g, "").trim().slice(0, 28).replace(/\s+/g, "-") || "chat";
+    }
+
+    property var routines: ({"focus": ["/volume 15", "/pomodoro"]})
+
+    FileView {
+        id: routineFile
+
+        printErrors: false
+        path: `${Paths.data}/coco-routines.json`
+        onLoaded: {
+            try {
+                root.routines = Object.assign({}, root.routines, JSON.parse(text()));
+            } catch (e) {
+                console.log("[AI] Could not read routines: ", e);
+            }
+        }
+    }
+
+    Process {
+        id: pasteProc
+
+        property string file: ""
+
+        command: ["sh", "-c", "wl-paste -t image/png > \"$1\" && [ -s \"$1\" ]", "_", file]
+        onExited: code => {
+            if (code === 0) {
+                root.attachFile(file);
+                root.addMessage(qsTr("Image attached — send your question"), root.interfaceRole);
+            } else root.addMessage(qsTr("No image in the clipboard"), root.interfaceRole);
+        }
+    }
 
     function chatName(path) {
         return path.split("/").pop().replace(/\.json$/, "");
@@ -1114,7 +1158,7 @@ Singleton {
             else if (arg === "off" || arg === "default") {
                 root.persona = "";
                 say(qsTr("Persona reset"));
-            } else if (arg in root.personas) {
+            } else if (Object.prototype.hasOwnProperty.call(root.personas, arg)) {
                 root.persona = arg;
                 say(qsTr("Persona set to %1").arg(arg));
             } else say(qsTr("Unknown persona. Available: %1, off").arg(Object.keys(root.personas).join(", ")));
@@ -1184,12 +1228,52 @@ Singleton {
             say(Pomodoro.running ? qsTr("Pomodoro started — %1 left").arg(Pomodoro.label) : qsTr("Pomodoro paused — %1 left").arg(Pomodoro.label));
             break;
         case "save":
-            if (!arg) say(qsTr("Usage: /save [name]"));
-            else {
-                root.saveChat(arg);
-                say(qsTr("Saved chat as %1").arg(arg));
-            }
+        {
+            const n = arg || root.autoName();
+            root.saveChat(n);
+            say(qsTr("Saved chat as %1").arg(n));
             break;
+        }
+        case "attach":
+            if (!arg) return say(qsTr("Usage: /attach [path] (or drop a file on the chat)")), true;
+            root.attachFile(arg);
+            say(qsTr("Attached %1 — send your question").arg(arg));
+            break;
+        case "paste":
+            pasteProc.file = `/tmp/coco-paste-${Date.now()}.png`;
+            pasteProc.running = true;
+            break;
+        case "volume":
+        case "brightness":
+            if (!arg || isNaN(parseFloat(arg))) return say(qsTr("Usage: /%1 [0-100]").arg(cmd)), true;
+            say(localTools.call(cmd === "volume" ? "set_volume" : "set_brightness", {percent: parseFloat(arg)}));
+            break;
+        case "open":
+            if (!arg) return say(qsTr("Usage: /open [app]")), true;
+            say(localTools.call("open_app", {name: arg}));
+            break;
+        case "wifi":
+            if (arg !== "on" && arg !== "off") return say(qsTr("Usage: /wifi [on|off]")), true;
+            say(localTools.call("set_wifi", {enabled: arg === "on"}));
+            break;
+        case "routine": {
+            const [sub, name] = rest;
+            if (!sub) say(qsTr("Routines:\n%1").arg(Object.keys(root.routines).map(n => `- /${n} — ${root.routines[n].join("; ")}`).join("\n")));
+            else if (sub === "add" && name) {
+                const steps = rest.slice(2).join(" ").split(";").map(x => x.trim()).filter(x => x.length);
+                if (!steps.length) return say(qsTr("Usage: /routine add [name] [step; step]")), true;
+                root.routines = Object.assign({}, root.routines, {[name]: steps});
+                routineFile.setText(JSON.stringify(root.routines));
+                say(qsTr("Saved routine %1").arg(name));
+            } else if (sub === "rm" && name) {
+                const r = Object.assign({}, root.routines);
+                delete r[name];
+                root.routines = r;
+                routineFile.setText(JSON.stringify(r));
+                say(qsTr("Removed routine %1").arg(name));
+            } else return root.runCommand(`/${sub}`);
+            break;
+        }
         case "load":
             if (arg) root.loadChat(arg);
             else say(qsTr("Usage: /load [name]"));
@@ -1223,7 +1307,8 @@ Singleton {
             say(qsTr("Commands:\n%1").arg(root.commands.map(c => `- /${c.name} ${c.hint} — ${c.desc}`).join("\n")));
             break;
         default:
-            say(qsTr("Unknown command /%1. Try /help").arg(cmd));
+            if (Object.prototype.hasOwnProperty.call(root.routines, cmd)) root.routines[cmd].filter(x => !/^\/routine\b/.test(x)).forEach(x => root.runCommand(x) || root.sendUserMessage(x));
+            else say(qsTr("Unknown command /%1. Try /help").arg(cmd));
         }
         return true;
     }

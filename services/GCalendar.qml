@@ -107,6 +107,18 @@ Singleton {
                     }))));
     }
 
+    // start/end: RFC3339 with offset, e.g. 2026-06-17T09:00:00+05:30
+    function insert(summary: string, start: string, end: string, location: string): void {
+        insertProc.command = [GlobalConfig.services.calendar.command, "calendar", "+insert", "--summary", summary, "--start", start, "--end", end].concat(location ? ["--location", location] : []);
+        insertProc.running = true;
+    }
+
+    Process {
+        id: insertProc
+
+        onExited: root.fetch()
+    }
+
     function fetch(): void {
         if (!enabled)
             return;

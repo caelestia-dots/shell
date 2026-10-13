@@ -1,5 +1,6 @@
 import Quickshell
 import QtQuick
+import Quickshell.Services.UPower
 import qs.services
 import qs.modules.launcher.services
 
@@ -76,6 +77,29 @@ QtObject {
                         return "No app found matching " + a.name;
                     Apps.launch(app);
                     return "Launched " + app.name;
+                }
+            },
+            "add_event": {
+                description: "Add an event to the user's Google Calendar. Use the user's local timezone offset in start and end.",
+                confirm: true,
+                params: {
+                    summary: {type: "string", description: "Event title"},
+                    start: {type: "string", description: "Start, RFC3339 with offset, e.g. 2026-06-17T09:00:00+05:30"},
+                    end: {type: "string", description: "End, RFC3339 with offset"},
+                    location: {type: "string", description: "Optional location"}
+                },
+                required: ["summary", "start", "end"],
+                run: a => {
+                    GCalendar.insert(a.summary, a.start, a.end, a.location ?? "");
+                    return `Added event "${a.summary}"`;
+                }
+            },
+            "get_system_status": {
+                description: "Get the focused window, battery and network state of the user's computer",
+                run: () => {
+                    const t = Hypr.activeToplevel;
+                    const b = UPower.displayDevice;
+                    return [`Focused window: ${t ? `${t.title} (${t.lastIpcObject?.class ?? "?"})` : "none"}`, b.isLaptopBattery ? `Battery: ${Math.round(b.percentage * 100)}%${UPower.onBattery ? " (discharging)" : " (charging)"}` : "Battery: none (desktop)", `Network: ${Nmcli.isConnected ? "connected" : "offline"}`].join("\n");
                 }
             },
             "read_clipboard": {
