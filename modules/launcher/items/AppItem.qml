@@ -1,8 +1,8 @@
 import QtQuick
 import Quickshell
-import Quickshell.Widgets
 import Caelestia.Config
 import qs.components
+import qs.components.effects
 import qs.services
 import qs.utils
 import qs.modules.launcher.services
@@ -32,7 +32,7 @@ Item {
         anchors.rightMargin: Tokens.padding.medium
         anchors.margins: Tokens.padding.small
 
-        IconImage {
+        AppIcon {
             id: icon
 
             asynchronous: true

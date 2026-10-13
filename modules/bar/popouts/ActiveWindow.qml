@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 import Caelestia.Config
 import qs.components
+import qs.components.effects
 import qs.services
 import qs.utils
 
@@ -28,7 +29,7 @@ Item {
             anchors.right: parent.right
             spacing: Tokens.spacing.medium
 
-            IconImage {
+            AppIcon {
                 id: icon
 
                 asynchronous: true
