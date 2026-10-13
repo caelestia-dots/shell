@@ -1,30 +1,61 @@
 # Coco roadmap
 
-Coco is the mascot in `modules/dashboard/dash/Mascot.qml`, drawn for a 64x64 box with absolute-px shapes. To use it at another size, put it in a 64px box and scale it.
+Coco is the mascot in `modules/dashboard/dash/Mascot.qml`, drawn for a 64x64 box with absolute-px shapes. To use it at another size, put it in a 64px box and scale it. State and settings live in `services/Bit.qml`; the chat brain is `services/Ai.qml`.
 
-## Already done
-- Draggable on the desktop, position remembered
-- Click opens the floating AI chat (`FloatingChat.qml`)
-- Avatar in the AI chat header and in each message
-- Linked to the Pomodoro timer; Pomodoro state survives shell restarts (`pomodoro.json`)
-- Reactions: sleepy at night (23:00-06:00), worried on low battery or high CPU, cheers when a focus session ends
-- Speech bubbles for Pomodoro phases, reminders, low battery, high CPU, late night
-- Low battery also sends a critical notification and plays the "oops" sound
-- Idle behaviour: blinking, sideways glances, looking at the pointer on hover, occasional walks
+## Features Coco has now
+
+### The mascot
+- Sits on the desktop (`DesktopBit.qml`); draggable, position remembered (`bit.json`)
+- Click opens the floating AI chat (`FloatingChat.qml`); double-click toggles the Pomodoro timer
+- Click while a task is linked to the Pomodoro marks it done (otherwise opens the chat; the bubble also opens it)
+- Moods mirror coding-agent sessions (working, waiting for approval, error, idle, sleep) and the chat (thinking, waiting for tool approval)
+- Seasonal outfits (pumpkin, santa, party) or a chosen one
+- Idle behaviour: blinking, sideways glances, looks at the pointer on hover, occasional walks, dances when music plays
+- Sounds for done, oops and ask; settings to turn desktop Coco, sounds, walking, talking and reminders on or off
 - Quiet mode (`Bit.quiet`): no chatter or wandering during a focus session, fullscreen apps or `GameMode`
-- Quick-ask: right-click Coco, type a question, the answer shows in the bubble (`QuickAsk.qml`)
+
+### Reactions and speech bubbles
+- Sleepy at night (23:00-06:00), worried on low battery or high CPU (low battery also sends a critical notification and the "oops" sound)
+- Cheers when a focus session ends, all todos are done, or a download finishes; comments on music starting
+- Tells you when the network or VPN drops (a drop must last 4s)
+- Water, eye-rest and stretch reminders; habit nudge after 19:00 for unfinished habits
+- Pomodoro phases in the bubble, today's count in the pill, streak message every fourth session; Pomodoro survives restarts (`pomodoro.json`)
 - Task and calendar reminders are spoken by Coco (`Bit.announce`), falling back to a notification when quiet or Coco is off
-- Habit nudge after 19:00 for unfinished habits
-- Reactions: music starts, all todos done, network or VPN drops, download notification finished
-- Pomodoro: today's count in the pill, streak message every fourth session
-- Click Coco while a task is linked to mark it done (otherwise opens the chat; the bubble also opens it)
-- Chat: slash commands with autocomplete, `/stop` and stop button, `/persona`, hover copy/regenerate, code-block copy, last chat restored after restart, clipboard chips, tool approval (Allow/Deny), token count in header
-- Coco offers help on due tasks, calendar events and long notifications (tap the bubble); long quick-ask answers say "Tap to read the rest"
+- Proactive help: due tasks, calendar events and notifications with a long body offer help; tap the bubble and Coco starts on it
+- Warns when Claude usage is almost full
+
+### Quick-ask (`QuickAsk.qml`)
+- Right-click Coco, type a question, the answer shows in the bubble even in quiet mode
+- Long answers end with "Tap to read the rest"; the forum button opens the full chat
+
+### AI chat
+- Providers and models switchable in the header (Gemini, OpenAI, Mistral, Anthropic, xAI, Ollama, CLI models); Ollama is re-scanned when the chat opens
+- Slash commands with a suggestion popup (Tab completes, descriptions wrap), command output shown as a console-style card; `/help` lists them all
+- Streaming bubbles, markdown, code blocks with a copy button, thinking dots
+- Stop button and `/stop`; hover a reply for copy, regenerate and continue; hover your own message to edit and resend it
+- Each reply shows its model and response time on hover; the header shows state (Thinking, Waiting for you), persona and token count
+- The last chat is saved and restored after a restart; history panel (clock icon) to load, delete or save chats
+- Attach files or images: drop them on the chat, `/attach [path]`, `/paste` for the clipboard image, `/screenshot`
+- Empty screen has starter prompts and clipboard chips (explain, translate, summarize what you copied)
+- Personas (`/persona`): coder, tutor, brief, translator, editor
+- Routines (`/routine`): named lists of commands saved in `coco-routines.json`, run with `/name`; `/focus` ships as a default
+
+### Slash commands
+`/clear` `/stop` `/retry` `/undo` `/summary` `/model` `/temp` `/tool` `/key` `/prompt` `/system` `/persona` `/tokens` `/copy` `/screenshot` `/attach` `/paste` `/todo` `/pomodoro` `/volume` `/brightness` `/open` `/wifi` `/routine` `/save` `/load` `/rename` `/delete` `/chats` `/export` `/help`
+
+### Tools the AI can call (`services/ai/LocalTools.qml`)
+- Run without asking: `add_todo`, `list_todos`, `get_upcoming_events`, `set_volume`, `set_brightness`, `read_clipboard`, `notify`, `pomodoro`, `get_system_status`
+- Ask for Allow/Deny first: `open_app`, `set_wifi`, `add_event` (Google Calendar), `run_shell_command`
+
+## Not done
+- Voice input (a `Voice.qml` service exists but is not wired to the chat)
+- Extra mascot expressions (happy, confused) need new art in `Mascot.qml`
+- Cost readout (no per-model pricing data); CPU and RAM tools (need an always-on service)
 
 ## Skip
 Anything that needs a new background service (screen-watching, voice). The cost is high and the payoff is low.
 
 ## Notes for next session
-- Work on branch `developer`. `main` mirrors upstream.
-- Five commits are not pushed yet: `e5816dc5`, `2bd82387`, `b894d7e7`, `0a7a97b6`, `19525aa7`.
+- Work on branch `developer`. `main` mirrors upstream. Nothing from this work is pushed; check `git log origin/developer..developer`.
 - Shell reloads about 7 seconds after a QML edit. A reload right after a model selection can drop the saved `ai.model` config write.
+- Verify QML changes by touching a file and checking `qs log` for errors; qmllint is not installed.
