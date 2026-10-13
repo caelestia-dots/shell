@@ -173,7 +173,9 @@ Singleton {
                     if (!root.notifiedSet.has(key)) {
                         root.notifiedSet.add(key);
                         const timeStr = root.formatTime(ev.start);
-                        Quickshell.execDetached(["notify-send", "-a", "caelestia-shell", "-u", "normal", "-i", "calendar", ev.summary, Tr.tr("Starts at %1").arg(timeStr) + (ev.location ? ` - ${ev.location}` : "")]);
+                        const when = Tr.tr("Starts at %1").arg(timeStr) + (ev.location ? ` - ${ev.location}` : "");
+                        if (!Bit.announce(`${ev.summary}: ${when}`, `I have "${ev.summary}" coming up (${when}). Help me prepare.`))
+                            Quickshell.execDetached(["notify-send", "-a", "caelestia-shell", "-u", "normal", "-i", "calendar", ev.summary, when]);
                     }
                 }
             }

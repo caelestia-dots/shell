@@ -71,7 +71,7 @@ Item {
                         width: 64
                         height: 64
                         scale: 0.7
-                        mood: root.busy ? "working" : "idle"
+                        mood: Ai.awaiting ? "waiting" : root.busy ? "working" : "idle"
                         tool: ""
                     }
                 }
@@ -86,7 +86,7 @@ Item {
                     }
 
                     StyledText {
-                        text: root.busy ? qsTr("Thinking…") : qsTr("Ready")
+                        text: (Ai.awaiting ? qsTr("Waiting for you") : root.busy ? qsTr("Thinking…") : qsTr("Ready")) + (Ai.persona ? ` · ${Ai.persona}` : "") + (Ai.tokenCount.total > 0 ? ` · ${root.formatTokens(Ai.tokenCount.total)} tokens` : "")
                         font: Tokens.font.label.small
                         color: root.busy ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
                     }
@@ -209,7 +209,6 @@ Item {
                 model: Ai.messageIDs
 
                 delegate: MessageItem {
-                    required property int index
                     required property var modelData
 
                     width: messageList.width
@@ -228,7 +227,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.leftMargin: Tokens.padding.large
                 anchors.rightMargin: Tokens.padding.large
-                visible: !Ai.messageIDs.some(id => Ai.messageByID[id]?.role !== "interface")
+                visible: Ai.messageIDs.length === 0
                 spacing: Tokens.spacing.small
 
                 BitMascot {
@@ -255,6 +254,61 @@ Item {
                 }
 
                 Repeater {
+                    model: Quickshell.clipboardText.trim().length > 0 ? [
+                        {
+                            icon: "content_paste",
+                            text: qsTr("Explain what I copied"),
+                            send: "Explain this:\n\n"
+                        },
+                        {
+                            icon: "translate",
+                            text: qsTr("Translate what I copied"),
+                            send: "Translate this to English:\n\n"
+                        },
+                        {
+                            icon: "summarize",
+                            text: qsTr("Summarize what I copied"),
+                            send: "Summarize this:\n\n"
+                        }
+                    ] : []
+
+                    StyledRect {
+                        id: clipChip
+
+                        required property var modelData
+
+                        implicitWidth: clipRow.implicitWidth + Tokens.padding.large * 2
+                        implicitHeight: clipRow.implicitHeight + Tokens.padding.medium * 2
+                        radius: Tokens.rounding.full
+                        color: Qt.alpha(Colours.palette.m3tertiary, 0.12)
+
+                        StateLayer {
+                            color: Colours.palette.m3tertiary
+                            onClicked: Ai.sendUserMessage(clipChip.modelData.send + Quickshell.clipboardText.slice(0, 4000))
+                        }
+
+                        RowLayout {
+                            id: clipRow
+
+                            anchors.centerIn: parent
+                            spacing: Tokens.spacing.small
+
+                            MaterialIcon {
+                                text: clipChip.modelData.icon
+                                color: Colours.palette.m3tertiary
+                                fontStyle: Tokens.font.icon.small
+                            }
+
+                            StyledText {
+                                text: clipChip.modelData.text
+                                font: Tokens.font.body.medium
+                                color: Colours.palette.m3onSurface
+                            }
+                        }
+                    }
+                }
+
+                Repeater {
                     model: [
                         {
                             icon: "event_note",
@@ -267,6 +321,11 @@ Item {
                         {
                             icon: "terminal",
                             text: qsTr("Write a shell script")
+                        },
+                        {
+                            icon: "keyboard_command_key",
+                            text: qsTr("Show commands"),
+                            send: "/help"
                         }
                     ]
 
@@ -282,7 +341,7 @@ Item {
 
                         StateLayer {
                             color: Colours.palette.m3primary
-                            onClicked: Ai.sendUserMessage(starter.modelData.text)
+                            onClicked: root.submit(starter.modelData.send ?? starter.modelData.text)
                         }
 
                         RowLayout {
@@ -378,6 +437,90 @@ Item {
                     }
                 }
 
+                // Slash-command suggestions
+                StyledRect {
+                    Layout.fillWidth: true
+                    visible: root.cmdMatches.length > 0
+                    implicitHeight: suggestColumn.implicitHeight + Tokens.padding.small * 2
+                    color: Colours.palette.m3surfaceContainerLowest
+                    radius: Tokens.rounding.medium
+
+                    ColumnLayout {
+                        id: suggestColumn
+
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.margins: Tokens.padding.small
+                        spacing: 0
+
+                        Repeater {
+                            model: root.cmdMatches
+
+                            StyledRect {
+                                id: cmdRow
+
+                                required property var modelData
+                                required property int index
+
+                                Layout.fillWidth: true
+                                implicitHeight: Math.max(cmdName.implicitHeight, cmdDesc.height) + Tokens.padding.small * 2
+                                radius: Tokens.rounding.small
+                                color: cmdMouse.containsMouse ? Qt.alpha(Colours.palette.m3primary, 0.16) : index === 0 ? Qt.alpha(Colours.palette.m3primary, 0.08) : "transparent"
+
+                                RowLayout {
+                                    id: cmdLine
+
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.leftMargin: Tokens.padding.medium
+                                    anchors.rightMargin: Tokens.padding.medium
+                                    spacing: Tokens.spacing.medium
+
+                                    StyledText {
+                                        id: cmdName
+
+                                        Layout.preferredWidth: 92
+                                        Layout.alignment: Qt.AlignTop
+                                        text: `/${cmdRow.modelData.name}`
+                                        color: Colours.palette.m3primary
+                                        font: Tokens.font.mono.small
+                                    }
+
+                                    StyledText {
+                                        id: cmdDesc
+
+                                        Layout.fillWidth: true
+                                        Layout.alignment: Qt.AlignTop
+                                        wrapMode: Text.Wrap
+                                        text: `${cmdRow.modelData.hint} ${cmdRow.modelData.desc}`.trim()
+                                        color: Colours.palette.m3onSurfaceVariant
+                                        font.pointSize: Tokens.font.body.small.pointSize
+                                    }
+
+                                    StyledText {
+                                        visible: cmdRow.index === 0
+                                        Layout.alignment: Qt.AlignTop
+                                        text: "Tab"
+                                        color: Colours.palette.m3outline
+                                        font: Tokens.font.mono.small
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: cmdMouse
+
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.completeCommand(cmdRow.modelData)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Input row
                 StyledRect {
                     Layout.fillWidth: true
@@ -410,10 +553,15 @@ Item {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.left: parent.left
-                                text: qsTr("Message %1…").arg(Bit.name)
+                                text: qsTr("Message %1, or type / for commands").arg(Bit.name)
                                 color: Colours.palette.m3outline
                                 font: inputField.font
                                 visible: !inputField.text && !inputField.activeFocus
+                            }
+
+                            Keys.onTabPressed: event => {
+                                if (root.cmdMatches.length > 0) root.completeCommand(root.cmdMatches[0]);
+                                event.accepted = true;
                             }
 
                             Keys.onReturnPressed: event => {
@@ -432,12 +580,14 @@ Item {
                         }
 
                         IconButton {
+                            readonly property bool stopMode: Ai.busy && inputField.text.trim().length === 0
+
                             Layout.preferredWidth: 40
                             Layout.preferredHeight: 40
-                            icon: "send"
+                            icon: stopMode ? "stop" : "send"
                             type: IconButton.Filled
-                            disabled: inputField.text.trim().length === 0
-                            onClicked: sendMessage()
+                            disabled: !stopMode && inputField.text.trim().length === 0
+                            onClicked: stopMode ? Ai.stop() : sendMessage()
                         }
                     }
                 }
@@ -445,12 +595,33 @@ Item {
         }
     }
 
+    readonly property var cmdMatches: {
+        const t = inputField.text;
+        if (!t.startsWith("/") || t.includes(" ")) return [];
+        const q = t.slice(1).toLowerCase();
+        return Ai.commands.filter(c => c.name.startsWith(q)).slice(0, 6);
+    }
+
+    function completeCommand(c): void {
+        inputField.text = `/${c.name}${c.hint ? " " : ""}`;
+        inputField.cursorPosition = inputField.text.length;
+        inputField.forceActiveFocus();
+    }
+
+    function formatTokens(n: int): string {
+        return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
+    }
+
+    function submit(message: string): void {
+        if (!Ai.runCommand(message))
+            Ai.sendUserMessage(message);
+    }
+
     function sendMessage() {
         const message = inputField.text.trim();
         if (message.length === 0) return;
 
-        if (!Ai.runCommand(message))
-            Ai.sendUserMessage(message);
+        submit(message);
         inputField.text = "";
     }
 
@@ -466,6 +637,7 @@ Item {
         id: messageItem
 
         required property string messageId
+        required property int index
 
         // Revision counter to force binding updates
         property int revision: 0
@@ -498,11 +670,43 @@ Item {
             return message?.model ?? "";
         }
 
+        readonly property bool pendingApproval: {
+            revision;
+            return message?.functionPending ?? false;
+        }
+
         readonly property bool isUser: messageRole === "user"
         readonly property bool isInterface: messageRole === "interface"
 
-        visible: message !== undefined && !isInterface
-        implicitHeight: visible ? messageBubble.implicitHeight + Tokens.spacing.small : 0
+        // Mascot only leads a run of Coco replies
+        readonly property bool showMascot: {
+            revision;
+            return !isUser && !isInterface && Ai.messageByID[Ai.messageIDs[index - 1]]?.role !== messageRole;
+        }
+
+        // Prose and fenced code blocks, so code gets its own card with a copy button
+        readonly property var segments: {
+            if (isUser || isInterface) return [{code: false, text: messageContent}];
+            return messageContent.split("```").map((t, i) => {
+                if (i % 2 === 0) return {code: false, text: t.replace(/^#{1,6}\s+(.*)$/gm, "**$1**\n")};
+                const nl = t.indexOf("\n");
+                return {code: true, lang: (nl < 0 ? t : t.slice(0, nl)).trim(), text: nl < 0 ? "" : t.slice(nl + 1).replace(/\n$/, "")};
+            }).filter(x => x.code || x.text.trim().length > 0);
+        }
+        readonly property bool hasCode: segments.some(x => x.code)
+
+        // Command output: "Title:" line, "- /cmd [hint] — desc" rows, anything else as plain text
+        readonly property var noticeLines: {
+            if (!isInterface) return [];
+            return messageContent.split("\n").filter(l => l.trim().length).map((l, i) => {
+                const m = l.match(/^- (\/\S+)\s*(.*?)\s*— (.*)$/);
+                if (m) return {kind: "cmd", cmd: m[1], hint: m[2], desc: m[3]};
+                return {kind: i === 0 && l.endsWith(":") ? "title" : "text", text: l.replace(/^- /, "\u2022 ")};
+            });
+        }
+
+        visible: message !== undefined
+        implicitHeight: visible ? (isInterface ? noticeCard.implicitHeight : messageBubble.implicitHeight) + Tokens.spacing.small : 0
 
         // Listen for message updates and increment revision to trigger re-evaluation
         Connections {
@@ -518,7 +722,7 @@ Item {
         }
 
         BitMascot {
-            visible: !messageItem.isUser
+            visible: messageItem.showMascot
             width: 64
             height: 64
             scale: 0.55
@@ -529,59 +733,281 @@ Item {
             tool: ""
         }
 
+        // Command / system output card
+        StyledRect {
+            id: noticeCard
+
+            visible: isInterface
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 38
+
+            implicitHeight: noticeColumn.implicitHeight + Tokens.padding.medium * 2
+            color: Colours.palette.m3surfaceContainerLowest
+            radius: Tokens.rounding.medium
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.margins: Tokens.padding.small
+                width: 3
+                radius: 2
+                color: Colours.palette.m3tertiary
+            }
+
+            ColumnLayout {
+                id: noticeColumn
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.leftMargin: Tokens.padding.large
+                anchors.rightMargin: Tokens.padding.medium
+                anchors.topMargin: Tokens.padding.medium
+                spacing: 4
+
+                Repeater {
+                    model: messageItem.noticeLines
+
+                    RowLayout {
+                        id: noticeRow
+
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        spacing: Tokens.spacing.medium
+
+                        StyledText {
+                            visible: noticeRow.modelData.kind === "cmd"
+                            Layout.preferredWidth: 92
+                            Layout.alignment: Qt.AlignTop
+                            text: noticeRow.modelData.cmd ?? ""
+                            color: Colours.palette.m3primary
+                            font: Tokens.font.mono.small
+                        }
+
+                        StyledText {
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignTop
+                            wrapMode: Text.Wrap
+                            textFormat: noticeRow.modelData.kind === "cmd" ? Text.StyledText : Text.PlainText
+                            text: noticeRow.modelData.kind === "cmd"
+                                ? (noticeRow.modelData.hint ? `<font color="${Colours.palette.m3outline}">${noticeRow.modelData.hint.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</font> ` : "") + noticeRow.modelData.desc.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                                : noticeRow.modelData.text
+                            color: noticeRow.modelData.kind === "title" ? Colours.palette.m3tertiary : Colours.palette.m3onSurfaceVariant
+                            font.pointSize: Tokens.font.body.small.pointSize
+                            font.weight: noticeRow.modelData.kind === "title" ? Font.DemiBold : Font.Normal
+                        }
+                    }
+                }
+            }
+        }
+
+        HoverHandler {
+            id: itemHover
+        }
+
+        // Hover actions
+        StyledRect {
+            id: actions
+
+            z: 2
+            anchors.top: messageBubble.top
+            anchors.topMargin: -12
+            anchors.right: messageBubble.right
+            anchors.rightMargin: Tokens.padding.small
+            visible: !isInterface && messageDone && messageContent.length > 0
+            opacity: itemHover.hovered || actionsHover.hovered ? 1 : 0
+            implicitWidth: actionRow.implicitWidth + Tokens.padding.small
+            implicitHeight: actionRow.implicitHeight + 2
+            radius: Tokens.rounding.full
+            color: Colours.palette.m3surfaceContainer
+            border.width: 1
+            border.color: Colours.palette.m3outlineVariant
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: 120
+                }
+            }
+
+            HoverHandler {
+                id: actionsHover
+            }
+
+            Row {
+                id: actionRow
+
+                anchors.centerIn: parent
+
+                IconButton {
+                    icon: "content_copy"
+                    type: IconButton.Text
+                    font: Tokens.font.icon.small
+                    onClicked: Quickshell.clipboardText = messageItem.message?.rawContent ?? ""
+                }
+
+                IconButton {
+                    visible: !isUser && messageItem.index === Ai.messageIDs.length - 1 && !Ai.busy
+                    icon: "refresh"
+                    type: IconButton.Text
+                    font: Tokens.font.icon.small
+                    onClicked: Ai.runCommand("/retry")
+                }
+            }
+        }
+
         // Message bubble
         StyledRect {
             id: messageBubble
 
+            visible: !isInterface
             anchors.left: isUser ? undefined : parent.left
             anchors.leftMargin: isUser ? 0 : 38
             anchors.right: isUser ? parent.right : undefined
 
             implicitWidth: {
                 const maxWidth = isUser ? parent.width * 0.8 : parent.width - 38;
-                const padding = Tokens.padding.medium * 2;
-                if (messageContent.length > 0) {
-                    const textWidth = messageText.implicitWidth + padding;
-                    return Math.min(maxWidth, Math.max(60, textWidth));
-                } else {
-                    // Thinking dots
-                    return 60;
-                }
+                if (messageContent.length === 0)
+                    return 60; // thinking dots
+                if (hasCode || pendingApproval)
+                    return maxWidth;
+                return Math.min(maxWidth, Math.max(60, widthProbe.implicitWidth + Tokens.padding.medium * 2));
             }
-            implicitHeight: {
-                const padding = Tokens.padding.medium;
-                if (messageContent.length > 0) {
-                    const bottomPadding = isUser ? padding : Tokens.padding.small;
-                    return messageText.height + padding + bottomPadding;
-                } else {
-                    // Thinking dots height
-                    return 32;
-                }
-            }
+            implicitHeight: messageContent.length > 0 ? segColumn.height + Tokens.padding.medium * 2 : 32
 
-            color: isUser ? Colours.palette.m3primaryContainer : "transparent"
+            color: isUser ? Colours.palette.m3primaryContainer : Colours.palette.m3surfaceContainerHighest
             radius: Tokens.rounding.large
+            bottomRightRadius: isUser ? 6 : Tokens.rounding.large
+            bottomLeftRadius: isUser ? Tokens.rounding.large : 6
 
-            // Message text
             StyledText {
-                id: messageText
+                id: widthProbe
+
+                visible: false
+                text: messageContent
+                textFormat: Text.PlainText
+                font.pointSize: Tokens.font.body.medium.pointSize
+            }
+
+            Column {
+                id: segColumn
 
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                anchors.leftMargin: Tokens.padding.medium
-                anchors.rightMargin: Tokens.padding.medium
-                anchors.topMargin: Tokens.padding.medium
-                anchors.bottomMargin: isUser ? Tokens.padding.medium : Tokens.padding.small
-
+                anchors.margins: Tokens.padding.medium
+                spacing: Tokens.spacing.small
                 visible: messageContent.length > 0
-                text: isUser ? messageContent : messageContent.split("```").map((t, i) => i % 2 ? t : t.replace(/^#{1,6}\s+(.*)$/gm, "**$1**\n")).join("```")
-                color: isUser
-                    ? Colours.palette.m3onPrimaryContainer
-                    : Colours.palette.m3onSurface
-                wrapMode: Text.Wrap
-                textFormat: isUser ? Text.PlainText : Text.MarkdownText
-                font.pointSize: Tokens.font.body.medium.pointSize
+
+                Repeater {
+                    model: messageItem.segments
+
+                    Item {
+                        id: seg
+
+                        required property var modelData
+
+                        width: segColumn.width
+                        height: modelData.code ? codeCard.height : prose.height
+
+                        StyledText {
+                            id: prose
+
+                            visible: !seg.modelData.code
+                            width: parent.width
+                            text: seg.modelData.text
+                            color: isUser ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                            wrapMode: Text.Wrap
+                            textFormat: isUser ? Text.PlainText : Text.MarkdownText
+                            font.pointSize: Tokens.font.body.medium.pointSize
+                        }
+
+                        StyledRect {
+                            id: codeCard
+
+                            property bool copied: false
+
+                            visible: seg.modelData.code
+                            width: parent.width
+                            height: codeHead.height + codeBody.height + Tokens.padding.medium
+                            color: Colours.palette.m3surfaceContainerLowest
+                            radius: Tokens.rounding.medium
+
+                            Timer {
+                                id: copiedReset
+
+                                interval: 1500
+                                onTriggered: codeCard.copied = false
+                            }
+
+                            Item {
+                                id: codeHead
+
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                height: copyBtn.height
+
+                                StyledText {
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: Tokens.padding.medium
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: seg.modelData.lang ?? ""
+                                    color: Colours.palette.m3outline
+                                    font: Tokens.font.mono.small
+                                }
+
+                                IconButton {
+                                    id: copyBtn
+
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: Tokens.padding.extraSmall
+                                    icon: codeCard.copied ? "check" : "content_copy"
+                                    type: IconButton.Text
+                                    font: Tokens.font.icon.small
+                                    onClicked: {
+                                        Quickshell.clipboardText = seg.modelData.text;
+                                        codeCard.copied = true;
+                                        copiedReset.restart();
+                                    }
+                                }
+                            }
+
+                            StyledText {
+                                id: codeBody
+
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: codeHead.bottom
+                                anchors.leftMargin: Tokens.padding.medium
+                                anchors.rightMargin: Tokens.padding.medium
+                                text: seg.modelData.text
+                                color: Colours.palette.m3onSurface
+                                wrapMode: Text.WrapAnywhere
+                                font: Tokens.font.mono.small
+                            }
+                        }
+                    }
+                }
+
+                Row {
+                    visible: messageItem.pendingApproval
+                    spacing: Tokens.spacing.small
+
+                    TextButton {
+                        text: qsTr("Allow")
+                        type: TextButton.Filled
+                        onClicked: Ai.approveCommand(messageItem.message)
+                    }
+
+                    TextButton {
+                        text: qsTr("Deny")
+                        type: TextButton.Tonal
+                        onClicked: Ai.rejectCommand(messageItem.message)
+                    }
+                }
             }
 
             // Thinking indicator (animated dots)

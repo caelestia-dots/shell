@@ -32,6 +32,7 @@ ShellRoot {
     Background {}
     Drawers {}
     FloatingChat {}
+    QuickAsk {}
     AreaPicker {}
     DisplayModeSwitcher {}
     Lock {

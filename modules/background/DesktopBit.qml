@@ -60,13 +60,27 @@ Item {
             return false;
         }
 
+        // force: user-asked speech, shown even when talking is off or Coco is in quiet mode
         function say(text: string, force: bool): void {
-            if (!Bit.talk && !force)
+            if (!force && (!Bit.talk || Bit.quiet))
                 return;
+            Bit.suggestion = "";
             bubble.text = text;
             bubble.shown = true;
             playing.restart();
+            bubbleHide.interval = Math.max(3800, text.length * 70);
             bubbleHide.restart();
+        }
+
+        function finishTask(): bool {
+            const task = Todos.items.find(i => i.id === Pomodoro.taskId && !i.done);
+            if (!task)
+                return false;
+            Todos.toggle(task.id);
+            Pomodoro.taskId = "";
+            mascot.cheer();
+            say(Tr.tr("Task done: %1").arg(task.text), true);
+            return true;
         }
 
         function pick(list: var): string {
@@ -77,7 +91,10 @@ Item {
             id: bubbleHide
 
             interval: 3800
-            onTriggered: bubble.shown = false
+            onTriggered: {
+                bubble.shown = false;
+                Bit.suggestion = "";
+            }
         }
 
         Connections {
@@ -120,14 +137,30 @@ Item {
         }
 
         Connections {
+            target: Bit
+
+            function onReacted(text: string, cheer: bool): void {
+                if (cheer)
+                    mascot.cheer();
+                spot.say(text);
+            }
+
+            function onReplied(text: string): void {
+                spot.say(text, true);
+            }
+        }
+
+        Connections {
             target: Pomodoro
 
             function onFocusChanged(): void {
                 if (!Pomodoro.running)
                     return;
+                const n = Pomodoro.sessionsToday;
+                const streak = !Pomodoro.focus && n > 0 && n % 4 === 0;
                 if (!Pomodoro.focus)
                     mascot.cheer();
-                spot.say(Pomodoro.focus ? Tr.tr("Focus time!") : Tr.tr("Break time! Stretch a little."));
+                spot.say(streak ? Tr.tr("%1 sessions today, what a streak! Take a good break.").arg(n) : Pomodoro.focus ? Tr.tr("Focus time!") : Tr.tr("Break time! Stretch a little."));
             }
         }
 
@@ -136,7 +169,7 @@ Item {
             running: Bit.remind
             repeat: true
             onTriggered: {
-                if (!Pomodoro.focus && Pomodoro.running)
+                if (Bit.quiet || (!Pomodoro.focus && Pomodoro.running))
                     return;
                 spot.say(spot.pick([Tr.tr("Drink some water."), Tr.tr("Rest your eyes, look far away."), Tr.tr("Stand up and stretch."), Tr.tr("Sit up straight.")]), true);
             }
@@ -146,7 +179,10 @@ Item {
             id: clickTimer
 
             interval: Qt.styleHints.mouseDoubleClickInterval
-            onTriggered: ShellState.forActive().aiChat = true
+            onTriggered: {
+                if (!spot.finishTask())
+                    ShellState.forActive().aiChat = true;
+            }
         }
 
         Timer {
@@ -177,7 +213,7 @@ Item {
         BitMascot {
             id: mascot
 
-            mood: (spot.walking || playing.running) && Bit.mood === "sleep" ? "idle" : Bit.mood
+            mood: Ai.awaiting ? "waiting" : Ai.busy && (Bit.mood === "sleep" || Bit.mood === "idle") ? "working" : (spot.walking || playing.running) && Bit.mood === "sleep" ? "idle" : Bit.mood
             anchors.fill: parent
             scale: 1.5
             drag.target: spot
@@ -186,6 +222,7 @@ Item {
             drag.minimumY: 0
             drag.maximumY: root.height - spot.height
             onPrimaryClicked: clickTimer.restart()
+            onSecondaryClicked: Bit.askOpen = !Bit.askOpen
             onPrimaryDoubleClicked: {
                 clickTimer.stop();
                 Pomodoro.toggle();
@@ -246,7 +283,7 @@ Item {
             repeat: true
             onTriggered: {
                 interval = 6000 + Math.random() * 10000;
-                if (mascot.drag.active || spot.walking || (Pomodoro.running && Pomodoro.focus) || Bit.mood === "working" || Bit.mood === "waiting")
+                if (mascot.drag.active || spot.walking || Bit.quiet || Bit.mood === "working" || Bit.mood === "waiting")
                     return;
                 const chat = !bubble.shown && Math.random() < 0.35;
                 if (Bit.walk && Math.random() < 0.5 && spot.walk()) {
@@ -267,7 +304,7 @@ Item {
             property string text
             property bool shown: false
 
-            width: label.implicitWidth + 24
+            width: label.width + 24
             height: label.implicitHeight + 14
             x: Math.max(8 - spot.x, Math.min(root.width - 8 - spot.x - width, (spot.width - width) / 2))
             y: Math.max(8 - spot.y, -height - 22)
@@ -305,13 +342,36 @@ Item {
                 radius: 12
                 color: Colours.palette.m3surfaceContainerHighest
 
+                TextMetrics {
+                    id: metrics
+
+                    text: bubble.text
+                    font: label.font
+                }
+
                 StyledText {
                     id: label
 
                     anchors.centerIn: parent
+                    width: Math.min(280, Math.ceil(metrics.width) + 2)
                     text: bubble.text
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignHCenter
                     color: Colours.palette.m3onSurface
                     font: Tokens.font.body.builders.small.build()
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        bubble.shown = false;
+                        if (Bit.suggestion) {
+                            Ai.sendUserMessage(Bit.suggestion);
+                            Bit.suggestion = "";
+                        }
+                        ShellState.forActive().aiChat = true;
+                    }
                 }
             }
         }
@@ -333,7 +393,7 @@ Item {
                 id: pillLabel
 
                 anchors.centerIn: parent
-                text: Pomodoro.label
+                text: Pomodoro.sessionsToday > 0 ? `${Pomodoro.label}  ·  ${Pomodoro.sessionsToday}` : Pomodoro.label
                 color: Pomodoro.focus ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onTertiaryContainer
                 font: Tokens.font.body.builders.small.build()
             }

@@ -58,8 +58,19 @@ Singleton {
         return obj;
     }
 
+    property string promptOverride: ""
+    property string persona: ""
+    readonly property var personas: ({
+            "coder": "Act as a senior software engineer. Prefer working code, be precise and brief, mention edge cases only when they matter.",
+            "tutor": "Act as a patient tutor. Explain step by step with simple words and small examples, then check understanding.",
+            "brief": "Answer in as few words as possible. No preamble, no filler.",
+            "translator": "Act as a translator. Detect the language of each message and translate it to English (or to the language the user names). Output only the translation.",
+            "editor": "Act as a writing editor. Improve clarity and tone of the user's text, keep their meaning, and show the revised text first."
+        })
+    readonly property bool busy: requester.running || commandExecutionProc.running
+    property bool awaiting: false
     property string systemPrompt: {
-        let prompt = GlobalConfig.ai?.systemPrompt ?? "";
+        let prompt = (root.promptOverride || (GlobalConfig.ai?.systemPrompt ?? "")) + (root.personas[root.persona] ? "\n\n" + root.personas[root.persona] : "");
         for (let key in root.promptSubstitutions) {
             // prompt = prompt.replaceAll(key, root.promptSubstitutions[key]);
             // QML/JS doesn't support replaceAll, so use split/join
@@ -113,7 +124,14 @@ Singleton {
     property string currentTool: Config?.ai?.tool ?? "search"
     // Model key whose API key has no search-grounding quota (e.g. Gemini 3.x free tier); requests to it skip the search tool
     property string searchUnavailableFor: ""
-    property var tools: {
+    function withLocalTools(t) {
+        t.gemini.functions[0].functionDeclarations.push(...localTools.geminiDecls());
+        t.openai.functions.push(...localTools.openaiFns());
+        t.mistral.functions.push(...localTools.openaiFns());
+        return t;
+    }
+    LocalTools { id: localTools }
+    property var tools: withLocalTools({
         "gemini": {
             "functions": [{"functionDeclarations": [
                 {
@@ -275,7 +293,7 @@ Singleton {
         "codex-cli": {
             "none": [],
         }
-    }
+    })
     property list<var> availableTools: Object.keys(root.tools[models[currentModelId]?.api_format])
     property var toolDescriptions: {
         "functions": qsTr("Commands, edit configs, search.\nTakes an extra turn to switch to search mode if that's needed"),
@@ -571,6 +589,7 @@ Singleton {
 
     Component.onCompleted: {
         setModel(currentModelId, false, false); // Do necessary setup for model
+        if (root.messageIDs.length === 0) root.loadChat("lastSession");
         // Load extra models from config
         (Config?.ai?.extraModels ?? []).forEach(model => {
             const safeModelName = root.safeModelName(model["model"]);
@@ -1018,6 +1037,60 @@ Singleton {
     function dropFrom(index) {
         while (root.messageIDs.length > index) root.removeMessage(root.messageIDs.length - 1);
         root.messagesChanged();
+        root.saveChat("lastSession");
+    }
+
+    function stop() {
+        requester.running = false;
+        commandExecutionProc.running = false;
+        root.awaiting = false;
+    }
+
+    readonly property var commands: [
+        {name: "clear", hint: "", desc: "clear chat history"},
+        {name: "stop", hint: "", desc: "stop the current reply"},
+        {name: "persona", hint: "[name]", desc: "switch personality (coder, tutor, brief, translator, editor, off)"},
+        {name: "retry", hint: "", desc: "regenerate the last reply"},
+        {name: "undo", hint: "", desc: "remove the last exchange"},
+        {name: "summary", hint: "", desc: "summarize the chat so far"},
+        {name: "model", hint: "[id]", desc: "show or switch model"},
+        {name: "temp", hint: "[0-2]", desc: "show or set temperature"},
+        {name: "tool", hint: "[name]", desc: "show or switch tool"},
+        {name: "key", hint: "[key]", desc: "set API key for the current model"},
+        {name: "prompt", hint: "", desc: "show system prompt"},
+        {name: "system", hint: "[text]", desc: "override system prompt for this session (empty resets)"},
+        {name: "tokens", hint: "", desc: "show token usage"},
+        {name: "copy", hint: "", desc: "copy the last reply"},
+        {name: "screenshot", hint: "", desc: "attach a screenshot to your next message"},
+        {name: "todo", hint: "[text]", desc: "add a todo"},
+        {name: "pomodoro", hint: "", desc: "start or pause the focus timer"},
+        {name: "save", hint: "[name]", desc: "save this chat"},
+        {name: "load", hint: "[name]", desc: "load a saved chat"},
+        {name: "rename", hint: "[old] [new]", desc: "rename a saved chat"},
+        {name: "delete", hint: "[name]", desc: "delete a saved chat"},
+        {name: "chats", hint: "", desc: "list saved chats"},
+        {name: "export", hint: "", desc: "export this chat to a markdown file in your home folder"},
+        {name: "help", hint: "", desc: "list commands"}
+    ]
+
+    function chatName(path) {
+        return path.split("/").pop().replace(/\.json$/, "");
+    }
+
+    FileView {
+        id: exportFile
+    }
+
+    Process {
+        id: screenshotProc
+        property string file: ""
+        command: ["grim", file]
+        onExited: code => {
+            if (code === 0) {
+                root.attachFile(file);
+                root.addMessage(qsTr("Screenshot attached — send your question"), root.interfaceRole);
+            } else root.addMessage(qsTr("Screenshot failed (is grim installed?)"), root.interfaceRole);
+        }
     }
 
     // Returns true if text was a slash command (and was handled).
@@ -1031,6 +1104,20 @@ Singleton {
         case "clear":
         case "new":
             root.clearMessages();
+            root.saveChat("lastSession");
+            break;
+        case "stop":
+            root.stop();
+            break;
+        case "persona":
+            if (!arg) say(qsTr("Persona: %1\n\nAvailable: %2, off").arg(root.persona || "default").arg(Object.keys(root.personas).join(", ")));
+            else if (arg === "off" || arg === "default") {
+                root.persona = "";
+                say(qsTr("Persona reset"));
+            } else if (arg in root.personas) {
+                root.persona = arg;
+                say(qsTr("Persona set to %1").arg(arg));
+            } else say(qsTr("Unknown persona. Available: %1, off").arg(Object.keys(root.personas).join(", ")));
             break;
         case "retry": {
             const i = root.lastUserIndex();
@@ -1045,6 +1132,9 @@ Singleton {
             root.dropFrom(i);
             break;
         }
+        case "summary":
+            root.sendUserMessage("Summarize our conversation so far in a few short bullet points.");
+            break;
         case "model":
             if (arg) root.setModel(arg);
             else say(qsTr("Current model: %1\n\nAvailable: %2").arg(root.currentModelId).arg(root.modelList.join(", ")));
@@ -1053,11 +1143,48 @@ Singleton {
             if (arg) root.setTemperature(parseFloat(arg));
             else root.printTemperature();
             break;
+        case "tool":
+            if (arg) {
+                if (root.setTool(arg)) say(qsTr("Tool set to %1").arg(arg));
+            } else say(qsTr("Current tool: %1\n\nAvailable: %2").arg(root.currentTool).arg(root.availableTools.join(", ")));
+            break;
+        case "key":
+            if (arg) root.setApiKey(arg);
+            else say(qsTr("Usage: /key [api key] (sets the key for the current model)"));
+            break;
         case "prompt":
             root.printPrompt();
             break;
+        case "system":
+            root.promptOverride = arg;
+            say(arg ? qsTr("System prompt overridden for this session") : qsTr("System prompt reset"));
+            break;
+        case "tokens":
+            say(root.tokenCount.total < 0 ? qsTr("No token usage yet") : qsTr("Tokens — input: %1, output: %2, total: %3").arg(root.tokenCount.input).arg(root.tokenCount.output).arg(root.tokenCount.total));
+            break;
+        case "copy": {
+            const last = root.messageIDs.map(id => root.messageByID[id]).reverse().find(m => m.role === "assistant");
+            if (!last) return say(qsTr("Nothing to copy")), true;
+            Quickshell.clipboardText = last.rawContent;
+            say(qsTr("Copied last reply to clipboard"));
+            break;
+        }
+        case "screenshot":
+            screenshotProc.file = `/tmp/coco-shot-${Date.now()}.png`;
+            screenshotProc.running = true;
+            break;
+        case "todo":
+            if (arg) {
+                Todos.add(arg, "", "", "none");
+                say(qsTr("Added todo: %1").arg(arg));
+            } else say(qsTr("Usage: /todo [text]"));
+            break;
+        case "pomodoro":
+            Pomodoro.toggle();
+            say(Pomodoro.running ? qsTr("Pomodoro started — %1 left").arg(Pomodoro.label) : qsTr("Pomodoro paused — %1 left").arg(Pomodoro.label));
+            break;
         case "save":
-            if (!arg) say(qsTr("Usage: /save <name>"));
+            if (!arg) say(qsTr("Usage: /save [name]"));
             else {
                 root.saveChat(arg);
                 say(qsTr("Saved chat as %1").arg(arg));
@@ -1065,13 +1192,35 @@ Singleton {
             break;
         case "load":
             if (arg) root.loadChat(arg);
-            else say(qsTr("Usage: /load <name>"));
+            else say(qsTr("Usage: /load [name]"));
+            break;
+        case "rename": {
+            const [from, to] = rest;
+            if (!from || !to) return say(qsTr("Usage: /rename [old] [new]")), true;
+            Quickshell.execDetached(["mv", `${Paths.aiChats}/${from}.json`, `${Paths.aiChats}/${to}.json`]);
+            root.savedChats = root.savedChats.map(c => root.chatName(c) === from ? `${Paths.aiChats}/${to}.json` : c);
+            say(qsTr("Renamed %1 to %2").arg(from).arg(to));
+            break;
+        }
+        case "delete":
+            if (!arg) return say(qsTr("Usage: /delete [name]")), true;
+            Quickshell.execDetached(["rm", "-f", `${Paths.aiChats}/${arg}.json`]);
+            root.savedChats = root.savedChats.filter(c => root.chatName(c) !== arg);
+            say(qsTr("Deleted %1").arg(arg));
             break;
         case "chats":
-            say(root.savedChats.length ? qsTr("Saved chats:\n- %1").arg(root.savedChats.join("\n- ")) : qsTr("No saved chats"));
+            say(root.savedChats.length ? qsTr("Saved chats:\n- %1").arg(root.savedChats.map(root.chatName).join("\n- ")) : qsTr("No saved chats"));
             break;
+        case "export": {
+            const md = root.messageIDs.map(id => root.messageByID[id]).filter(m => m.role === "user" || m.role === "assistant")
+                .map(m => `**${m.role === "user" ? "You" : "Coco"}:** ${m.rawContent}`).join("\n\n");
+            exportFile.path = `${Paths.home}/coco-chat-${Date.now()}.md`;
+            exportFile.setText(md);
+            say(qsTr("Exported to %1").arg(exportFile.path));
+            break;
+        }
         case "help":
-            say(qsTr("Commands:\n- /clear — clear chat history\n- /retry — regenerate the last reply\n- /undo — remove the last exchange\n- /model [id] — show or switch model\n- /temp [0-2] — show or set temperature\n- /prompt — show system prompt\n- /save <name> — save this chat\n- /load <name> — load a saved chat\n- /chats — list saved chats\n- /help — this list"));
+            say(qsTr("Commands:\n%1").arg(root.commands.map(c => `- /${c.name} ${c.hint} — ${c.desc}`).join("\n")));
             break;
         default:
             say(qsTr("Unknown command /%1. Try /help").arg(cmd));
@@ -1108,14 +1257,23 @@ Singleton {
     function rejectCommand(message: AiMessageData) {
         if (!message.functionPending) return;
         message.functionPending = false; // User decided, no more "thinking"
+        root.awaiting = false;
         root.messageUpdated(message.id);
         addFunctionOutputMessage(message.functionName, qsTr("Command rejected by user"))
+        requester.makeRequest();
     }
 
     function approveCommand(message: AiMessageData) {
         if (!message.functionPending) return;
         message.functionPending = false; // User decided, no more "thinking"
+        root.awaiting = false;
         root.messageUpdated(message.id);
+
+        if (message.functionName in localTools.defs) {
+            addFunctionOutputMessage(message.functionName, localTools.call(message.functionName, message.functionCall.args));
+            requester.makeRequest();
+            return;
+        }
 
         const responseMessage = createFunctionOutputMessage(message.functionName, "", false);
         root.messageIDs = [...root.messageIDs, responseMessage.id];
@@ -1177,7 +1335,21 @@ Singleton {
             message.rawContent += contentToAppend;
             message.content += contentToAppend;
             message.functionPending = true; // Use thinking to indicate the command is waiting for approval
+            root.awaiting = true;
             root.messageUpdated(message.id);
+        }
+        else if (name in localTools.defs) {
+            if (localTools.defs[name].confirm) {
+                const ask = `\n\n**Action request**\n\n\`\`\`action\n${name}(${JSON.stringify(args)})\n\`\`\``;
+                message.rawContent += ask;
+                message.content += ask;
+                message.functionPending = true;
+                root.awaiting = true;
+                root.messageUpdated(message.id);
+            } else {
+                addFunctionOutputMessage(name, localTools.call(name, args));
+                requester.makeRequest();
+            }
         }
         else root.addMessage(qsTr("Unknown function call: %1").arg(name), "assistant");
     }

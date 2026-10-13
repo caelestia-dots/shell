@@ -132,7 +132,9 @@ Singleton {
                 if (ts === null || ts > now)
                     continue;
                 root.remindedSet.add(item.id);
-                Quickshell.execDetached(["notify-send", "-a", "caelestia-shell", "-u", "normal", "-i", "calendar", now - ts > 86400000 ? "Overdue task" : "Task due", item.text]);
+                const title = now - ts > 86400000 ? "Overdue task" : "Task due";
+                if (!Bit.announce(`${title}: ${item.text}`, `My task "${item.text}" is due. Help me get it done: suggest a first step.`))
+                    Quickshell.execDetached(["notify-send", "-a", "caelestia-shell", "-u", "normal", "-i", "calendar", title, item.text]);
             }
         }
     }

@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
 import Caelestia.Services
+import Caelestia.I18n
 import qs.utils
 
 // Bit's state (mirrors the agents) and the user's choices for it: outfit, desktop Bit, sounds.
@@ -55,6 +56,33 @@ Singleton {
     property string prevMood: mood
     readonly property int pending: AgentSessions.approvals.length
     property int prevPending: 0
+
+    readonly property bool fullscreen: Hypr.focusedWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
+    readonly property bool quiet: (Pomodoro.running && Pomodoro.focus) || fullscreen || GameMode.enabled
+
+    // Shown above the desktop Coco; `cheer` also makes it hop
+    signal reacted(string text, bool cheer)
+
+    property bool askOpen: false
+    property string lastHabitNudge: ""
+    property double lastMusicCheer: 0
+    property var lastNotif: null
+
+    readonly property int todosLeft: Todos.items.filter(i => !i.done).length
+    property int prevTodosLeft: 0
+
+    // Coco says it if it can; false means the caller should fall back to a plain notification
+    // `prompt`: if set, clicking the bubble sends it to the chat so Coco can help with it
+    property string suggestion: ""
+
+    function announce(text: string, prompt = ""): bool {
+        if (!desktop || !talk || quiet)
+            return false;
+        play("ask");
+        reacted(prompt ? `${text}\n${Tr.tr("Tap for help")}` : text, false);
+        suggestion = prompt;
+        return true;
+    }
 
     function play(name: string): void {
         if (sounds)
@@ -133,6 +161,126 @@ Singleton {
         if (pending > prevPending)
             play("ask");
         prevPending = pending;
+    }
+
+    // Coco's answer to a quick question, shown even in quiet mode because the user asked for it
+    signal replied(string text)
+    property bool askPending: false
+
+    function ask(text: string): void {
+        const q = text.trim();
+        if (!q || askPending)
+            return;
+        askPending = true;
+        askTimeout.restart();
+        replied(Tr.tr("Hmm, let me think..."));
+        Ai.sendUserMessage(q);
+    }
+
+    Timer {
+        id: askTimeout
+
+        interval: 90000
+        onTriggered: root.askPending = false
+    }
+
+    Connections {
+        target: Ai
+
+        function onResponseFinished(): void {
+            if (!root.askPending)
+                return;
+            root.askPending = false;
+            askTimeout.stop();
+            const id = [...Ai.messageIDs].reverse().find(i => Ai.messageByID[i]?.role === "assistant");
+            const text = (Ai.messageByID[id]?.content ?? "").replace(/[*_`#>]/g, "").replace(/\s+/g, " ").trim();
+            root.replied(text.length > 260 ? `${text.slice(0, 260)}...\n${Tr.tr("Tap to read the rest")}` : text || Tr.tr("I have no answer for that."));
+        }
+    }
+
+    onTodosLeftChanged: {
+        if (todosLeft === 0 && prevTodosLeft > 0 && Todos.items.length > 0 && !quiet)
+            reacted(Tr.tr("All tasks done, well done!"), true);
+        prevTodosLeft = todosLeft;
+    }
+
+    onDancingChanged: {
+        // players flip play/pause often, so cheer at most once every two minutes
+        if (dancing && !quiet && Date.now() - lastMusicCheer > 120000) {
+            lastMusicCheer = Date.now();
+            reacted(Tr.tr("Ooh, music!"), true);
+        }
+    }
+
+    // a drop must last 4s so brief reconnects stay quiet
+    Connections {
+        target: Nmcli
+
+        function onIsConnectedChanged(): void {
+            if (!Nmcli.isConnected)
+                dropWifi.restart();
+            else
+                dropWifi.stop();
+        }
+    }
+
+    Timer {
+        id: dropWifi
+
+        interval: 4000
+        onTriggered: if (!Nmcli.isConnected && !root.quiet)
+            root.reacted(Tr.tr("The network dropped."), false)
+    }
+
+    Connections {
+        target: VPN
+
+        function onConnectedChanged(): void {
+            if (VPN.connected)
+                dropVpn.stop();
+            else
+                dropVpn.restart();
+        }
+    }
+
+    Timer {
+        id: dropVpn
+
+        interval: 4000
+        onTriggered: if (!VPN.connected && !VPN.disconnecting && !root.quiet)
+            root.reacted(Tr.tr("VPN disconnected."), false)
+    }
+
+    // ponytail: matches the notification text, so it only catches downloads that announce themselves
+    Connections {
+        target: Notifs
+
+        function onListChanged(): void {
+            const n = Notifs.list[0];
+            if (!n || n === root.lastNotif)
+                return;
+            root.lastNotif = n;
+            if (!Notifs.loaded || !root.desktop || root.quiet)
+                return;
+            if (/download/i.test(n.summary) && /complete|finish|done/i.test(`${n.summary} ${n.body}`))
+                root.reacted(Tr.tr("Your download is finished!"), true);
+            else if (n.body.length > 200)
+                root.announce(Tr.tr("Long message from %1.").arg(n.appName || n.summary), `Summarize this notification in two lines.\n\n${n.summary}\n${n.body}`);
+        }
+    }
+
+    Timer {
+        interval: 15 * 60 * 1000
+        running: root.desktop && root.remind && Habits.loaded
+        repeat: true
+        onTriggered: {
+            const today = Habits.isoDate(new Date());
+            if (Time.hours < 19 || root.lastHabitNudge === today)
+                return;
+            const left = Habits.habits.filter(h => !Habits.isDone(h.id, today));
+            if (left.length > 0 && root.announce(left.length === 1 ? Tr.tr("Still to do today: %1").arg(left[0].text) : Tr.tr("%1 habits still to do today.").arg(left.length)))
+                root.lastHabitNudge = today;
+        }
     }
 
     ServiceRef {

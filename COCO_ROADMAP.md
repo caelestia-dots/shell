@@ -11,21 +11,18 @@ Coco is the mascot in `modules/dashboard/dash/Mascot.qml`, drawn for a 64x64 box
 - Speech bubbles for Pomodoro phases, reminders, low battery, high CPU, late night
 - Low battery also sends a critical notification and plays the "oops" sound
 - Idle behaviour: blinking, sideways glances, looking at the pointer on hover, occasional walks
-
-## Next features (best first)
-1. **Do not disturb.** Stay quiet and don't wander during a focus session, fullscreen apps and `GameMode`. Walking already pauses during focus, but not for the other two.
-2. **Quick-ask.** A small input beside Coco that sends to the `Ai` service and shows the reply in a bubble. Double-click is taken by the Pomodoro toggle, so use middle-click or a right-click menu item.
-3. **Task and calendar reminders.** Coco announces a task due soon (`Todos`) or an event (`GCalendar`) instead of a plain notification.
-4. **Habit nudges.** Evening reminder for unfinished habits (`Habits`).
-5. **More state reactions.** Excited when music starts, celebrates when all todos are done, reacts when Wi-Fi or VPN drops (`Nmcli`, `VPN`) or a download finishes.
-6. **Pomodoro streaks.** Celebrate every fourth session; show today's count in the pill (`sessionsToday` is already saved).
-7. **Click to finish a task.** Clicking Coco while a task is linked marks it done.
+- Quiet mode (`Bit.quiet`): no chatter or wandering during a focus session, fullscreen apps or `GameMode`
+- Quick-ask: right-click Coco, type a question, the answer shows in the bubble (`QuickAsk.qml`)
+- Task and calendar reminders are spoken by Coco (`Bit.announce`), falling back to a notification when quiet or Coco is off
+- Habit nudge after 19:00 for unfinished habits
+- Reactions: music starts, all todos done, network or VPN drops, download notification finished
+- Pomodoro: today's count in the pill, streak message every fourth session
+- Click Coco while a task is linked to mark it done (otherwise opens the chat; the bubble also opens it)
+- Chat: slash commands with autocomplete, `/stop` and stop button, `/persona`, hover copy/regenerate, code-block copy, last chat restored after restart, clipboard chips, tool approval (Allow/Deny), token count in header
+- Coco offers help on due tasks, calendar events and long notifications (tap the bubble); long quick-ask answers say "Tap to read the rest"
 
 ## Skip
 Anything that needs a new background service (screen-watching, voice). The cost is high and the payoff is low.
-
-## Suggested start
-Do 1 first (fixes annoying behaviour), then 2 and 3 (most useful).
 
 ## Notes for next session
 - Work on branch `developer`. `main` mirrors upstream.
