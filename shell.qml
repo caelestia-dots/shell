@@ -33,6 +33,7 @@ ShellRoot {
     Drawers {}
     FloatingChat {}
     QuickAsk {}
+    AgentApprovalWindow {}
     AreaPicker {}
     DisplayModeSwitcher {}
     Lock {

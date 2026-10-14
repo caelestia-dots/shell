@@ -1,9 +1,12 @@
 import QtQuick
 import QtQuick.Layouts
+import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components
+import qs.components.controls
 import qs.services
+import qs.utils
 
 ColumnLayout {
     id: root
@@ -37,6 +40,16 @@ ColumnLayout {
     ]
 
     spacing: Tokens.spacing.small
+
+    function share(): void {
+        shareCard.active = true;
+        shareCard.item.grabToImage(r => {
+            const path = `${Paths.pictures}/coco-week-${new Date().toISOString().slice(0, 10)}.png`;
+            if (r.saveToFile(path))
+                Toaster.toast(Tr.tr("Recap saved"), Paths.shortenHome(path), "image", Toast.Success);
+            shareCard.active = false;
+        });
+    }
 
     StyledText {
         Layout.fillWidth: true
@@ -94,6 +107,101 @@ ColumnLayout {
         text: Tr.tr("Top agent %1 · top project %2 · busiest %3").arg(root.week.topAgent).arg(root.week.topProject || "–").arg(root.week.busiestDay)
         color: Colours.palette.m3onSurfaceVariant
         font: Tokens.font.body.builders.small.scale(0.85).build()
+    }
+
+    TextButton {
+        visible: root.week.sessions > 0
+        text: Tr.tr("Save recap image")
+        type: TextButton.Tonal
+        onClicked: root.share()
+    }
+
+    Loader {
+        id: shareCard
+
+        // 1080x1920 story-sized card, laid out off to the side only while it is being saved
+        Layout.preferredHeight: 0
+        active: false
+        x: -2000
+
+        sourceComponent: Rectangle {
+            width: 1080
+            height: 1920
+            color: Colours.palette.m3surface
+
+            ColumnLayout {
+                anchors.centerIn: parent
+                width: parent.width - 160
+                spacing: 48
+
+                Item {
+                    Layout.alignment: Qt.AlignHCenter
+                    implicitWidth: 320
+                    implicitHeight: 320
+
+                    BitMascot {
+                        anchors.centerIn: parent
+                        scale: 5
+                    }
+                }
+
+                StyledText {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: Tr.tr("My coding week with Coco")
+                    font.pointSize: 40
+                    font.weight: Font.DemiBold
+                }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 2
+                    columnSpacing: 32
+                    rowSpacing: 32
+
+                    Repeater {
+                        model: root.cells
+
+                        StyledRect {
+                            id: big
+
+                            required property var modelData
+
+                            Layout.fillWidth: true
+                            implicitHeight: 260
+                            radius: 48
+                            color: Colours.palette.m3surfaceContainerHigh
+
+                            ColumnLayout {
+                                anchors.centerIn: parent
+
+                                StyledText {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: big.modelData.value
+                                    font.pointSize: 44
+                                    font.weight: Font.DemiBold
+                                }
+
+                                StyledText {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: big.modelData.label
+                                    color: Colours.palette.m3onSurfaceVariant
+                                    font.pointSize: 22
+                                }
+                            }
+                        }
+                    }
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    text: Tr.tr("Top agent %1 · top project %2").arg(root.week.topAgent).arg(root.week.topProject || "–")
+                    color: Colours.palette.m3onSurfaceVariant
+                    font.pointSize: 24
+                }
+            }
+        }
     }
 
     StyledText {

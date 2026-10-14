@@ -327,6 +327,8 @@ Singleton {
         approvals = approvals.filter(x => x.id !== approvalId);
         if (decision !== "ask")
             bump(d => d.permissions++);
+        if (decision === "allow" || decision === "always")
+            Bit.play("approve");
         if (a.conn) {
             a.conn.write(JSON.stringify({
                 decision,

@@ -218,6 +218,17 @@ Item {
             }
         }
 
+        DropArea {
+            anchors.fill: parent
+            onDropped: drop => {
+                if (!drop.hasUrls)
+                    return;
+                Ai.attachFile(drop.urls[0].toString());
+                ShellState.forActive().aiChat = true;
+                spot.say(Tr.tr("Got it, what should I do with it?"), true);
+            }
+        }
+
         BitMascot {
             id: mascot
 

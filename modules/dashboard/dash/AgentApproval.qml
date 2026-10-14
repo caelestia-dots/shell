@@ -12,6 +12,8 @@ StyledRect {
     required property var approval
     // { questionText: label | [labels] } for AskUserQuestion
     property var picks: ({})
+    // other approvals waiting behind this one (shown only by the on-screen card)
+    property int queued: 0
     readonly property bool isQuestion: approval.questions.length > 0
     readonly property bool lone: approval.questions.length === 1 && !approval.questions[0].multiSelect
     readonly property bool complete: approval.questions.every(q => (picks[q.question]?.length ?? 0) > 0)
@@ -58,6 +60,13 @@ StyledRect {
                 text: `${root.approval.agent || Tr.tr("Claude")} · ${root.approval.project}`
                 color: Colours.palette.m3onErrorContainer
                 font: Tokens.font.body.builders.small.weight(Font.DemiBold).build()
+            }
+
+            StyledText {
+                visible: root.queued > 0
+                text: Tr.tr("+%1 waiting").arg(root.queued)
+                color: Colours.palette.m3onErrorContainer
+                font: Tokens.font.body.builders.small.weight(Font.DemiBold).scale(0.85).build()
             }
 
             StyledText {

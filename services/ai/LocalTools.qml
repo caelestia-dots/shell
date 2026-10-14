@@ -103,6 +103,13 @@ QtObject {
                     return [`Focused window: ${t ? `${t.title} (${t.lastIpcObject?.class ?? "?"})` : "none"}`, b.isLaptopBattery ? `Battery: ${Math.round(b.percentage * 100)}%${UPower.onBattery ? " (discharging)" : " (charging)"}` : "Battery: none (desktop)", `Network: ${Nmcli.isConnected ? "connected" : "offline"}`].join("\n");
                 }
             },
+            "get_agent_sessions": {
+                description: "List the user's running coding-agent sessions (Claude, Codex, ...): project, state, current tool and recently edited files",
+                run: () => {
+                    const s = AgentSessions.sessions;
+                    return s.length ? s.map(x => `${x.agent} in ${x.project}: ${x.state}${x.tool ? `, ${x.tool}${x.detail ? ` ${x.detail}` : ""}` : ""}${x.edits?.length ? `; edited ${x.edits.slice(0, 3).map(e => e.file).join(", ")}` : ""}`).join("\n") : "No agent sessions running";
+                }
+            },
             "media_control": {
                 description: "Control the music/video player: play, pause, next or previous",
                 params: {action: {type: "string", description: "play, pause, next or previous"}},
@@ -178,6 +185,19 @@ QtObject {
                 params: {fact: {type: "string", description: "The fact, as a short sentence"}},
                 required: ["fact"],
                 run: a => Ai.remember(a.fact)
+            },
+            "search_files": {
+                description: "Find files by name (default) or by text inside them. Returns up to 50 paths. Searches the home folder unless a path is given.",
+                params: {
+                    query: {type: "string", description: "Name pattern (regex) or, with in_content, the text to find"},
+                    path: {type: "string", description: "Optional folder to search"},
+                    in_content: {type: "boolean", description: "true to search file contents instead of names"}
+                },
+                required: ["query"],
+                argv: a => {
+                    const dir = a.path || Quickshell.env("HOME");
+                    return a.in_content ? ["rg", "-il", "--max-filesize", "1M", "--", a.query, dir] : ["fd", "-i", "--", a.query, dir];
+                }
             },
             "read_clipboard": {
                 description: "Read the user's clipboard text",

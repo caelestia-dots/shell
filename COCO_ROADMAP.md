@@ -11,8 +11,12 @@ Coco is the mascot in `modules/dashboard/dash/Mascot.qml`, drawn for a 64x64 box
 - Moods mirror coding-agent sessions (working, waiting for approval, error, idle, sleep) and the chat (thinking, waiting for tool approval)
 - Seasonal outfits (pumpkin, santa, party) or a chosen one
 - Idle behaviour: blinking, sideways glances, looks at the pointer on hover, occasional walks, dances when music plays
-- Sounds for done, oops and ask; settings to turn desktop Coco, sounds, walking, talking and reminders on or off
-- Quiet mode (`Bit.quiet`): no chatter or wandering during a focus session, fullscreen apps or `GameMode`
+- Sounds for done, oops, ask, approve (Allow) and focus mode start/end, all synthesized by `scripts/make-sounds.py` (Coucou's sounds are copyrighted, don't copy them); settings to turn desktop Coco, sounds, walking, talking and reminders on or off
+- Coding-agent sessions arrive over a socket (`services/AgentSessions.qml`, relay `scripts/agent-hook.py`); Claude, Codex, Copilot and Muse permission requests and questions pop up as a card at the top of the screen over any app (Allow, Deny, Always, pick an answer) except in focus mode; also answerable from the dashboard or keyboard shortcuts; weekly recap in the dashboard ("Save recap image" writes a 1080x1920 PNG to Pictures); the card shows "+N waiting" when more approvals are queued
+- Focus mode (`/focus-mode [on|off]`, `Bit.focusMode`): Coco goes quiet, the agent approval card is held back (still in the dashboard) and Do Not Disturb is turned on; the previous Do Not Disturb state returns when it ends. A running Pomodoro focus phase quiets Coco and holds the card too, without touching Do Not Disturb
+- Drop a file on desktop Coco: it attaches the file and opens the chat (only works where Coco is visible on the bare desktop)
+- Custom sounds: put `ask.*`, `done.*`, `oops.*`, `approve.*`, `focus-start.*` or `focus-end.*` (wav/mp3/ogg) in `~/.local/share/caelestia/sounds/` to replace the built-in ones
+- Quiet mode (`Bit.quiet`): no chatter or wandering during focus mode, a Pomodoro focus phase, fullscreen apps or `GameMode`
 
 ### Reactions and speech bubbles
 - Sleepy at night (23:00-06:00), worried on low battery or high CPU (low battery also sends a critical notification and the "oops" sound)
@@ -44,22 +48,23 @@ Coco is the mascot in `modules/dashboard/dash/Mascot.qml`, drawn for a 64x64 box
 - Memory: `/remember`, `/memory`, `/forget`; facts live in `coco-memory.json` and go into every chat; the AI can save facts itself
 - Voice: mic button (or the voice shortcut) records, transcribes with whisper and sends
 - History panel has a search box over all saved chats (also `/search`)
-- Cost readout in the header and `/tokens`; set the price per model with `/price [input] [output]`
+- Cost readout in the header and `/tokens`; built-in prices for the Claude API models, other models need `/price [input] [output]`
 - `/briefing` sends today's events, tasks, habits and weather for a summary
 - Routines (`/routine`): named lists of commands saved in `coco-routines.json`, run with `/name`; `/focus` ships as a default
 
 ### Slash commands
-`/clear` `/stop` `/remember` `/memory` `/forget` `/briefing` `/search` `/price` `/retry` `/undo` `/summary` `/model` `/temp` `/tool` `/key` `/prompt` `/system` `/persona` `/tokens` `/copy` `/screenshot` `/attach` `/paste` `/todo` `/pomodoro` `/volume` `/brightness` `/open` `/wifi` `/routine` `/save` `/load` `/rename` `/delete` `/chats` `/export` `/help`
+`/clear` `/stop` `/remember` `/memory` `/forget` `/briefing` `/search` `/price` `/retry` `/undo` `/summary` `/model` `/temp` `/tool` `/key` `/prompt` `/system` `/persona` `/tokens` `/copy` `/screenshot` `/attach` `/paste` `/todo` `/pomodoro` `/focus-mode` `/agents` `/volume` `/brightness` `/open` `/wifi` `/routine` `/save` `/load` `/rename` `/delete` `/chats` `/export` `/help`
 
 ### Tools the AI can call (`services/ai/LocalTools.qml`)
-- Run without asking: `add_todo`, `list_todos`, `get_upcoming_events`, `set_volume`, `set_brightness`, `read_clipboard`, `notify`, `pomodoro`, `get_system_status`, `media_control`, `toggle_dnd`, `set_timer`, `take_note`, `remember`
+- Run without asking: `search_files` (fd by name, rg by content, 50 results), `add_todo`, `list_todos`, `get_upcoming_events`, `set_volume`, `set_brightness`, `read_clipboard`, `notify`, `pomodoro`, `get_system_status`, `get_agent_sessions`, `media_control`, `toggle_dnd`, `set_timer`, `take_note`, `remember`
 - Ask for Allow/Deny first: `open_app`, `set_wifi`, `toggle_bluetooth`, `lock_screen`, `add_event` (Google Calendar), `run_shell_command`
 
 ## Not done
-- `search_files` tool: tools answer synchronously, so file search goes through `run_shell_command` (asks first)
-- Cost needs a price you set per model; no built-in price table
+- Built-in prices only cover the four Claude API models (Gemini, GPT, Mistral, Grok still need `/price`)
 - Reply drafts only copy-paste; Coco can't send the reply itself
-- Interactions added in the last batch (mic, history search, drafts, briefing offer, confused face) were loaded but not clicked through
+- Never typed `/focus-mode` in the chat; the hold and restore were checked by editing `bit.json`, the Do Not Disturb switch was not
+- Not clicked through: "Save recap image" (compiles, PNG never written), drop-on-Coco, custom sounds folder, `/agents`
+- Interactions added in the last batch (mic, history search, drafts, briefing offer, confused face, `search_files`, built-in prices) were loaded but not clicked through
 
 ## Skip
 Anything that needs a new background service (screen-watching, voice). The cost is high and the payoff is low.
@@ -67,4 +72,5 @@ Anything that needs a new background service (screen-watching, voice). The cost 
 ## Notes for next session
 - Work on branch `developer`. `main` mirrors upstream. Nothing from this work is pushed; check `git log origin/developer..developer`.
 - Shell reloads about 7 seconds after a QML edit. A reload right after a model selection can drop the saved `ai.model` config write.
+- A new QML file or a new line in `shell.qml` needs `cmake -S . -B build` once, then touch an existing file; `entr` doesn't watch new files and `shell.qml` is read at configure time.
 - Verify QML changes by touching a file and checking `qs log` for errors; qmllint is not installed.

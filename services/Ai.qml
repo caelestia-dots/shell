@@ -74,7 +74,14 @@ Singleton {
     // price per 1M tokens {input, output}, keyed by model id; set with /price
     property var prices: ({})
     property real sessionCost: 0
-    readonly property var price: prices[currentModelId] ?? null
+    // Anthropic list prices per 1M tokens (platform.claude.com pricing page, checked 2026-10-14). Haiku is the <=100k-token tier. /price overrides these.
+    readonly property var defaultPrices: ({
+            "claude-fable-5-1": {input: 10, output: 50},
+            "claude-opus-5-5": {input: 4, output: 20},
+            "claude-sonnet-5-5": {input: 2, output: 10},
+            "claude-haiku-5-5": {input: 0.10, output: 0.50}
+        })
+    readonly property var price: prices[currentModelId] ?? defaultPrices[currentModelId] ?? null
     property list<var> searchHits: []
     property string systemPrompt: {
         let prompt = (root.promptOverride || (GlobalConfig.ai?.systemPrompt ?? "")) + (root.personas[root.persona] ? "\n\n" + root.personas[root.persona] : "") + (root.memory.length ? "\n\nThings you know about the user (use them when relevant):\n- " + root.memory.join("\n- ") : "");
@@ -1092,6 +1099,8 @@ Singleton {
         {name: "screenshot", hint: "", desc: "attach a screenshot to your next message"},
         {name: "todo", hint: "[text]", desc: "add a todo"},
         {name: "pomodoro", hint: "", desc: "start or pause the focus timer"},
+        {name: "agents", hint: "", desc: "show what your coding agents are doing"},
+        {name: "focus-mode", hint: "[on|off]", desc: "quiet Coco, hold agent approvals and silence notifications"},
         {name: "save", hint: "[name]", desc: "save this chat"},
         {name: "load", hint: "[name]", desc: "load a saved chat"},
         {name: "rename", hint: "[old] [new]", desc: "rename a saved chat"},
@@ -1344,9 +1353,16 @@ Singleton {
                 say(qsTr("Added todo: %1").arg(arg));
             } else say(qsTr("Usage: /todo [text]"));
             break;
+        case "agents":
+            say(localTools.call("get_agent_sessions", {}));
+            break;
         case "pomodoro":
             Pomodoro.toggle();
             say(Pomodoro.running ? qsTr("Pomodoro started — %1 left").arg(Pomodoro.label) : qsTr("Pomodoro paused — %1 left").arg(Pomodoro.label));
+            break;
+        case "focus-mode":
+            Bit.setFocusMode(arg === "on" ? true : arg === "off" ? false : !Bit.focusMode);
+            say(Bit.focusMode ? qsTr("Focus mode on: Coco is quiet, agent approvals wait in the dashboard, notifications are silenced") : qsTr("Focus mode off"));
             break;
         case "save":
         {
@@ -1513,6 +1529,25 @@ Singleton {
         }
     }
 
+    Process {
+        id: fileSearchProc
+        property string toolName: ""
+        stdout: StdioCollector {
+            id: fileSearchOut
+        }
+        onExited: {
+            fileSearchTimeout.stop();
+            root.addFunctionOutputMessage(toolName, fileSearchOut.text.trim() || qsTr("No matches"));
+            requester.makeRequest();
+        }
+    }
+
+    Timer {
+        id: fileSearchTimeout
+        interval: 15000
+        onTriggered: fileSearchProc.running = false // killed process still exits, so onExited reports what it found
+    }
+
     function handleFunctionCall(name, args: var, message: AiMessageData) {
         if (name === "switch_to_search_mode") {
             const modelId = root.currentModelId;
@@ -1545,7 +1580,13 @@ Singleton {
             root.messageUpdated(message.id);
         }
         else if (name in localTools.defs) {
-            if (localTools.defs[name].confirm) {
+            if (localTools.defs[name].argv) {
+                fileSearchProc.running = false;
+                fileSearchProc.toolName = name;
+                fileSearchProc.command = ["sh", "-c", "\"$@\" 2>/dev/null | head -n 50", "_", ...localTools.defs[name].argv(args)];
+                fileSearchProc.running = true;
+                fileSearchTimeout.restart();
+            } else if (localTools.defs[name].confirm) {
                 const ask = `\n\n**Action request**\n\n\`\`\`action\n${name}(${JSON.stringify(args)})\n\`\`\``;
                 message.rawContent += ask;
                 message.content += ask;

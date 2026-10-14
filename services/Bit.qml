@@ -21,6 +21,9 @@ Singleton {
     property bool walk: true
     property bool talk: true
     property bool remind: true
+    // Manual focus mode: Coco quiet, approval card held back, notifications on Do Not Disturb
+    property bool focusMode: false
+    property bool dndBefore: false
     property real deskX: -1
     property real deskY: -1
     property bool loaded: false
@@ -58,7 +61,8 @@ Singleton {
     property int prevPending: 0
 
     readonly property bool fullscreen: Hypr.focusedWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
-    readonly property bool quiet: (Pomodoro.running && Pomodoro.focus) || fullscreen || GameMode.enabled
+    readonly property bool focusing: focusMode || (Pomodoro.running && Pomodoro.focus)
+    readonly property bool quiet: focusing || fullscreen || GameMode.enabled
 
     // Shown above the desktop Coco; `cheer` also makes it hop
     signal reacted(string text, bool cheer)
@@ -87,7 +91,7 @@ Singleton {
 
     function play(name: string): void {
         if (sounds)
-            Quickshell.execDetached(["pw-play", "--volume=0.6", Quickshell.shellPath(`assets/sounds/${name}.wav`)]);
+            Quickshell.execDetached(["sh", "-c", 'f=$(ls "$1/$3".* 2>/dev/null | head -n1); pw-play --volume=0.6 "${f:-$2}"', "_", `${Paths.data}/sounds`, Quickshell.shellPath(`assets/sounds/${name}.wav`), name]);
     }
 
     function save(): void {
@@ -116,6 +120,20 @@ Singleton {
 
     function setRemind(on: bool): void {
         remind = on;
+        save();
+    }
+
+    function setFocusMode(on: bool): void {
+        if (on === focusMode)
+            return;
+        if (on) {
+            dndBefore = Notifs.dnd;
+            Notifs.dnd = true;
+        } else {
+            Notifs.dnd = dndBefore;
+        }
+        focusMode = on;
+        play(on ? "focus-start" : "focus-end");
         save();
     }
 
@@ -325,6 +343,8 @@ Singleton {
                     walk: root.walk,
                     talk: root.talk,
                     remind: root.remind,
+                    focusMode: root.focusMode,
+                    dndBefore: root.dndBefore,
                     lastBriefing: root.lastBriefing,
                     deskX: root.deskX,
                     deskY: root.deskY
@@ -346,6 +366,8 @@ Singleton {
                 root.walk = d.walk !== false;
                 root.talk = d.talk !== false;
                 root.remind = d.remind !== false;
+                root.focusMode = !!d.focusMode;
+                root.dndBefore = !!d.dndBefore;
                 root.lastBriefing = String(d.lastBriefing ?? "");
                 root.deskX = Number(d.deskX ?? -1);
                 root.deskY = Number(d.deskY ?? -1);
