@@ -24,6 +24,13 @@ ColumnLayout {
         font: Tokens.font.body.builders.small.scale(0.9).build()
     }
 
+    property bool showLog
+
+    function ago(ts: real): string {
+        const m = Math.floor((Date.now() - ts) / 60000);
+        return m < 1 ? Tr.tr("now") : m < 60 ? Tr.tr("%1m").arg(m) : m < 1440 ? Tr.tr("%1h").arg(Math.floor(m / 60)) : Tr.tr("%1d").arg(Math.floor(m / 1440));
+    }
+
     Repeater {
         model: ScriptModel {
             values: AgentSessions.sessions.slice(0, 6)
@@ -59,6 +66,13 @@ ColumnLayout {
                 StyledText {
                     text: session.modelData.state === "waiting" ? (session.modelData.tool === "AskUserQuestion" ? Tr.tr("question") : Tr.tr("needs you")) : session.modelData.state === "error" ? Tr.tr("tool failed") : session.modelData.state === "working" ? (session.modelData.tool || Tr.tr("working")) : Tr.tr("idle")
                     color: session.stateColour
+                    font: Tokens.font.body.builders.small.scale(0.85).build()
+                }
+
+                StyledText {
+                    visible: session.modelData.subagents > 0
+                    text: Tr.tr("%1 sub").arg(session.modelData.subagents)
+                    color: Colours.palette.m3tertiary
                     font: Tokens.font.body.builders.small.scale(0.85).build()
                 }
 
@@ -173,6 +187,43 @@ ColumnLayout {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    Chip {
+        visible: AgentSessions.history.length > 0
+        label: root.showLog ? Tr.tr("Hide activity log") : Tr.tr("Activity log")
+        current: root.showLog
+        onClicked: root.showLog = !root.showLog
+    }
+
+    Repeater {
+        model: ScriptModel {
+            values: root.showLog ? AgentSessions.history.slice(0, 25) : []
+        }
+
+        RowLayout {
+            id: entry
+
+            required property var modelData
+
+            Layout.fillWidth: true
+            spacing: Tokens.spacing.small
+
+            StyledText {
+                Layout.preferredWidth: 28
+                text: root.ago(entry.modelData.ts)
+                color: Colours.palette.m3outline
+                font: Tokens.font.mono.small
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                text: `${entry.modelData.project || entry.modelData.agent} · ${entry.modelData.text}`
+                color: Colours.palette.m3onSurfaceVariant
+                font: Tokens.font.body.builders.small.scale(0.85).build()
             }
         }
     }

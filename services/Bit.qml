@@ -25,8 +25,11 @@ Singleton {
     property bool remind: true
     // Manual focus mode: Coco quiet, approval card held back, notifications on Do Not Disturb
     property bool prWatch: false
+    property bool deployWatch: false
     property bool focusMode: false
     property bool dndBefore: false
+    property int xp: 0
+    property string lastRecap: ""
     property real deskX: -1
     property real deskY: -1
     property bool loaded: false
@@ -59,6 +62,38 @@ Singleton {
         return "";
     }
     readonly property string outfit: outfitPref === "auto" ? seasonal : outfitPref === "none" ? "" : outfitPref
+
+    // Bond: xp from focus sessions, finished agent runs and cleared todos; each level unlocks outfits
+    readonly property int level: Math.floor(Math.sqrt(xp / 25)) + 1
+    readonly property real levelProgress: (xp - 25 * (level - 1) * (level - 1)) / (25 * level * level - 25 * (level - 1) * (level - 1))
+    readonly property var outfitLevels: ({
+            cap: 2,
+            bow: 2,
+            shades: 2,
+            catears: 3,
+            flower: 3,
+            headphones: 4,
+            tophat: 4,
+            wizard: 5,
+            halo: 5,
+            crown: 6
+        })
+
+    function unlockLevel(id: string): int {
+        return outfitLevels[id] ?? 1;
+    }
+
+    function addXp(n: int): void {
+        if (!loaded)
+            return;
+        const before = level;
+        xp += n;
+        save();
+        if (level > before) {
+            play("done");
+            reacted(Tr.tr("Level %1! New things to wear.").arg(level), true);
+        }
+    }
 
     property string prevMood: mood
     readonly property int pending: AgentSessions.approvals.length
@@ -103,6 +138,8 @@ Singleton {
     }
 
     function setOutfit(id: string): void {
+        if (unlockLevel(id) > level)
+            return;
         outfitPref = id;
         save();
     }
@@ -148,6 +185,49 @@ Singleton {
                 Quickshell.execDetached(["notify-send", "-a", "caelestia-shell", "Pull request", text]);
         }
         prSeen = seen;
+    }
+
+    function setDeployWatch(on: bool): void {
+        deployWatch = on;
+        deploySeen = null;
+        save();
+    }
+
+    // Tells you when a Vercel deployment finishes or fails. First poll after enabling only records the current state.
+    property var deploySeen: null
+    property real deployFetched: 0
+
+    function checkDeploys(): void {
+        const res = Integrations.results.vercel;
+        if (!deployWatch || !res?.rows || res.fetched === deployFetched)
+            return;
+        deployFetched = res.fetched;
+        if (deploySeen) {
+            for (const r of res.rows) {
+                if (deploySeen.includes(r.id) || (r.state !== "READY" && r.state !== "ERROR"))
+                    continue;
+                const text = r.state === "READY" ? Tr.tr("Vercel deployed %1").arg(r.title) : Tr.tr("Vercel deploy failed: %1").arg(r.title);
+                if (!announce(text))
+                    Quickshell.execDetached(["notify-send", "-a", "caelestia-shell", "Deployment", text]);
+            }
+        }
+        deploySeen = res.rows.map(r => r.id);
+    }
+
+    Connections {
+        target: Integrations
+
+        function onResultsChanged(): void {
+            root.checkDeploys();
+        }
+    }
+
+    Timer {
+        interval: 5 * 60 * 1000
+        running: root.deployWatch && root.loaded && Integrations.keyringLoaded && Integrations.configured("vercel")
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: Integrations.refresh("vercel")
     }
 
     Timer {
@@ -233,8 +313,10 @@ Singleton {
     onMoodChanged: {
         if (mood === "error")
             play("oops");
-        else if (mood === "idle" && (prevMood === "working" || prevMood === "waiting"))
+        else if (mood === "idle" && (prevMood === "working" || prevMood === "waiting")) {
             play("done");
+            addXp(5);
+        }
         prevMood = mood;
     }
 
@@ -287,9 +369,24 @@ Singleton {
     }
 
     onTodosLeftChanged: {
-        if (todosLeft === 0 && prevTodosLeft > 0 && Todos.items.length > 0 && !quiet)
-            reacted(Tr.tr("All tasks done, well done!"), true);
+        if (todosLeft === 0 && prevTodosLeft > 0 && Todos.items.length > 0) {
+            addXp(10);
+            if (!quiet)
+                reacted(Tr.tr("All tasks done, well done!"), true);
+        }
         prevTodosLeft = todosLeft;
+    }
+
+    property int prevSessions: 0
+
+    Connections {
+        target: Pomodoro
+
+        function onSessionsTodayChanged(): void {
+            if (Pomodoro.loaded && Pomodoro.sessionsToday > root.prevSessions)
+                root.addXp(20);
+            root.prevSessions = Pomodoro.sessionsToday;
+        }
     }
 
     onDancingChanged: {
@@ -369,8 +466,20 @@ Singleton {
             if (Time.hours >= 5 && Time.hours < 12 && root.lastBriefing !== today && root.announce(Tr.tr("Good morning! Want your briefing for today?"), "/briefing")) {
                 root.lastBriefing = today;
                 root.save();
+            } else if (Time.hours >= 5 && root.lastBriefing === today && root.lastRecap !== today && new Date().getDay() === 1) {
+                const w = AgentSessions.recap(7);
+                if (w.sessions === 0) {
+                    root.lastRecap = today;
+                } else if (root.announce(Tr.tr("New week! Want last week's coding recap?"), root.recapPrompt(w))) {
+                    root.lastRecap = today;
+                    root.save();
+                }
             }
         }
+    }
+
+    function recapPrompt(w: var): string {
+        return `Sum up my last week of coding-agent work in three short lines and point out what stood out.\n\nSessions: ${w.sessions}\nFiles touched: ${w.files}\nLines: +${w.add} -${w.del}\nCommands run: ${w.commands}\nPermissions answered: ${w.permissions}\nTop agent: ${w.topAgent || "none"}\nTop project: ${w.topProject || "none"}\nBusiest day: ${w.busiestDay || "none"}\nLongest session: ${Math.round(w.longest / 60000)} min`;
     }
 
     Timer {
@@ -409,6 +518,9 @@ Singleton {
                     outfit: root.outfitPref,
                     color: root.colorPref,
                     prWatch: root.prWatch,
+                    deployWatch: root.deployWatch,
+                    xp: root.xp,
+                    lastRecap: root.lastRecap,
                     desktop: root.desktop,
                     sounds: root.sounds,
                     walk: root.walk,
@@ -434,6 +546,9 @@ Singleton {
                 root.outfitPref = String(d.outfit ?? "auto");
                 root.colorPref = String(d.color ?? "primary");
                 root.prWatch = !!d.prWatch;
+                root.deployWatch = !!d.deployWatch;
+                root.xp = Number(d.xp ?? 0);
+                root.lastRecap = String(d.lastRecap ?? "");
                 root.desktop = !!d.desktop;
                 root.sounds = d.sounds !== false;
                 root.walk = d.walk !== false;

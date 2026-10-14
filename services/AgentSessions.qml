@@ -14,6 +14,18 @@ Singleton {
     // Permission requests and questions waiting on a click, oldest first:
     // [{ id, sessionId, agent, project, tool, summary, questions, hasSuggestions, conn }]
     property list<var> approvals: []
+    // Condensed activity across all sessions, newest first: [{ ts, agent, project, text }]
+    property list<var> history: []
+
+    function note(agent: string, project: string, text: string): void {
+        history = [{
+                ts: Date.now(),
+                agent: agent || "claude",
+                project,
+                text
+            }, ...history].slice(0, 300);
+        logTimer.restart();
+    }
 
     readonly property string socketPath: `${Quickshell.env("XDG_RUNTIME_DIR") || `/run/user/${Quickshell.env("UID")}`}/caelestia-agents.sock`
     readonly property var editTools: ["Edit", "MultiEdit", "Write", "replace", "write_file"]
@@ -120,6 +132,7 @@ Singleton {
             tool: "",
             detail: "",
             edits: [],
+            subagents: 0,
             started: Date.now()
         }, old ?? {}, patch, {
             ts: Date.now()
@@ -221,22 +234,44 @@ Singleton {
             pid: ev.pid ?? 0
         });
 
+        const logProject = project ?? sessions.find(x => x.id === id)?.project ?? "";
+        const log = text => note(ev.agent ?? "", logProject, text);
+
         switch (ev.hook_event_name) {
         case "SessionEnd":
             noteLength(id);
+            log("session ended");
             sessions = sessions.filter(s => s.id !== id);
             approvals = approvals.filter(a => a.sessionId !== id);
             break;
         case "UserPromptSubmit":
+            log("started a task");
             upsert(id, Object.assign(base, {
                 state: "working",
                 tool: "",
                 detail: ""
             }));
             break;
+        case "SubagentStart": {
+            const n = (sessions.find(x => x.id === id)?.subagents ?? 0) + 1;
+            log(`subagent started (${n} running)`);
+            upsert(id, Object.assign(base, {
+                subagents: n
+            }));
+            break;
+        }
+        case "SubagentStop": {
+            const n = Math.max(0, (sessions.find(x => x.id === id)?.subagents ?? 0) - 1);
+            log(`subagent finished (${n} running)`);
+            upsert(id, Object.assign(base, {
+                subagents: n
+            }));
+            break;
+        }
         case "PermissionRequest": {
             if (!conn || !deciders.includes(ev.agent ?? ""))
                 break;
+            log(`asked to use ${ev.tool_name ?? "a tool"}: ${toolSummary(ev).slice(0, 60)}`);
             const s = upsert(id, Object.assign(base, {
                 state: "waiting",
                 tool: ev.tool_name ?? "",
@@ -268,15 +303,18 @@ Singleton {
         }
         case "PostToolUse": {
             const stat = editStat(ev);
-            if (stat)
+            if (stat) {
+                log(`edited ${stat.file} +${stat.add} −${stat.del}`);
                 bump(d => {
                     d.add += stat.add;
                     d.del += stat.del;
                     if (!d.files.includes(stat.path))
                         d.files.push(stat.path);
                 });
-            else if (["Bash", "run_shell_command", "shell", "bash"].includes(ev.tool_name))
+            } else if (["Bash", "run_shell_command", "shell", "bash"].includes(ev.tool_name)) {
+                log(`ran ${toolSummary(ev).slice(0, 60)}`);
                 bump(d => d.commands++);
+            }
             upsert(id, Object.assign(base, {
                 state: "working",
                 tool: "",
@@ -288,6 +326,7 @@ Singleton {
         }
         case "PostToolUseFailure":
         case "StopFailure":
+            log(`${ev.tool_name ?? "tool"} failed`);
             upsert(id, Object.assign(base, {
                 state: "error",
                 tool: ev.tool_name ?? "",
@@ -306,6 +345,7 @@ Singleton {
         }
         case "Stop":
         case "Interrupt":
+            log(ev.hook_event_name === "Stop" ? "finished" : "interrupted");
             noteLength(id);
             upsert(id, Object.assign(base, {
                 state: "idle",
@@ -392,6 +432,27 @@ Singleton {
                     keep[k] = root.stats[k];
             root.stats = keep;
             statsFile.setText(JSON.stringify(keep));
+        }
+    }
+
+    Timer {
+        id: logTimer
+
+        interval: 3000
+        onTriggered: logFile.setText(JSON.stringify(root.history))
+    }
+
+    FileView {
+        id: logFile
+
+        printErrors: false
+        path: `${Paths.data}/agent-log.json`
+        onLoaded: {
+            try {
+                root.history = JSON.parse(text());
+            } catch (e) {
+                console.warn("agent-log.json unreadable, starting fresh");
+            }
         }
     }
 

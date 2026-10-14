@@ -100,11 +100,25 @@ Item {
             }
 
             StyledText {
+                text: Tr.tr("Lv %1").arg(Bit.level)
+                color: Colours.palette.m3tertiary
+                font: Tokens.font.body.builders.small.weight(Font.DemiBold).build()
+            }
+
+            StyledText {
                 visible: ClaudeUsage.enabled
                 text: Tr.tr("Today: $%1").arg(ClaudeUsage.todayCost.toFixed(2))
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.body.builders.small.scale(0.85).build()
             }
+        }
+
+        StyledProgressBar {
+            Layout.fillWidth: true
+            visible: root.wardrobe
+            implicitHeight: Tokens.padding.small
+            value: Bit.levelProgress
+            fgColour: Colours.palette.m3tertiary
         }
 
         Flow {
@@ -179,7 +193,10 @@ Item {
                 Chip {
                     required property var modelData
 
-                    label: modelData.label
+                    readonly property int unlockAt: Bit.unlockLevel(modelData.id)
+
+                    label: unlockAt > Bit.level ? Tr.tr("%1 (Lv %2)").arg(modelData.label).arg(unlockAt) : modelData.label
+                    opacity: unlockAt > Bit.level ? 0.5 : 1
                     current: Bit.outfitPref === modelData.id
                     onClicked: Bit.setOutfit(modelData.id)
                 }
@@ -242,6 +259,12 @@ Item {
                 label: Tr.tr("PR watch")
                 current: Bit.prWatch
                 onClicked: Bit.setPrWatch(!Bit.prWatch)
+            }
+
+            Chip {
+                label: Tr.tr("Deploy watch")
+                current: Bit.deployWatch
+                onClicked: Bit.setDeployWatch(!Bit.deployWatch)
             }
 
             Chip {

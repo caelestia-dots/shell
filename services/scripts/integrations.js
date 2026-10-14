@@ -93,6 +93,8 @@ function vercel(json, now) {
     const rows = (json?.deployments ?? []).filter(d => done.includes(d.state)).slice(0, 4).map(d => {
         const m = d.meta ?? {};
         return {
+            id: String(d.uid ?? d.id ?? d.url ?? ""),
+            state: d.state,
             dot: d.state === "READY" ? GREEN : RED,
             title: String(d.name ?? ""),
             sub: [m.githubCommitRef ?? m.gitlabCommitRef, m.githubCommitMessage ?? m.gitlabCommitMessage].filter(x => x).join(" · "),

@@ -107,7 +107,56 @@ QtObject {
                 description: "List the user's running coding-agent sessions (Claude, Codex, ...): project, state, current tool and recently edited files",
                 run: () => {
                     const s = AgentSessions.sessions;
-                    return s.length ? s.map(x => `${x.agent} in ${x.project}: ${x.state}${x.tool ? `, ${x.tool}${x.detail ? ` ${x.detail}` : ""}` : ""}${x.edits?.length ? `; edited ${x.edits.slice(0, 3).map(e => e.file).join(", ")}` : ""}`).join("\n") : "No agent sessions running";
+                    return s.length ? s.map(x => `${x.agent} in ${x.project}: ${x.state}${x.tool ? `, ${x.tool}${x.detail ? ` ${x.detail}` : ""}` : ""}${x.subagents > 0 ? `, ${x.subagents} subagents` : ""}${x.edits?.length ? `; edited ${x.edits.slice(0, 3).map(e => e.file).join(", ")}` : ""}`).join("\n") : "No agent sessions running";
+                }
+            },
+            "set_scheme": {
+                description: "Change the desktop colour scheme: light or dark mode, a named scheme, or a random one. Give at least one option.",
+                confirm: true,
+                params: {
+                    mode: {type: "string", description: "dark or light"},
+                    name: {type: "string", description: "caelestia, everblush, onedark, rosepine, everforest, catppuccin, darkgreen, shadotheme, dracula, solarized, tokyonight, oldworld, gruvbox, nord or dynamic"},
+                    random: {type: "boolean", description: "true to pick a random scheme"}
+                },
+                run: a => {
+                    const names = ["caelestia", "everblush", "onedark", "rosepine", "everforest", "catppuccin", "darkgreen", "shadotheme", "dracula", "solarized", "tokyonight", "oldworld", "gruvbox", "nord", "dynamic"];
+                    const argv = ["caelestia", "scheme", "set"];
+                    if (a.random)
+                        argv.push("-r");
+                    if (a.name) {
+                        if (!names.includes(a.name))
+                            return "Unknown scheme " + a.name;
+                        argv.push("-n", a.name);
+                    }
+                    if (a.mode) {
+                        if (a.mode !== "dark" && a.mode !== "light")
+                            return "Mode must be dark or light";
+                        argv.push("-m", a.mode);
+                    }
+                    if (argv.length === 3)
+                        return "Give a mode, a scheme name or random";
+                    Quickshell.execDetached(argv);
+                    return "Scheme changed";
+                }
+            },
+            "set_wallpaper": {
+                description: "Change the wallpaper to an image file, or to a random one from the wallpapers folder",
+                confirm: true,
+                params: {
+                    path: {type: "string", description: "Absolute path of an image file (omit for random)"},
+                    random: {type: "boolean", description: "true for a random wallpaper"}
+                },
+                run: a => {
+                    if (a.path) {
+                        if (!a.path.startsWith("/"))
+                            return "Give an absolute path";
+                        Quickshell.execDetached(["caelestia", "wallpaper", "-f", a.path]);
+                        return "Wallpaper set to " + a.path;
+                    }
+                    if (!a.random)
+                        return "Give a path or random: true";
+                    Quickshell.execDetached(["caelestia", "wallpaper", "-r"]);
+                    return "Random wallpaper set";
                 }
             },
             "media_control": {

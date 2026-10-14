@@ -55,7 +55,7 @@ def hook(command, timeout, **extra):
 
 def claude_events():
     c = cmd()
-    names = "SessionStart UserPromptSubmit PreToolUse PostToolUse PostToolUseFailure Notification Stop SessionEnd".split()
+    names = "SessionStart UserPromptSubmit PreToolUse PostToolUse PostToolUseFailure Notification SubagentStart SubagentStop Stop SessionEnd".split()
     return {n: {"hooks": [hook(c, 5)]} for n in names} | {"PermissionRequest": {"hooks": [hook(c, 120)]}}
 
 

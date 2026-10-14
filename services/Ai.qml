@@ -1098,9 +1098,11 @@ Singleton {
         {name: "copy", hint: "", desc: "copy the last reply"},
         {name: "window", hint: "", desc: "attach the focused window to your next message"},
         {name: "screenshot", hint: "", desc: "attach a screenshot to your next message"},
+        {name: "region", hint: "[question]", desc: "drag a box on screen and attach it; with a question it is sent straight away"},
+        {name: "translate", hint: "[language]", desc: "drag a box on screen and translate the text in it"},
         {name: "todo", hint: "[text]", desc: "add a todo"},
         {name: "pomodoro", hint: "", desc: "start or pause the focus timer"},
-        {name: "agents", hint: "", desc: "show what your coding agents are doing"},
+        {name: "agents", hint: "[log]", desc: "show what your coding agents are doing (log: recent activity)"},
         {name: "focus-mode", hint: "[on|off]", desc: "quiet Coco, hold agent approvals and silence notifications"},
         {name: "save", hint: "[name]", desc: "save this chat"},
         {name: "load", hint: "[name]", desc: "load a saved chat"},
@@ -1227,12 +1229,32 @@ Singleton {
         id: screenshotProc
         property string file: ""
         property string geometry: ""
+        property string autoPrompt: ""
         command: geometry ? ["grim", "-g", geometry, file] : ["grim", file]
         onExited: code => {
-            if (code === 0) {
-                root.attachFile(file);
-                root.addMessage(qsTr("Screenshot attached — send your question"), root.interfaceRole);
-            } else root.addMessage(qsTr("Screenshot failed (is grim installed?)"), root.interfaceRole);
+            const ask = autoPrompt;
+            autoPrompt = "";
+            if (code !== 0) return root.addMessage(qsTr("Screenshot failed (is grim installed?)"), root.interfaceRole);
+            root.attachFile(file);
+            if (ask) root.sendUserMessage(ask);
+            else root.addMessage(qsTr("Screenshot attached — send your question"), root.interfaceRole);
+        }
+    }
+
+    Process {
+        id: regionProc
+
+        property string prompt: ""
+        command: ["slurp"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const g = text.trim();
+                if (!g) return root.addMessage(qsTr("Region selection cancelled (is slurp installed?)"), root.interfaceRole);
+                screenshotProc.geometry = g;
+                screenshotProc.autoPrompt = regionProc.prompt;
+                screenshotProc.file = `/tmp/coco-shot-${Date.now()}.png`;
+                screenshotProc.running = true;
+            }
         }
     }
 
@@ -1356,6 +1378,11 @@ Singleton {
             screenshotProc.running = true;
             break;
         }
+        case "region":
+        case "translate":
+            regionProc.prompt = cmd.toLowerCase() === "translate" ? `Translate the text in this image to ${arg || "English"}. Reply with just the translation.` : arg;
+            regionProc.running = true;
+            break;
         case "screenshot":
             screenshotProc.geometry = "";
             screenshotProc.file = `/tmp/coco-shot-${Date.now()}.png`;
@@ -1368,7 +1395,10 @@ Singleton {
             } else say(qsTr("Usage: /todo [text]"));
             break;
         case "agents":
-            say(localTools.call("get_agent_sessions", {}));
+            if (arg === "log") {
+                const h = AgentSessions.history.slice(0, 15);
+                say(h.length ? h.map(e => `${Qt.formatTime(new Date(e.ts), "HH:mm")}  ${e.project || e.agent}: ${e.text}`).join("\n") : qsTr("No agent activity recorded yet"));
+            } else say(localTools.call("get_agent_sessions", {}));
             break;
         case "pomodoro":
             Pomodoro.toggle();
