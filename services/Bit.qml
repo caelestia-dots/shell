@@ -16,12 +16,15 @@ Singleton {
 
     // "auto" = seasonal outfit, "none" = bare, otherwise an outfit id
     property string outfitPref: "auto"
+    // Theme palette role for the body: "primary", "secondary", "tertiary" or "primaryContainer"
+    property string colorPref: "primary"
     property bool desktop: false
     property bool sounds: true
     property bool walk: true
     property bool talk: true
     property bool remind: true
     // Manual focus mode: Coco quiet, approval card held back, notifications on Do Not Disturb
+    property bool prWatch: false
     property bool focusMode: false
     property bool dndBefore: false
     property real deskX: -1
@@ -39,8 +42,9 @@ Singleton {
     property int hotTicks: 0
     readonly property bool worried: lowBattery || hotTicks >= 3
     readonly property bool alarmed: mood === "waiting" || mood === "error"
-    readonly property color body: alarmed ? Colours.palette.m3errorContainer : Colours.palette.m3primary
-    readonly property color eye: alarmed ? Colours.palette.m3onErrorContainer : Colours.palette.m3onPrimary
+    readonly property string colorRole: colorPref.charAt(0).toUpperCase() + colorPref.slice(1)
+    readonly property color body: alarmed ? Colours.palette.m3errorContainer : Colours.palette[`m3${colorPref}`]
+    readonly property color eye: alarmed ? Colours.palette.m3onErrorContainer : Colours.palette[`m3on${colorRole}`]
     readonly property color accent: Colours.palette.m3error
 
     readonly property string seasonal: {
@@ -100,6 +104,71 @@ Singleton {
 
     function setOutfit(id: string): void {
         outfitPref = id;
+        save();
+    }
+
+    function setPrWatch(on: bool): void {
+        prWatch = on;
+        prSeen = null;
+        save();
+    }
+
+    // Tells you when CI on one of your open PRs fails or passes, or a review lands.
+    // First poll after enabling only records the current state.
+    property var prSeen: null
+
+    function checkPrs(raw: string): void {
+        let nodes;
+        try {
+            nodes = JSON.parse(raw).data.viewer.pullRequests.nodes;
+        } catch (e) {
+            return;
+        }
+        const seen = {};
+        for (const pr of nodes) {
+            const now = {
+                ci: pr.commits.nodes[0]?.commit.statusCheckRollup?.state ?? "",
+                review: pr.reviewDecision ?? ""
+            };
+            const old = prSeen?.[pr.url];
+            seen[pr.url] = now;
+            if (!old)
+                continue;
+            const name = `${pr.repository.nameWithOwner} #${pr.number}`;
+            let text = "";
+            if (now.ci !== old.ci && (now.ci === "FAILURE" || now.ci === "ERROR"))
+                text = Tr.tr("CI failed on %1").arg(name);
+            else if (now.ci !== old.ci && now.ci === "SUCCESS")
+                text = Tr.tr("CI passed on %1").arg(name);
+            else if (now.review !== old.review && now.review === "APPROVED")
+                text = Tr.tr("%1 was approved").arg(name);
+            else if (now.review !== old.review && now.review === "CHANGES_REQUESTED")
+                text = Tr.tr("Changes requested on %1").arg(name);
+            if (text && !announce(text))
+                Quickshell.execDetached(["notify-send", "-a", "caelestia-shell", "Pull request", text]);
+        }
+        prSeen = seen;
+    }
+
+    Timer {
+        interval: 5 * 60 * 1000
+        running: root.prWatch && root.loaded
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: prProc.running = true
+    }
+
+    Process {
+        id: prProc
+
+        command: ["gh", "api", "graphql", "-f", "query={viewer{pullRequests(first:20,states:OPEN){nodes{number url repository{nameWithOwner} reviewDecision commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}"]
+        stdout: StdioCollector {
+            onStreamFinished: root.checkPrs(text)
+        }
+    }
+
+    function setColor(id: string): void {
+        colorPref = id;
         save();
     }
 
@@ -338,6 +407,8 @@ Singleton {
             if (root.loaded)
                 file.setText(JSON.stringify({
                     outfit: root.outfitPref,
+                    color: root.colorPref,
+                    prWatch: root.prWatch,
                     desktop: root.desktop,
                     sounds: root.sounds,
                     walk: root.walk,
@@ -361,6 +432,8 @@ Singleton {
             try {
                 const d = JSON.parse(text());
                 root.outfitPref = String(d.outfit ?? "auto");
+                root.colorPref = String(d.color ?? "primary");
+                root.prWatch = !!d.prWatch;
                 root.desktop = !!d.desktop;
                 root.sounds = d.sounds !== false;
                 root.walk = d.walk !== false;

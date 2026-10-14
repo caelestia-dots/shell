@@ -1096,6 +1096,7 @@ Singleton {
         {name: "system", hint: "[text]", desc: "override system prompt for this session (empty resets)"},
         {name: "tokens", hint: "", desc: "show token usage"},
         {name: "copy", hint: "", desc: "copy the last reply"},
+        {name: "window", hint: "", desc: "attach the focused window to your next message"},
         {name: "screenshot", hint: "", desc: "attach a screenshot to your next message"},
         {name: "todo", hint: "[text]", desc: "add a todo"},
         {name: "pomodoro", hint: "", desc: "start or pause the focus timer"},
@@ -1225,7 +1226,8 @@ Singleton {
     Process {
         id: screenshotProc
         property string file: ""
-        command: ["grim", file]
+        property string geometry: ""
+        command: geometry ? ["grim", "-g", geometry, file] : ["grim", file]
         onExited: code => {
             if (code === 0) {
                 root.attachFile(file);
@@ -1343,7 +1345,19 @@ Singleton {
             say(qsTr("Copied last reply to clipboard"));
             break;
         }
+        case "window": {
+            const w = Hypr.activeToplevel?.lastIpcObject;
+            if (!w?.size?.[0]) {
+                say(qsTr("No focused window to attach"));
+                break;
+            }
+            screenshotProc.geometry = `${w.at[0]},${w.at[1]} ${w.size[0]}x${w.size[1]}`;
+            screenshotProc.file = `/tmp/coco-shot-${Date.now()}.png`;
+            screenshotProc.running = true;
+            break;
+        }
         case "screenshot":
+            screenshotProc.geometry = "";
             screenshotProc.file = `/tmp/coco-shot-${Date.now()}.png`;
             screenshotProc.running = true;
             break;

@@ -185,6 +185,35 @@ Item {
                 }
             }
 
+            Repeater {
+                model: [
+                    {
+                        id: "primary",
+                        label: Tr.tr("Body: theme")
+                    },
+                    {
+                        id: "secondary",
+                        label: Tr.tr("Body: alt")
+                    },
+                    {
+                        id: "tertiary",
+                        label: Tr.tr("Body: accent")
+                    },
+                    {
+                        id: "primaryContainer",
+                        label: Tr.tr("Body: soft")
+                    }
+                ]
+
+                Chip {
+                    required property var modelData
+
+                    label: modelData.label
+                    current: Bit.colorPref === modelData.id
+                    onClicked: Bit.setColor(modelData.id)
+                }
+            }
+
             Chip {
                 label: Tr.tr("On desktop")
                 current: Bit.desktop
@@ -207,6 +236,12 @@ Item {
                 label: Tr.tr("Remind")
                 current: Bit.remind
                 onClicked: Bit.setRemind(!Bit.remind)
+            }
+
+            Chip {
+                label: Tr.tr("PR watch")
+                current: Bit.prWatch
+                onClicked: Bit.setPrWatch(!Bit.prWatch)
             }
 
             Chip {

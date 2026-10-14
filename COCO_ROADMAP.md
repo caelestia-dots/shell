@@ -16,6 +16,8 @@ Coco is the mascot in `modules/dashboard/dash/Mascot.qml`, drawn for a 64x64 box
 - Focus mode (`/focus-mode [on|off]`, `Bit.focusMode`): Coco goes quiet, the agent approval card is held back (still in the dashboard) and Do Not Disturb is turned on; the previous Do Not Disturb state returns when it ends. A running Pomodoro focus phase quiets Coco and holds the card too, without touching Do Not Disturb
 - Drop a file on desktop Coco: it attaches the file and opens the chat (only works where Coco is visible on the bare desktop)
 - Custom sounds: put `ask.*`, `done.*`, `oops.*`, `approve.*`, `focus-start.*` or `focus-end.*` (wav/mp3/ogg) in `~/.local/share/caelestia/sounds/` to replace the built-in ones
+- Body colour: pick theme, alt, accent or soft in the dashboard settings chips (follows the theme palette)
+- PR watch (settings chip, off by default): every 5 minutes `gh` checks your open PRs; Coco tells you when CI fails or passes or a review is approved or asks for changes. Needs `gh` logged in; the first poll only records state
 - Quiet mode (`Bit.quiet`): no chatter or wandering during focus mode, a Pomodoro focus phase, fullscreen apps or `GameMode`
 
 ### Reactions and speech bubbles
@@ -42,7 +44,7 @@ Coco is the mascot in `modules/dashboard/dash/Mascot.qml`, drawn for a 64x64 box
 - Stop button and `/stop`; hover a reply for copy, regenerate and continue; hover your own message to edit and resend it
 - Each reply shows its model and response time on hover; the header shows state (Thinking, Waiting for you), persona and token count
 - The last chat is saved and restored after a restart; history panel (clock icon) to load, delete or save chats
-- Attach files or images: drop them on the chat, `/attach [path]`, `/paste` for the clipboard image, `/screenshot`
+- Attach files or images: drop them on the chat, `/window` for the focused window, `/attach [path]`, `/paste` for the clipboard image, `/screenshot`
 - Empty screen has starter prompts and clipboard chips (explain, translate, summarize what you copied)
 - Personas (`/persona`): coder, tutor, brief, translator, editor
 - Memory: `/remember`, `/memory`, `/forget`; facts live in `coco-memory.json` and go into every chat; the AI can save facts itself
@@ -53,7 +55,7 @@ Coco is the mascot in `modules/dashboard/dash/Mascot.qml`, drawn for a 64x64 box
 - Routines (`/routine`): named lists of commands saved in `coco-routines.json`, run with `/name`; `/focus` ships as a default
 
 ### Slash commands
-`/clear` `/stop` `/remember` `/memory` `/forget` `/briefing` `/search` `/price` `/retry` `/undo` `/summary` `/model` `/temp` `/tool` `/key` `/prompt` `/system` `/persona` `/tokens` `/copy` `/screenshot` `/attach` `/paste` `/todo` `/pomodoro` `/focus-mode` `/agents` `/volume` `/brightness` `/open` `/wifi` `/routine` `/save` `/load` `/rename` `/delete` `/chats` `/export` `/help`
+`/clear` `/stop` `/remember` `/memory` `/forget` `/briefing` `/search` `/price` `/retry` `/undo` `/summary` `/model` `/temp` `/tool` `/key` `/prompt` `/system` `/persona` `/tokens` `/copy` `/screenshot` `/window` `/attach` `/paste` `/todo` `/pomodoro` `/focus-mode` `/agents` `/volume` `/brightness` `/open` `/wifi` `/routine` `/save` `/load` `/rename` `/delete` `/chats` `/export` `/help`
 
 ### Tools the AI can call (`services/ai/LocalTools.qml`)
 - Run without asking: `search_files` (fd by name, rg by content, 50 results), `add_todo`, `list_todos`, `get_upcoming_events`, `set_volume`, `set_brightness`, `read_clipboard`, `notify`, `pomodoro`, `get_system_status`, `get_agent_sessions`, `media_control`, `toggle_dnd`, `set_timer`, `take_note`, `remember`
@@ -63,7 +65,7 @@ Coco is the mascot in `modules/dashboard/dash/Mascot.qml`, drawn for a 64x64 box
 - Built-in prices only cover the four Claude API models (Gemini, GPT, Mistral, Grok still need `/price`)
 - Reply drafts only copy-paste; Coco can't send the reply itself
 - Never typed `/focus-mode` in the chat; the hold and restore were checked by editing `bit.json`, the Do Not Disturb switch was not
-- Not clicked through: "Save recap image" (compiles, PNG never written), drop-on-Coco, custom sounds folder, `/agents`
+- Not clicked through: `/window` in the chat (the grab command was checked by hand), PR watch notices (never saw a real CI change), "Save recap image" (compiles, PNG never written), drop-on-Coco, custom sounds folder, `/agents`
 - Interactions added in the last batch (mic, history search, drafts, briefing offer, confused face, `search_files`, built-in prices) were loaded but not clicked through
 
 ## Skip
