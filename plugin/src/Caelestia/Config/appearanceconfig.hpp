@@ -270,6 +270,14 @@ class AppearanceTransparency : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(qreal, layers, 0.4)
 };
 
+class AppearanceAppIcons : public settings::ObjectNode {
+    CONFIG_NODE(AppearanceAppIcons, settings::ObjectNode)
+
+    CONFIG_GLOBAL_PROPERTY(qreal, saturation, -0.35)
+    CONFIG_GLOBAL_PROPERTY(qreal, contrast, 0)
+    CONFIG_GLOBAL_PROPERTY(qreal, brightness, 0)
+};
+
 class AppearanceConfig : public settings::ObjectNode {
     CONFIG_NODE(AppearanceConfig, settings::ObjectNode)
 
@@ -280,6 +288,7 @@ class AppearanceConfig : public settings::ObjectNode {
     CONFIG_SUBOBJECT(AppearanceFont, font)
     CONFIG_SUBOBJECT(AppearanceAnim, anim)
     CONFIG_SUBOBJECT(AppearanceTransparency, transparency)
+    CONFIG_SUBOBJECT(AppearanceAppIcons, appIcons)
 };
 
 } // namespace caelestia::config

@@ -191,10 +191,46 @@ PageBase {
         ToggleRow {
             Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
 
-            last: true
             text: Tr.tr("Dark theme")
             checked: !Colours.light
             onToggled: Colours.setMode(checked ? "dark" : "light")
+        }
+
+        Repeater {
+            model: [
+                {
+                    key: "saturation",
+                    icon: "palette",
+                    label: Tr.tr("App icon saturation")
+                },
+                {
+                    key: "contrast",
+                    icon: "contrast",
+                    label: Tr.tr("App icon contrast")
+                },
+                {
+                    key: "brightness",
+                    icon: "brightness_6",
+                    label: Tr.tr("App icon brightness")
+                }
+            ]
+
+            SliderRow {
+                id: iconRow
+
+                required property var modelData
+                required property int index
+                readonly property real current: GlobalConfig.appearance.appIcons[modelData.key]
+
+                Layout.topMargin: index === 0 ? Tokens.spacing.large - parent.spacing : Tokens.spacing.extraSmall / 2 - parent.spacing
+                first: index === 0
+                last: index === 2
+                icon: modelData.icon
+                label: modelData.label
+                valueLabel: (current >= 0 ? "+" : "") + Math.round(current * 100)
+                value: (current + 1) / 2
+                onMoved: v => GlobalConfig.appearance.appIcons[modelData.key] = Math.round((v * 2 - 1) * 20) / 20
+            }
         }
     }
 }
