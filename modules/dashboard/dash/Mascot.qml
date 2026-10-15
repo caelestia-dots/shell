@@ -9,6 +9,7 @@ Item {
     property string mood: "idle"
     property string tool: ""
     property bool dancing: false
+    property real danceSpeed: 1
     property bool tired: false
     property bool worried: false
     // pointer position in this item's coordinates (NaN = not hovering)
@@ -409,14 +410,14 @@ Item {
             target: root
             property: "wobble"
             to: root.emote === "dizzy" ? 12 : 7
-            duration: root.emote === "dizzy" ? 180 : 320
+            duration: root.emote === "dizzy" ? 180 : 320 * root.danceSpeed
             easing.type: Easing.InOutSine
         }
         NumberAnimation {
             target: root
             property: "wobble"
             to: root.emote === "dizzy" ? -12 : -7
-            duration: root.emote === "dizzy" ? 180 : 320
+            duration: root.emote === "dizzy" ? 180 : 320 * root.danceSpeed
             easing.type: Easing.InOutSine
         }
         onRunningChanged: if (!running)
@@ -430,14 +431,14 @@ Item {
             target: root
             property: "lift"
             to: -5
-            duration: 160
+            duration: 160 * root.danceSpeed
             easing.type: Easing.OutQuad
         }
         NumberAnimation {
             target: root
             property: "lift"
             to: 0
-            duration: 160
+            duration: 160 * root.danceSpeed
             easing.type: Easing.InQuad
         }
         onRunningChanged: if (!running)

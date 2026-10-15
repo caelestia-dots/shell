@@ -39,6 +39,16 @@ Singleton {
     readonly property string tool: lead?.tool ?? ""
     readonly property string mood: sessions.some(x => x.state === "waiting") ? "waiting" : sessions.some(x => x.state === "error") ? "error" : sessions.some(x => x.state === "working") ? "working" : sessions.length > 0 ? "idle" : "sleep"
     readonly property bool dancing: Players.active?.isPlaying ?? false
+    // ponytail: keyword guess from title/artist/album, MPRIS has no tempo or genre
+    readonly property string musicVibe: {
+        const p = Players.active;
+        const t = `${p?.trackTitle ?? ""} ${p?.trackArtist ?? ""} ${p?.trackAlbum ?? ""}`.toLowerCase();
+        if (/lo-?fi|chill|ambient|sleep|rain|piano|acoustic|calm|relax|study|jazz/.test(t))
+            return "calm";
+        if (/remix|dance|edm|party|metal|punk|rock|techno|house|trap|bass|hype|workout/.test(t))
+            return "hype";
+        return "normal";
+    }
     readonly property bool tired: ClaudeUsage.enabled && Math.max(ClaudeUsage.sessionUtilization, ClaudeUsage.weeklyUtilization) >= 0.95
     readonly property bool night: Time.hours >= 23 || Time.hours < 6
     readonly property bool lowBattery: UPower.displayDevice.isLaptopBattery && UPower.onBattery && UPower.displayDevice.percentage <= 0.2
@@ -393,7 +403,7 @@ Singleton {
         // players flip play/pause often, so cheer at most once every two minutes
         if (dancing && !quiet && Date.now() - lastMusicCheer > 120000) {
             lastMusicCheer = Date.now();
-            reacted(Tr.tr("Ooh, music!"), true);
+            reacted(musicVibe === "calm" ? Tr.tr("Mmm, cosy tunes") : musicVibe === "hype" ? Tr.tr("Ooh, bangers!") : Tr.tr("Ooh, music!"), true);
         }
     }
 
