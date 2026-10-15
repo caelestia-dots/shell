@@ -68,7 +68,7 @@ Singleton {
             "translator": "Act as a translator. Detect the language of each message and translate it to English (or to the language the user names). Output only the translation.",
             "editor": "Act as a writing editor. Improve clarity and tone of the user's text, keep their meaning, and show the revised text first."
         })
-    readonly property bool busy: requester.running || commandExecutionProc.running
+    readonly property bool busy: requester.running || commandExecutionProc.running || fileSearchProc.running
     property bool awaiting: false
     property var memory: []
     // price per 1M tokens {input, output}, keyed by model id; set with /price
@@ -876,6 +876,7 @@ Singleton {
     }
 
     function clearMessages() {
+        root.awaiting = false;
         root.messageIDs = [];
         root.messageByID = ({});
         root.tokenCount.input = -1;
@@ -893,9 +894,13 @@ Singleton {
         property list<string> baseCommand: ["bash"]
         property AiMessageData message
         property ApiStrategy currentStrategy
+        property bool aborted: false
+        property bool gotUsage: false
 
         function markDone() {
-            if (!requester.message.done && root.price && root.tokenCount.input >= 0)
+            if (requester.message.done) return;
+            const retrying = requester.message.content.includes("RESOURCE_EXHAUSTED") && root.currentTool === "search" && root.searchUnavailableFor !== requester.message.model;
+            if (requester.gotUsage && root.price && root.tokenCount.input >= 0)
                 root.sessionCost += (root.tokenCount.input * root.price.input + Math.max(0, root.tokenCount.output) * root.price.output) / 1e6;
             requester.message.doneAt = Date.now();
             requester.message.done = true;
@@ -905,11 +910,13 @@ Singleton {
                 root.postResponseHook = null; // Reset hook after use
             }
             root.saveChat("lastSession")
-            root.responseFinished()
+            if (!retrying) root.responseFinished()
         }
 
         function makeRequest() {
             const model = models[currentModelId];
+            requester.aborted = false;
+            requester.gotUsage = false;
             requester.currentStrategy = root.currentApiStrategy;
             requester.currentStrategy.reset(); // Reset strategy state
 
@@ -999,6 +1006,7 @@ Singleton {
                         root.handleFunctionCall(result.functionCall.name, result.functionCall.args, requester.message);
                     }
                     if (result.tokenUsage) {
+                        requester.gotUsage = true;
                         root.tokenCount.input = result.tokenUsage.input;
                         root.tokenCount.output = result.tokenUsage.output;
                         root.tokenCount.total = result.tokenUsage.total;
@@ -1020,7 +1028,7 @@ Singleton {
             const result = requester.currentStrategy.onRequestFinished(requester.message);
 
             const failed = requester.message;
-            if (failed.content.includes("RESOURCE_EXHAUSTED") && root.currentTool === "search" && root.searchUnavailableFor !== failed.model) {
+            if (!requester.aborted && failed.content.includes("RESOURCE_EXHAUSTED") && root.currentTool === "search" && root.searchUnavailableFor !== failed.model) {
                 root.searchUnavailableFor = failed.model;
                 delete root.messageByID[failed.id];
                 root.messageIDs = root.messageIDs.filter(id => id !== failed.id);
@@ -1034,7 +1042,7 @@ Singleton {
                 requester.markDone();
             }
 
-            if (exitCode !== 0 || requester.message.content.trim() === "")
+            if (!requester.aborted && (exitCode !== 0 || requester.message.content.trim() === ""))
                 root.failed();
 
             // Handle error responses
@@ -1052,19 +1060,31 @@ Singleton {
 
     function lastUserIndex() {
         for (let i = root.messageIDs.length - 1; i >= 0; i--)
-            if (root.messageByID[root.messageIDs[i]]?.role === "user") return i;
+            { const m = root.messageByID[root.messageIDs[i]]; if (m?.role === "user" && !m.functionName) return i; }
         return -1;
     }
 
     function dropFrom(index) {
+        root.awaiting = false;
         while (root.messageIDs.length > index) root.removeMessage(root.messageIDs.length - 1);
         root.messagesChanged();
         root.saveChat("lastSession");
     }
 
     function stop() {
-        requester.running = false;
-        commandExecutionProc.running = false;
+        if (requester.running) { requester.aborted = true; requester.running = false; }
+        if (commandExecutionProc.running) { commandExecutionProc.aborted = true; commandExecutionProc.running = false; }
+        if (fileSearchProc.running) { fileSearchProc.aborted = true; fileSearchProc.running = false; }
+        if (root.awaiting) {
+            for (const id of root.messageIDs) {
+                const m = root.messageByID[id];
+                if (m?.functionPending) {
+                    m.functionPending = false;
+                    root.messageUpdated(m.id);
+                    root.addFunctionOutputMessage(m.functionName, qsTr("Cancelled by user"));
+                }
+            }
+        }
         root.awaiting = false;
     }
 
@@ -1118,6 +1138,7 @@ Singleton {
         return (m?.rawContent ?? "").replace(/[^\w ]/g, "").trim().slice(0, 28).replace(/\s+/g, "-") || "chat";
     }
 
+    property int routineDepth: 0
     property var routines: ({"focus": ["/volume 15", "/pomodoro"]})
 
     FileView {
@@ -1443,6 +1464,7 @@ Singleton {
             else if (sub === "add" && name) {
                 const steps = rest.slice(2).join(" ").split(";").map(x => x.trim()).filter(x => x.length);
                 if (!steps.length) return say(qsTr("Usage: /routine add [name] [step; step]")), true;
+                if (root.commands.some(c => c.name === name)) return say(qsTr("/%1 is a built-in command, pick another name").arg(name)), true;
                 root.routines = Object.assign({}, root.routines, {[name]: steps});
                 routineFile.setText(JSON.stringify(root.routines));
                 say(qsTr("Saved routine %1").arg(name));
@@ -1488,8 +1510,15 @@ Singleton {
             say(qsTr("Commands:\n%1").arg(root.commands.map(c => `- /${c.name} ${c.hint} — ${c.desc}`).join("\n")));
             break;
         default:
-            if (Object.prototype.hasOwnProperty.call(root.routines, cmd)) root.routines[cmd].filter(x => !/^\/routine\b/.test(x)).forEach(x => root.runCommand(x) || root.sendUserMessage(x));
-            else say(qsTr("Unknown command /%1. Try /help").arg(cmd));
+            if (Object.prototype.hasOwnProperty.call(root.routines, cmd)) {
+                if (root.routineDepth >= 3) return say(qsTr("Routine /%1 nests too deep, stopped").arg(cmd)), true;
+                root.routineDepth++;
+                try {
+                    root.routines[cmd].filter(x => !/^\/routine\b/.test(x)).forEach(x => root.runCommand(x) || root.sendUserMessage(x));
+                } finally {
+                    root.routineDepth--;
+                }
+            } else say(qsTr("Unknown command /%1. Try /help").arg(cmd));
         }
         return true;
     }
@@ -1536,8 +1565,7 @@ Singleton {
         root.messageUpdated(message.id);
 
         if (message.functionName in localTools.defs) {
-            addFunctionOutputMessage(message.functionName, localTools.call(message.functionName, message.functionCall.args));
-            requester.makeRequest();
+            root.runLocalTool(message.functionName, message.functionCall.args);
             return;
         }
 
@@ -1549,6 +1577,7 @@ Singleton {
         commandExecutionProc.message = responseMessage;
         commandExecutionProc.baseMessageContent = responseMessage.content;
         commandExecutionProc.shellCommand = message.functionCall.args.command;
+        commandExecutionProc.aborted = false;
         commandExecutionProc.running = true; // Start the command execution
     }
 
@@ -1557,6 +1586,7 @@ Singleton {
         property string shellCommand: ""
         property AiMessageData message
         property string baseMessageContent: ""
+        property bool aborted: false
         command: ["bash", "-c", shellCommand]
         stdout: SplitParser {
             onRead: (output) => {
@@ -1569,6 +1599,7 @@ Singleton {
         }
         onExited: (exitCode, exitStatus) => {
             commandExecutionProc.message.functionResponse += `[[ Command exited with code ${exitCode} (${exitStatus}) ]]\n`;
+            if (commandExecutionProc.aborted) return;
             requester.makeRequest(); // Continue
         }
     }
@@ -1576,12 +1607,14 @@ Singleton {
     Process {
         id: fileSearchProc
         property string toolName: ""
+        property bool aborted: false
         stdout: StdioCollector {
             id: fileSearchOut
         }
         onExited: {
             fileSearchTimeout.stop();
             root.addFunctionOutputMessage(toolName, fileSearchOut.text.trim() || qsTr("No matches"));
+            if (fileSearchProc.aborted) return;
             requester.makeRequest();
         }
     }
@@ -1590,6 +1623,20 @@ Singleton {
         id: fileSearchTimeout
         interval: 15000
         onTriggered: fileSearchProc.running = false // killed process still exits, so onExited reports what it found
+    }
+
+    function runLocalTool(name, args: var) {
+        if (localTools.defs[name].argv) {
+            fileSearchProc.running = false;
+            fileSearchProc.aborted = false;
+            fileSearchProc.toolName = name;
+            fileSearchProc.command = ["sh", "-c", "\"$@\" 2>/dev/null | head -n 50", "_", ...localTools.defs[name].argv(args)];
+            fileSearchProc.running = true;
+            fileSearchTimeout.restart();
+        } else {
+            addFunctionOutputMessage(name, localTools.call(name, args));
+            requester.makeRequest();
+        }
     }
 
     function handleFunctionCall(name, args: var, message: AiMessageData) {
@@ -1624,13 +1671,7 @@ Singleton {
             root.messageUpdated(message.id);
         }
         else if (name in localTools.defs) {
-            if (localTools.defs[name].argv) {
-                fileSearchProc.running = false;
-                fileSearchProc.toolName = name;
-                fileSearchProc.command = ["sh", "-c", "\"$@\" 2>/dev/null | head -n 50", "_", ...localTools.defs[name].argv(args)];
-                fileSearchProc.running = true;
-                fileSearchTimeout.restart();
-            } else if (localTools.defs[name].confirm) {
+            if (localTools.defs[name].confirm) {
                 const ask = `\n\n**Action request**\n\n\`\`\`action\n${name}(${JSON.stringify(args)})\n\`\`\``;
                 message.rawContent += ask;
                 message.content += ask;
@@ -1638,8 +1679,7 @@ Singleton {
                 root.awaiting = true;
                 root.messageUpdated(message.id);
             } else {
-                addFunctionOutputMessage(name, localTools.call(name, args));
-                requester.makeRequest();
+                root.runLocalTool(name, args);
             }
         }
         else root.addMessage(qsTr("Unknown function call: %1").arg(name), "assistant");
@@ -1662,6 +1702,7 @@ Singleton {
                 "functionName": message.functionName,
                 "functionCall": message.functionCall,
                 "functionResponse": message.functionResponse,
+                "functionPending": message.functionPending,
                 "visibleToUser": message.visibleToUser,
             })
         })
@@ -1719,8 +1760,10 @@ Singleton {
                     "functionName": message.functionName,
                     "functionCall": message.functionCall,
                     "functionResponse": message.functionResponse,
+                    "functionPending": message.functionPending ?? false,
                     "visibleToUser": message.visibleToUser,
                 });
+                if (message.functionPending) root.awaiting = true;
             }
             root.messagesChanged();
         } catch (e) {

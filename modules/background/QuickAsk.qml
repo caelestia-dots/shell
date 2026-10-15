@@ -67,7 +67,7 @@ Variants {
         }
 
         function send(): void {
-            if (input.text.trim().length === 0)
+            if (input.text.trim().length === 0 || Bit.askPending)
                 return;
             Bit.ask(input.text);
             Bit.askOpen = false;

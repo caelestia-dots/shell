@@ -47,6 +47,8 @@ ColumnLayout {
             const path = `${Paths.pictures}/coco-week-${new Date().toISOString().slice(0, 10)}.png`;
             if (r.saveToFile(path))
                 Toaster.toast(Tr.tr("Recap saved"), Paths.shortenHome(path), "image", Toast.Success);
+            else
+                Toaster.toast(Tr.tr("Could not save recap"), Paths.shortenHome(path), "error", Toast.Error);
             shareCard.active = false;
         });
     }

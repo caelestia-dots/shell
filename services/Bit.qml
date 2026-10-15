@@ -120,10 +120,11 @@ Singleton {
     property string lastHabitNudge: ""
     property string lastBriefing: ""
     property double lastMusicCheer: 0
-    property var lastNotif: null
+    property var seenNotifs: []
 
-    readonly property int todosLeft: Todos.items.filter(i => !i.done).length
     property int prevTodosLeft: 0
+    property int prevTodosDone: 0
+    property double lastTodoReward: 0
 
     // Coco says it if it can; false means the caller should fall back to a plain notification
     // `prompt`: if set, clicking the bubble sends it to the chat so Coco can help with it
@@ -361,7 +362,11 @@ Singleton {
         id: askTimeout
 
         interval: 90000
-        onTriggered: root.askPending = false
+        onTriggered: {
+            if (root.askPending)
+                root.replied(Tr.tr("I have no answer for that."));
+            root.askPending = false;
+        }
     }
 
     Connections {
@@ -370,21 +375,50 @@ Singleton {
         function onResponseFinished(): void {
             if (!root.askPending)
                 return;
+            const msg = Ai.messageByID[[...Ai.messageIDs].reverse().find(i => Ai.messageByID[i]?.role === "assistant")];
+            // a tool-call turn or an empty reply means the real answer is still coming
+            if (!msg || msg.functionCall || !msg.content.trim())
+                return;
             root.askPending = false;
             askTimeout.stop();
-            const id = [...Ai.messageIDs].reverse().find(i => Ai.messageByID[i]?.role === "assistant");
-            const text = (Ai.messageByID[id]?.content ?? "").replace(/[*_`#>]/g, "").replace(/\s+/g, " ").trim();
+            const text = msg.content.replace(/[*_`#>]/g, "").replace(/\s+/g, " ").trim();
             root.replied(text.length > 260 ? `${text.slice(0, 260)}...\n${Tr.tr("Tap to read the rest")}` : text || Tr.tr("I have no answer for that."));
+        }
+
+        function onAwaitingChanged(): void {
+            if (root.askPending && Ai.awaiting) {
+                root.askPending = false;
+                askTimeout.stop();
+                root.replied(Tr.tr("That needs your OK, open the chat to allow it."));
+            }
+        }
+
+        function onFailed(): void {
+            if (root.askPending) {
+                root.askPending = false;
+                askTimeout.stop();
+                root.replied(Tr.tr("Sorry, that didn't work."));
+            }
         }
     }
 
-    onTodosLeftChanged: {
-        if (todosLeft === 0 && prevTodosLeft > 0 && Todos.items.length > 0) {
-            addXp(10);
-            if (!quiet)
-                reacted(Tr.tr("All tasks done, well done!"), true);
+    // only a todo ticked off counts (deleting the last one does not), and at most one bonus per 10 minutes so tick/untick can't be farmed
+    Connections {
+        target: Todos
+
+        function onItemsChanged(): void {
+            const done = Todos.items.filter(i => i.done).length;
+            const left = Todos.items.length - done;
+            const finished = done > root.prevTodosDone;
+            root.prevTodosDone = done;
+            if (finished && left === 0 && root.prevTodosLeft > 0 && Date.now() - root.lastTodoReward > 600000) {
+                root.lastTodoReward = Date.now();
+                root.addXp(10);
+                if (!root.quiet)
+                    root.reacted(Tr.tr("All tasks done, well done!"), true);
+            }
+            root.prevTodosLeft = left;
         }
-        prevTodosLeft = todosLeft;
     }
 
     property int prevSessions: 0
@@ -452,9 +486,10 @@ Singleton {
 
         function onListChanged(): void {
             const n = Notifs.list[0];
-            if (!n || n === root.lastNotif)
+            // removing a notification reshuffles the list, so only react to ones not seen before
+            if (!n || root.seenNotifs.includes(n))
                 return;
-            root.lastNotif = n;
+            root.seenNotifs = [n, ...root.seenNotifs].slice(0, 50);
             if (!Notifs.loaded || !root.desktop || root.quiet)
                 return;
             if (/download/i.test(n.summary) && /complete|finish|done/i.test(`${n.summary} ${n.body}`))

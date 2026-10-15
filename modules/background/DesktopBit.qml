@@ -73,7 +73,7 @@ Item {
         }
 
         function finishTask(): bool {
-            const task = Todos.items.find(i => i.id === Pomodoro.taskId && !i.done);
+            const task = Pomodoro.running ? Todos.items.find(i => i.id === Pomodoro.taskId && !i.done) : null;
             if (!task)
                 return false;
             Todos.toggle(task.id);

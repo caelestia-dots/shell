@@ -27,8 +27,6 @@ Variants {
         onApprovalIdChanged: {
             if (card.item)
                 card.item.picks = ({});
-            if (open)
-                Bit.play("ask");
         }
 
         WlrLayershell.layer: WlrLayer.Overlay

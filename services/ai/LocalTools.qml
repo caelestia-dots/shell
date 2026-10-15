@@ -9,8 +9,15 @@ import qs.modules.launcher.services
 QtObject {
     id: root
 
+    function num(v: var, what: string): real {
+        const n = Number(v);
+        if (v === null || v === undefined || v === "" || !isFinite(n))
+            throw new Error(`${what} must be a number`);
+        return n;
+    }
+
     function pct(v: var): real {
-        return Math.max(0, Math.min(100, Number(v))) / 100;
+        return Math.max(0, Math.min(100, num(v, "percent"))) / 100;
     }
 
     readonly property var defs: ({
@@ -215,7 +222,7 @@ QtObject {
                 params: {minutes: {type: "number", description: "Minutes from now"}, label: {type: "string", description: "What the timer is for"}},
                 required: ["minutes"],
                 run: a => {
-                    const m = Math.max(0.1, Number(a.minutes));
+                    const m = Math.min(1440, Math.max(0.1, root.num(a.minutes, "minutes")));
                     Quickshell.execDetached(["sh", "-c", "sleep \"$1\"; notify-send -u critical Timer \"$2\"", "_", String(Math.round(m * 60)), a.label || "Time is up"]);
                     return `Timer set for ${m} minutes`;
                 }
@@ -231,12 +238,14 @@ QtObject {
             },
             "remember": {
                 description: "Remember a lasting fact about the user (name, preferences, projects) for future chats. Use when the user asks you to remember something.",
+                confirm: true,
                 params: {fact: {type: "string", description: "The fact, as a short sentence"}},
                 required: ["fact"],
                 run: a => Ai.remember(a.fact)
             },
             "search_files": {
                 description: "Find files by name (default) or by text inside them. Returns up to 50 paths. Searches the home folder unless a path is given.",
+                confirm: true,
                 params: {
                     query: {type: "string", description: "Name pattern (regex) or, with in_content, the text to find"},
                     path: {type: "string", description: "Optional folder to search"},
@@ -250,6 +259,7 @@ QtObject {
             },
             "read_clipboard": {
                 description: "Read the user's clipboard text",
+                confirm: true,
                 run: () => Quickshell.clipboardText || "Clipboard is empty"
             },
             "notify": {

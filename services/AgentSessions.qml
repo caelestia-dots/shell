@@ -248,6 +248,7 @@ Singleton {
             log("started a task");
             upsert(id, Object.assign(base, {
                 state: "working",
+                subagents: 0,
                 tool: "",
                 detail: ""
             }));
@@ -349,6 +350,7 @@ Singleton {
             noteLength(id);
             upsert(id, Object.assign(base, {
                 state: "idle",
+                subagents: 0,
                 tool: "",
                 detail: ""
             }));

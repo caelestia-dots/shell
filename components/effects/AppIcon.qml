@@ -10,7 +10,7 @@ IconImage {
 
     asynchronous: true
 
-    layer.enabled: true
+    layer.enabled: saturation !== 0 || GlobalConfig.appearance.appIcons.contrast !== 0 || GlobalConfig.appearance.appIcons.brightness !== 0
     layer.effect: MultiEffect {
         saturation: root.saturation
         contrast: GlobalConfig.appearance.appIcons.contrast
