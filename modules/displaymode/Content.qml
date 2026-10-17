@@ -18,7 +18,11 @@ Item {
     implicitWidth: card.implicitWidth
     implicitHeight: card.implicitHeight
 
-    Component.onCompleted: DisplayMode.refreshConnected()
+    Component.onCompleted: {
+        DisplayMode.refreshConnected();
+        const tiles = [pcOnlyBtn, mirrorBtn, extendBtn, secondOnlyBtn];
+        tiles[Math.max(0, DisplayMode.currentMode)].forceActiveFocus();
+    }
 
     Elevation {
         anchors.fill: card
@@ -38,73 +42,144 @@ Item {
             id: column
 
             anchors.centerIn: parent
-            spacing: Tokens.spacing.small
+            spacing: Tokens.spacing.medium
 
-            StyledText {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.bottomMargin: Tokens.spacing.small
-                text: Tr.tr("Display Mode")
-                font: Tokens.font.title.medium
+            ColumnLayout {
+                Layout.leftMargin: Tokens.padding.small
+                spacing: 0
+
+                StyledText {
+                    text: Tr.tr("Display Mode")
+                    font: Tokens.font.title.medium
+                }
+
+                StyledText {
+                    text: DisplayMode.externalConnected ? Tr.tr("Connected: %1").arg(DisplayMode.externalName) : Tr.tr("No external monitor connected")
+                    color: Colours.palette.m3onSurfaceVariant
+                }
             }
 
-            ModeButton {
-                id: pcOnlyBtn
+            RowLayout {
+                spacing: Tokens.spacing.small
 
-                mode: DisplayMode.PcOnly
-                icon: "laptop_mac"
-                text: Tr.tr("PC screen only")
-                modeEnabled: true
+                ModeTile {
+                    id: pcOnlyBtn
 
-                KeyNavigation.down: mirrorBtn
+                    mode: DisplayMode.PcOnly
+                    text: Tr.tr("PC screen only")
+                    modeEnabled: true
 
-                Component.onCompleted: forceActiveFocus()
-            }
+                    KeyNavigation.right: mirrorBtn
+                }
 
-            ModeButton {
-                id: mirrorBtn
+                ModeTile {
+                    id: mirrorBtn
 
-                mode: DisplayMode.Mirror
-                icon: "cast"
-                text: Tr.tr("Duplicate / Mirror")
-                modeEnabled: DisplayMode.externalConnected
+                    mode: DisplayMode.Mirror
+                    text: Tr.tr("Duplicate / Mirror")
+                    modeEnabled: DisplayMode.externalConnected
 
-                KeyNavigation.up: pcOnlyBtn
-                KeyNavigation.down: extendBtn
-            }
+                    KeyNavigation.left: pcOnlyBtn
+                    KeyNavigation.right: extendBtn
+                }
 
-            ModeButton {
-                id: extendBtn
+                ModeTile {
+                    id: extendBtn
 
-                mode: DisplayMode.Extend
-                icon: "aspect_ratio"
-                text: Tr.tr("Extend")
-                modeEnabled: DisplayMode.externalConnected
+                    mode: DisplayMode.Extend
+                    text: Tr.tr("Extend")
+                    modeEnabled: DisplayMode.externalConnected
 
-                KeyNavigation.up: mirrorBtn
-                KeyNavigation.down: secondOnlyBtn
-            }
+                    KeyNavigation.left: mirrorBtn
+                    KeyNavigation.right: secondOnlyBtn
+                }
 
-            ModeButton {
-                id: secondOnlyBtn
+                ModeTile {
+                    id: secondOnlyBtn
 
-                mode: DisplayMode.SecondOnly
-                icon: "desktop_windows"
-                text: Tr.tr("Second screen only")
-                modeEnabled: DisplayMode.externalConnected
+                    mode: DisplayMode.SecondOnly
+                    text: Tr.tr("Second screen only")
+                    modeEnabled: DisplayMode.externalConnected
 
-                KeyNavigation.up: extendBtn
+                    KeyNavigation.left: extendBtn
+                }
             }
         }
     }
 
-    component ModeButton: IconTextButton {
-        id: button
+    // Tiny two-monitor diagram: lit screens are active in the mode, outlined ones are off.
+    component Pictogram: Item {
+        id: pic
+
+        required property int mode
+        required property color colour
+
+        readonly property var lap: [
+            {x: 0, y: 6, w: 42, h: 30, lit: true},
+            {x: 6, y: 2, w: 46, h: 32, lit: true},
+            {x: 0, y: 6, w: 42, h: 30, lit: true},
+            {x: 0, y: 6, w: 42, h: 30, lit: false}
+        ][mode]
+        readonly property var ext: [
+            {x: 50, y: 6, w: 42, h: 30, lit: false},
+            {x: 38, y: 14, w: 46, h: 32, lit: true},
+            {x: 50, y: 6, w: 42, h: 30, lit: true},
+            {x: 50, y: 6, w: 42, h: 30, lit: true}
+        ][mode]
+
+        implicitWidth: 92
+        implicitHeight: 52
+
+        Screen {
+            geo: pic.ext
+            colour: pic.colour
+            fillOpacity: pic.mode === DisplayMode.Mirror ? 0.4 : 1
+        }
+
+        Screen {
+            geo: pic.lap
+            colour: pic.colour
+        }
+
+        StyledRect {
+            x: pic.lap.x - 3
+            y: pic.lap.y + pic.lap.h + 3
+            width: pic.lap.w + 6
+            height: 3
+            radius: 2
+            color: pic.colour
+            opacity: pic.lap.lit ? 1 : 0.35
+        }
+    }
+
+    component Screen: StyledRect {
+        required property var geo
+        required property color colour
+        property real fillOpacity: 1
+
+        x: geo.x
+        y: geo.y
+        width: geo.w
+        height: geo.h
+        radius: Tokens.rounding.small
+        color: geo.lit ? Qt.alpha(colour, fillOpacity) : "transparent"
+        border.width: 2
+        border.color: Qt.alpha(colour, geo.lit ? 1 : 0.35)
+    }
+
+    component ModeTile: ButtonBase {
+        id: tile
 
         required property int mode
         required property bool modeEnabled
+        property alias text: label.text
 
-        Layout.fillWidth: true
+        Layout.fillHeight: true
         horizontalPadding: Tokens.padding.large
+        verticalPadding: Tokens.padding.large
+        implicitWidth: 128 + horizontalPadding * 2
+        implicitHeight: content.implicitHeight + verticalPadding * 2
+
         checked: DisplayMode.currentMode === mode
         disabled: !modeEnabled
 
@@ -114,9 +189,9 @@ Item {
         inactiveOnColour: activeFocus ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
 
         function apply(): void {
-            if (button.disabled)
+            if (tile.disabled)
                 return;
-            DisplayMode.apply(button.mode);
+            DisplayMode.apply(tile.mode);
             root.close();
         }
 
@@ -125,5 +200,31 @@ Item {
         Keys.onEnterPressed: apply()
         Keys.onReturnPressed: apply()
         Keys.onEscapePressed: root.close()
+
+        ColumnLayout {
+            id: content
+
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: tile.verticalPadding
+            width: parent.width - tile.horizontalPadding * 2
+            spacing: Tokens.spacing.medium
+
+            Pictogram {
+                Layout.alignment: Qt.AlignHCenter
+                mode: tile.mode
+                colour: tile.onColour
+            }
+
+            StyledText {
+                id: label
+
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                color: tile.onColour
+                font.weight: tile.internalChecked ? Font.Medium : Font.Normal
+            }
+        }
     }
 }
