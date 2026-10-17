@@ -107,16 +107,37 @@ Singleton {
                     }))));
     }
 
+    property var insertQueue: []
+
     // start/end: RFC3339 with offset, e.g. 2026-06-17T09:00:00+05:30
     function insert(summary: string, start: string, end: string, location: string): void {
-        insertProc.command = [GlobalConfig.services.calendar.command, "calendar", "+insert", "--summary", summary, "--start", start, "--end", end].concat(location ? ["--location", location] : []);
+        insertQueue.push({
+            summary,
+            command: [GlobalConfig.services.calendar.command, "calendar", "+insert", "--summary", summary, "--start", start, "--end", end].concat(location ? ["--location", location] : [])
+        });
+        if (!insertProc.running)
+            nextInsert();
+    }
+
+    function nextInsert(): void {
+        if (insertQueue.length === 0)
+            return;
+        insertProc.current = insertQueue.shift();
+        insertProc.command = insertProc.current.command;
         insertProc.running = true;
     }
 
     Process {
         id: insertProc
 
-        onExited: root.fetch()
+        property var current: null
+
+        onExited: code => {
+            if (code !== 0)
+                Quickshell.execDetached(["notify-send", "Calendar", `Could not add "${current?.summary}"`]);
+            root.fetch();
+            root.nextInsert();
+        }
     }
 
     function fetch(): void {

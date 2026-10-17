@@ -99,7 +99,7 @@ QtObject {
                 required: ["summary", "start", "end"],
                 run: a => {
                     GCalendar.insert(a.summary, a.start, a.end, a.location ?? "");
-                    return `Added event "${a.summary}"`;
+                    return `Adding event "${a.summary}" (the user is notified if it fails)`;
                 }
             },
             "get_system_status": {

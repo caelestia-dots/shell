@@ -138,6 +138,17 @@ Singleton {
     property string currentTool: Config?.ai?.tool ?? "search"
     // Model key whose API key has no search-grounding quota (e.g. Gemini 3.x free tier); requests to it skip the search tool
     property string searchUnavailableFor: ""
+
+    function isQuotaError(text: string): bool {
+        return /"status"\s*:\s*"RESOURCE_EXHAUSTED"/.test(text);
+    }
+
+    Timer {
+        id: searchRecovery
+
+        interval: 10 * 60 * 1000
+        onTriggered: root.searchUnavailableFor = ""
+    }
     function withLocalTools(t) {
         t.gemini.functions[0].functionDeclarations.push(...localTools.geminiDecls());
         t.openai.functions.push(...localTools.openaiFns());
@@ -308,7 +319,7 @@ Singleton {
             "none": [],
         }
     })
-    property list<var> availableTools: Object.keys(root.tools[models[currentModelId]?.api_format])
+    property list<var> availableTools: Object.keys(root.tools[models[currentModelId]?.api_format] ?? {})
     property var toolDescriptions: {
         "functions": qsTr("Commands, edit configs, search.\nTakes an extra turn to switch to search mode if that's needed"),
         "search": qsTr("Gives the model search capabilities (immediately)"),
@@ -654,11 +665,15 @@ Singleton {
                     const dataJson = JSON.parse(data);
                     const installed = dataJson.map(model => root.safeModelName(model));
                     Object.keys(root.models).forEach(id => {
-                        if (root.models[id].endpoint === "http://localhost:11434/v1/chat/completions" && !installed.includes(id))
+                        if (root.models[id].endpoint === "http://localhost:11434/v1/chat/completions" && !installed.includes(id)) {
+                            root.models[id].destroy();
                             delete root.models[id];
+                        }
                     });
                     dataJson.forEach(model => {
                         const safeModelName = root.safeModelName(model);
+                        if (root.models[safeModelName])
+                            return;
                         root.addModel(safeModelName, {
                             "name": guessModelName(model),
                             "icon": guessModelLogo(model),
@@ -671,6 +686,8 @@ Singleton {
                     });
 
                     root.modelList = Object.keys(root.models);
+                    if (!root.models[root.currentModelId])
+                        root.currentModelId = root.modelList[0];
 
                 } catch (e) {
                     console.log("Could not fetch Ollama models:", e);
@@ -896,10 +913,12 @@ Singleton {
         property ApiStrategy currentStrategy
         property bool aborted: false
         property bool gotUsage: false
+        property bool streaming: false
+        property bool queued: false
 
         function markDone() {
             if (requester.message.done) return;
-            const retrying = requester.message.content.includes("RESOURCE_EXHAUSTED") && root.currentTool === "search" && root.searchUnavailableFor !== requester.message.model;
+            const retrying = root.isQuotaError(requester.message.content) && root.currentTool === "search" && root.searchUnavailableFor !== requester.message.model;
             if (requester.gotUsage && root.price && root.tokenCount.input >= 0)
                 root.sessionCost += (root.tokenCount.input * root.price.input + Math.max(0, root.tokenCount.output) * root.price.output) / 1e6;
             requester.message.doneAt = Date.now();
@@ -914,6 +933,13 @@ Singleton {
         }
 
         function makeRequest() {
+            // A tool reply can arrive mid-stream; wait for the running request to exit first.
+            if (requester.streaming && requester.running) {
+                requester.queued = true;
+                return;
+            }
+            requester.queued = false;
+            requester.streaming = true;
             const model = models[currentModelId];
             requester.aborted = false;
             requester.gotUsage = false;
@@ -1025,11 +1051,15 @@ Singleton {
         }
 
         onExited: (exitCode, exitStatus) => {
+            requester.streaming = false;
             const result = requester.currentStrategy.onRequestFinished(requester.message);
 
             const failed = requester.message;
-            if (!requester.aborted && failed.content.includes("RESOURCE_EXHAUSTED") && root.currentTool === "search" && root.searchUnavailableFor !== failed.model) {
+            if (!requester.aborted && root.isQuotaError(failed.content) && root.currentTool === "search" && root.searchUnavailableFor !== failed.model) {
                 root.searchUnavailableFor = failed.model;
+                searchRecovery.restart();
+                root.pendingFilePath = failed.localFilePath ?? "";
+                requester.queued = false;
                 delete root.messageByID[failed.id];
                 root.messageIDs = root.messageIDs.filter(id => id !== failed.id);
                 requester.makeRequest();
@@ -1042,13 +1072,17 @@ Singleton {
                 requester.markDone();
             }
 
-            if (!requester.aborted && (exitCode !== 0 || requester.message.content.trim() === ""))
+            if (!requester.aborted && !requester.queued && (exitCode !== 0 || requester.message.content.trim() === ""))
                 root.failed();
 
             // Handle error responses
             if (requester.message.content.includes("API key not valid") || requester.message.content.includes("invalid x-api-key")) {
                 root.addApiKeyAdvice(models[requester.message.model]);
             }
+
+            if (requester.queued && !requester.aborted)
+                requester.makeRequest();
+            requester.queued = false;
         }
     }
 
@@ -1341,7 +1375,10 @@ Singleton {
         case "retry": {
             const i = root.lastUserIndex();
             if (i < 0) return say(qsTr("Nothing to retry")), true;
+            const file = root.messageIDs.slice(i + 1).map(id => root.messageByID[id]?.localFilePath).find(f => f);
             root.dropFrom(i + 1);
+            if (file)
+                root.pendingFilePath = file;
             requester.makeRequest();
             break;
         }
