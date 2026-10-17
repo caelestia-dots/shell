@@ -18,11 +18,29 @@ Item {
 
         width: 96
         height: 96
-        x: Bit.deskX >= 0 ? Math.min(Bit.deskX, root.width - width) : root.width - width - 80
-        y: Bit.deskY >= 0 ? Math.min(Bit.deskY, root.height - height) : root.height - height - 260
+        // The drawers window grabs input in a strip along the screen edges (bar + drag-to-open panels), so Coco rests clear of it.
+        readonly property real minX: 150
+        readonly property real maxX: root.width - width - 90
+        readonly property real minY: 90
+        readonly property real maxY: root.height - height - 90
+
+        x: Math.max(minX, Math.min(maxX, Bit.deskX >= 0 ? Bit.deskX : maxX))
+        y: Math.max(minY, Math.min(maxY, Bit.deskY >= 0 ? Bit.deskY : root.height - height - 260))
 
         property bool walking: false
         property int walkMs: 1500
+
+        Binding {
+            target: Bit
+            property: "spotX"
+            value: spot.x
+        }
+
+        Binding {
+            target: Bit
+            property: "spotY"
+            value: spot.y
+        }
 
         Behavior on x {
             enabled: spot.walking && !mascot.drag.active
@@ -45,8 +63,8 @@ Item {
         function walk(): bool {
             const m = 32;
             for (let i = 0; i < 8; i++) {
-                const nx = Math.max(0, Math.min(root.width - width, x + (Math.random() - 0.5) * 360));
-                const ny = Math.max(0, Math.min(root.height - height, y + (Math.random() - 0.5) * 160));
+                const nx = Math.max(minX, Math.min(maxX, x + (Math.random() - 0.5) * 360));
+                const ny = Math.max(minY, Math.min(maxY, y + (Math.random() - 0.5) * 160));
                 const a = root.avoid;
                 if (a.width > 0 && nx + width + m > a.x && nx - m < a.x + a.width && ny + height + m > a.y && ny - m < a.y + a.height)
                     continue;
@@ -212,8 +230,10 @@ Item {
                 if (mascot.drag.active) {
                     walkDone.stop();
                     spot.walking = false;
+                } else if (Screens.screens.length > 1 && (spot.x <= 40 || spot.x >= root.width - spot.width - 40)) {
+                    Bit.nextScreen(spot.y);
                 } else {
-                    Bit.moveDesktop(spot.x, spot.y);
+                    Bit.moveDesktop(Math.max(spot.minX, Math.min(spot.maxX, spot.x)), Math.max(spot.minY, Math.min(spot.maxY, spot.y)));
                 }
             }
         }

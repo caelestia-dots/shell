@@ -32,6 +32,10 @@ Singleton {
     property string lastRecap: ""
     property real deskX: -1
     property real deskY: -1
+    property string deskScreen: ""
+    readonly property string homeScreen: Screens.screens.some(s => s.name === deskScreen) ? deskScreen : (Screens.screens[0]?.name ?? "")
+    property real spotX: -1
+    property real spotY: -1
     property bool loaded: false
 
     readonly property var sessions: AgentSessions.sessions
@@ -299,6 +303,17 @@ Singleton {
 
     function setSounds(on: bool): void {
         sounds = on;
+        save();
+    }
+
+    // Hop Coco to the next screen; x resets to the default spot, y is kept.
+    function nextScreen(y: real): void {
+        const names = Screens.screens.map(s => s.name);
+        if (names.length < 2)
+            return;
+        deskScreen = names[(Math.max(0, names.indexOf(homeScreen)) + 1) % names.length];
+        deskX = -1;
+        deskY = y;
         save();
     }
 
@@ -575,7 +590,8 @@ Singleton {
                     dndBefore: root.dndBefore,
                     lastBriefing: root.lastBriefing,
                     deskX: root.deskX,
-                    deskY: root.deskY
+                    deskY: root.deskY,
+                    deskScreen: root.deskScreen
                 }));
         }
     }
@@ -604,6 +620,7 @@ Singleton {
                 root.lastBriefing = String(d.lastBriefing ?? "");
                 root.deskX = Number(d.deskX ?? -1);
                 root.deskY = Number(d.deskY ?? -1);
+                root.deskScreen = String(d.deskScreen ?? "");
             } catch (e) {
                 console.warn("bit.json unreadable, using defaults");
             }

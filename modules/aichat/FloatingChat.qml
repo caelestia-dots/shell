@@ -24,7 +24,7 @@ Variants {
 
         readonly property var state: ShellState.forScreen(modelData)
         readonly property bool open: state?.aiChat ?? false
-        readonly property bool nearBit: Bit.desktop && modelData.name === Screens.screens[0]?.name
+        readonly property bool nearBit: Bit.desktop && modelData.name === Bit.homeScreen
 
         property real px: 0
         property real py: 0
@@ -37,8 +37,8 @@ Variants {
                 py = screen.height - bodyHeight - 24;
                 return;
             }
-            const bx = Bit.deskX >= 0 ? Bit.deskX : screen.width - 176;
-            const by = Bit.deskY >= 0 ? Bit.deskY : screen.height - 356;
+            const bx = Bit.spotX >= 0 ? Bit.spotX : screen.width - 176;
+            const by = Bit.spotY >= 0 ? Bit.spotY : screen.height - 356;
             px = Math.max(8, Math.min(screen.width - width - 8, bx + 48 - width / 2));
             py = Math.max(8, by - 20 - height);
             tailX = Math.max(36, Math.min(width - 36, bx + 48 - px));

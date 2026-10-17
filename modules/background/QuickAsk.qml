@@ -21,11 +21,11 @@ Variants {
 
         required property ShellScreen modelData
 
-        readonly property bool open: Bit.askOpen && Bit.desktop && modelData.name === Screens.screens[0]?.name
+        readonly property bool open: Bit.askOpen && Bit.desktop && modelData.name === Bit.homeScreen
 
         function place(): void {
-            const bx = Bit.deskX >= 0 ? Bit.deskX : screen.width - 176;
-            const by = Bit.deskY >= 0 ? Bit.deskY : screen.height - 356;
+            const bx = Bit.spotX >= 0 ? Bit.spotX : screen.width - 176;
+            const by = Bit.spotY >= 0 ? Bit.spotY : screen.height - 356;
             const below = by + 150;
             px = Math.max(8, Math.min(screen.width - width - 8, bx + 48 - width / 2));
             py = below + height + 8 <= screen.height ? below : Math.max(8, by - height - 40);
