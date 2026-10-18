@@ -11,6 +11,9 @@ ApiStrategy {
     readonly property string fileMimeTypeSubstitutionString: "{{ fileMimeTypeVarName }}"
     property string buffer: ""
     
+    function localPath(str) { return String(str).replace(/^file:\/\//, ""); }
+    function shellQuote(str) { return String(str).replace(/'/g, "'\\''"); }
+
     function buildEndpoint(model: AiModel): string {
         const result = model.endpoint
         // console.log("[AI] Endpoint: " + result);
@@ -57,7 +60,6 @@ ApiStrategy {
             }
         })
         if (filePath && filePath.length > 0) {
-            const trimmedFilePath = Ai.trimFileProtocol(filePath);
             // Add file_data part to the last message's parts array
             contents[contents.length - 1].parts.unshift({
                 file_data: {
@@ -198,14 +200,14 @@ ApiStrategy {
     }
 
     function buildScriptFileSetup(filePath) {
-        const trimmedFilePath = Ai.trimFileProtocol(filePath);
+        const trimmedFilePath = localPath(filePath);
         let content = ""
 
         // print("file path:", filePath)
         // print("trimmed file path:", trimmedFilePath)
-        // print("escaped file path:", Ai.shellSingleQuoteEscape(trimmedFilePath))
+        // print("escaped file path:", shellQuote(trimmedFilePath))
 
-        content += `IMAGE_PATH='${Ai.shellSingleQuoteEscape(trimmedFilePath)}'\n`;
+        content += `IMAGE_PATH='${shellQuote(trimmedFilePath)}'\n`;
         content += `${fileMimeTypeVarName}=$(file -b --mime-type "$IMAGE_PATH")\n`;
         content += 'NUM_BYTES=$(wc -c < "${IMAGE_PATH}")\n';
         content += 'tmp_dir=$(dirname "$0")\n';
