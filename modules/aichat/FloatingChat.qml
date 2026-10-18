@@ -8,6 +8,7 @@ import Quickshell.Wayland
 import Caelestia.Config
 import qs.components
 import qs.components.containers
+import qs.components.filedialog
 import qs.services
 
 // Coco's chat: a big speech bubble whose tail points at desktop Coco.
@@ -65,8 +66,18 @@ Variants {
         implicitWidth: 620
         implicitHeight: bodyHeight + (tailX >= 0 ? tail : 0)
 
+        FileDialog {
+            id: attachPicker
+
+            title: qsTr("Attach a file")
+            onAccepted: path => {
+                Ai.attachFile(path);
+                win.state.aiChat = true;
+            }
+        }
+
         HyprlandFocusGrab {
-            active: win.open
+            active: win.open && !attachPicker.activeAsync
             windows: [win]
             onCleared: win.state.aiChat = false
         }
@@ -150,6 +161,7 @@ Variants {
                 sourceComponent: AiChat {
                     surface: body.fill
                     onCloseRequested: win.state.aiChat = false
+                    onAttachRequested: attachPicker.open()
                 }
             }
         }

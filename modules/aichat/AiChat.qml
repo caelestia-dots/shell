@@ -5,7 +5,6 @@ import qs.components
 import qs.components.containers
 import qs.components.controls
 import qs.components.effects
-import qs.components.filedialog
 import qs.services
 import qs.utils
 import Caelestia.Config
@@ -23,6 +22,7 @@ Item {
     anchors.fill: parent
 
     signal closeRequested
+    signal attachRequested
 
     Component.onCompleted: Ai.refreshOllama()
 
@@ -45,13 +45,6 @@ Item {
     function refreshBusy(): void {
         const m = Ai.messageByID[Ai.messageIDs[Ai.messageIDs.length - 1]];
         busy = !!m && m.role === "assistant" && !m.done;
-    }
-
-    FileDialog {
-        id: attachPicker
-
-        title: qsTr("Attach a file")
-        onAccepted: path => Ai.attachFile(path)
     }
 
     DropArea {
@@ -763,7 +756,7 @@ Item {
                         IconButton {
                             icon: "attach_file"
                             type: IconButton.Text
-                            onClicked: attachPicker.open()
+                            onClicked: root.attachRequested()
                         }
 
                         IconButton {
