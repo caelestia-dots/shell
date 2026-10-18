@@ -36,7 +36,7 @@ ApiStrategy {
     }
 
     function buildAuthorizationHeader(apiKeyEnvVarName: string): string {
-        return `-H "x-api-key: \$\{${apiKeyEnvVarName}\}" -H "anthropic-version: 2023-06-01"`;
+        return secretHeaderArgs(apiKeyEnvVarName, "x-api-key: ", ["anthropic-version: 2023-06-01"]);
     }
 
     function parseResponseLine(line, message) {

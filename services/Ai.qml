@@ -613,6 +613,7 @@ Singleton {
     property ApiStrategy currentApiStrategy: apiStrategies[models[currentModelId]?.api_format || "openai"]
 
     Component.onCompleted: {
+        Quickshell.execDetached(["mkdir", "-p", "-m", "700", `${Paths.runtime}/ai`]);
         setModel(currentModelId, false, false); // Do necessary setup for model
         if (root.messageIDs.length === 0) root.loadChat("lastSession");
         // Load extra models from config
@@ -622,7 +623,7 @@ Singleton {
         });
     }
 
-    property string requestScriptFilePath: "/tmp/quickshell/ai/request.sh"
+    property string requestScriptFilePath: `${Paths.runtime}/ai/request.sh`
     property string pendingFilePath: ""
 
     function guessModelLogo(model) {

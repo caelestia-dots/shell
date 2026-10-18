@@ -39,7 +39,7 @@ ApiStrategy {
     }
 
     function buildAuthorizationHeader(apiKeyEnvVarName: string): string {
-        return `-H "Authorization: Bearer \$\{${apiKeyEnvVarName}\}"`;
+        return secretHeaderArgs(apiKeyEnvVarName, "Authorization: Bearer ", []);
     }
 
     function parseResponseLine(line, message) {

@@ -12,7 +12,7 @@ ApiStrategy {
     property string buffer: ""
     
     function buildEndpoint(model: AiModel): string {
-        const result = model.endpoint + `?key=\$\{${root.apiKeyEnvVarName}\}`
+        const result = model.endpoint
         // console.log("[AI] Endpoint: " + result);
         return result;
     }
@@ -81,8 +81,7 @@ ApiStrategy {
     }
 
     function buildAuthorizationHeader(apiKeyEnvVarName: string): string {
-        // Gemini doesn't use Authorization header, key is in URL
-        return "";
+        return secretHeaderArgs(apiKeyEnvVarName, "x-goog-api-key: ", []);
     }
 
     function parseResponseLine(line, message) {
@@ -209,13 +208,14 @@ ApiStrategy {
         content += `IMAGE_PATH='${Ai.shellSingleQuoteEscape(trimmedFilePath)}'\n`;
         content += `${fileMimeTypeVarName}=$(file -b --mime-type "$IMAGE_PATH")\n`;
         content += 'NUM_BYTES=$(wc -c < "${IMAGE_PATH}")\n';
-        content += 'tmp_header_file="/tmp/quickshell/ai/upload-header.tmp"\n';
-        content += 'tmp_file_info_file="/tmp/quickshell/ai/file-info.json.tmp"\n';
+        content += 'tmp_dir=$(dirname "$0")\n';
+        content += 'tmp_header_file="${tmp_dir}/upload-header.tmp"\n';
+        content += 'tmp_file_info_file="${tmp_dir}/file-info.json.tmp"\n';
 
         // Initial resumable request defining metadata.
         // The upload url is in the response headers dump them to a file.
         content += 'curl "https://generativelanguage.googleapis.com/upload/v1beta/files"'
-            + ` -H "x-goog-api-key: \$${apiKeyEnvVarName}"`
+            + ` ${secretHeaderArgs(apiKeyEnvVarName, "x-goog-api-key: ", [])}`
             + ' -D $tmp_header_file'
             + ' -H "X-Goog-Upload-Protocol: resumable"'
             + ' -H "X-Goog-Upload-Command: start"'
@@ -231,7 +231,7 @@ ApiStrategy {
 
         // Upload the actual file
         content += 'curl "${upload_url}"'
-            + ` -H "x-goog-api-key: \$${apiKeyEnvVarName}"`
+            + ` ${secretHeaderArgs(apiKeyEnvVarName, "x-goog-api-key: ", [])}`
             + ' -H "Content-Length: ${NUM_BYTES}"'
             + ' -H "X-Goog-Upload-Offset: 0"'
             + ' -H "X-Goog-Upload-Command: upload, finalize"'

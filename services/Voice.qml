@@ -10,7 +10,7 @@ import qs.utils
 Singleton {
     id: root
 
-    readonly property string wav: "/tmp/quickshell/voice.wav"
+    readonly property string wav: `${Paths.runtime}/voice.wav`
     readonly property string model: `${Paths.data}/whisper-model.bin`
     // "idle" | "listening" | "thinking"
     property string state: "idle"
@@ -37,7 +37,7 @@ Singleton {
     Process {
         id: recorder
 
-        command: ["sh", "-c", `mkdir -p /tmp/quickshell && exec pw-record --rate 16000 --channels 1 ${root.wav}`]
+        command: ["sh", "-c", 'mkdir -p -m 700 "$(dirname "$1")" && exec pw-record --rate 16000 --channels 1 "$1"', "_", root.wav]
         onExited: if (root.state === "thinking")
             transcriber.running = true
         else if (root.state === "listening") {
@@ -49,7 +49,7 @@ Singleton {
     Process {
         id: transcriber
 
-        command: ["sh", "-c", `command -v whisper-cli >/dev/null || exit 127; [ -f "${root.model}" ] || exit 126; whisper-cli -m "${root.model}" -f ${root.wav} -nt -np`]
+        command: ["sh", "-c", `command -v whisper-cli >/dev/null || exit 127; [ -f "${root.model}" ] || exit 126; whisper-cli -m "${root.model}" -f "${root.wav}" -nt -np`]
         stdout: StdioCollector {
             id: heard
         }
