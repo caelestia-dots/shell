@@ -262,6 +262,7 @@ Item {
             drag.maximumY: root.height - spot.height
             onPrimaryClicked: clickTimer.restart()
             onSecondaryClicked: Bit.askOpen = !Bit.askOpen
+            onMiddleClicked: Bit.nextScreen(spot.y)
             onPrimaryDoubleClicked: {
                 clickTimer.stop();
                 Pomodoro.toggle();

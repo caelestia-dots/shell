@@ -102,6 +102,7 @@ Item {
     signal secondaryClicked
     signal primaryDoubleClicked
     signal primaryClicked
+    signal middleClicked
 
     function yawn(): void {
         yawning = true;
@@ -879,11 +880,13 @@ Item {
 
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         cursorShape: Qt.PointingHandCursor
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton) {
                 root.secondaryClicked();
+            } else if (mouse.button === Qt.MiddleButton) {
+                root.middleClicked();
             } else {
                 root.poke();
                 root.primaryClicked();
