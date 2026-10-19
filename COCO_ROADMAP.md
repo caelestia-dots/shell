@@ -83,12 +83,24 @@ Anything that needs a new background service (screen-watching, voice). The cost 
 - Shell reloads about 7 seconds after a QML edit. A reload right after a model selection can drop the saved `ai.model` config write.
 - A new QML file or a new line in `shell.qml` needs `cmake -S . -B build` once, then touch an existing file; `entr` doesn't watch new files and `shell.qml` is read at configure time.
 - Verify QML changes by touching a file and checking `qs log` for errors; qmllint is not installed.
-- The desktop freezes (input dead, screen alive) were a focus grab taken before the window was
-  mapped, fixed in `7f2cfcb5`; see RECOVERY.md section 3. The freeze was intermittent and was never
-  reproduced directly, so the fix is **not confirmed yet**.
+- The desktop freezes (input dead, screen alive) are **not** the focus grab fixed in `7f2cfcb5`.
+  One hit on 2026-10-19 20:28 running `/clear` in the chat and the heartbeat stopped dead, which
+  means the QML event loop was blocked, not that a grab was eating input. `saveChat()` is innocent
+  (it writes the file in microseconds, checked against a standalone quickshell instance) and
+  `lastSession.json` was never written, so the block is inside `clearMessages()` or one of the
+  bindings that re-evaluate synchronously when `messageIDs` is emptied — the chat's empty state
+  reads `Quickshell.clipboardText` in exactly such a binding, which is the current suspect. Still
+  **not root-caused**; see RECOVERY.md section 3.
+- Found while digging: `dropFrom(-1)` looped forever and froze the shell the same way. Fixed in
+  `2bff53e5`, checked by `node scripts/test-dropfrom.js`. Separate bug from the `/clear` freeze.
 - Left in the working tree for that, uncommitted: `Bit.dbg()` writes grab and window events plus a
-  10s heartbeat to `~/coco-debug.log` (`services/Bit.qml`, `FloatingChat.qml`, `QuickAsk.qml`,
-  `ContentWindow.qml`). Heartbeat still writing during a freeze = input grab, heartbeat stopped =
-  the shell's main thread blocked. Strip it once Coco has been used for a few days without freezing.
+  3s heartbeat to `~/coco-debug.log` (`services/Bit.qml`, `FloatingChat.qml`, `QuickAsk.qml`,
+  `ContentWindow.qml`), and now brackets `/clear` too — `runCommand`, each step of
+  `clearMessages()` and the clipboard read in `AiChat.qml` (`services/Ai.qml`, `AiChat.qml`).
+  Heartbeat still writing during a freeze = input grab, heartbeat stopped = the main thread
+  blocked, and the last line names the statement. Strip it once the `/clear` freeze is pinned down.
+- The log only survives in `$HOME`: the frozen instance's quickshell log under
+  `/run/user/1000/quickshell/by-id/` is deleted when it exits and `dev.log` is truncated on restart,
+  so neither existed afterwards.
 - Drive Coco from the terminal instead of clicking, it is much faster to test:
   `qs -c caelestia ipc call drawers toggle aiChat`, `... ipc call bit next|here|screen`.
