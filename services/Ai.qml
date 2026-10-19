@@ -1159,6 +1159,7 @@ Singleton {
         {name: "pomodoro", hint: "", desc: "start or pause the focus timer"},
         {name: "agents", hint: "[log]", desc: "show what your coding agents are doing (log: recent activity)"},
         {name: "focus-mode", hint: "[on|off]", desc: "quiet Coco, hold agent approvals and silence notifications"},
+        {name: "screen", hint: "[here|name]", desc: "move desktop Coco to another monitor (no argument: the next one)"},
         {name: "save", hint: "[name]", desc: "save this chat"},
         {name: "load", hint: "[name]", desc: "load a saved chat"},
         {name: "rename", hint: "[old] [new]", desc: "rename a saved chat"},
@@ -1467,6 +1468,20 @@ Singleton {
             Bit.setFocusMode(arg === "on" ? true : arg === "off" ? false : !Bit.focusMode);
             say(Bit.focusMode ? qsTr("Focus mode on: Coco is quiet, agent approvals wait in the dashboard, notifications are silenced") : qsTr("Focus mode off"));
             break;
+        case "screen": {
+            const names = Screens.screens.map(x => x.name);
+            if (names.length < 2) return say(qsTr("You only have one screen")), true;
+            const a = arg.toLowerCase();
+            const target = !a || a === "next" ? "" : a === "here" ? (Hypr.focusedMonitor?.name ?? "") : arg;
+            if (!target)
+                Bit.nextScreen(Bit.spotY);
+            else if (names.includes(target))
+                Bit.toScreen(target, -1);
+            else
+                return say(qsTr("No screen called %1 — you have %2").arg(arg).arg(names.join(", "))), true;
+            say(qsTr("Coco is on %1").arg(Bit.homeScreen));
+            break;
+        }
         case "save":
         {
             const n = arg || root.autoName();
