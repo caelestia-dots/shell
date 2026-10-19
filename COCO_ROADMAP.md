@@ -68,7 +68,7 @@ Coco is the mascot in `modules/dashboard/dash/Mascot.qml`, drawn for a 64x64 box
 ## Not done
 - Built-in prices only cover the four Claude API models (Gemini, GPT, Mistral, Grok still need `/price`)
 - Reply drafts only copy-paste; Coco can't send the reply itself
-- Never typed `/focus-mode` in the chat; the hold and restore were checked by editing `bit.json`, the Do Not Disturb switch was not
+- `/focus-mode` was typed and timed (12ms, not the freeze everyone blamed it for), but the Do Not Disturb switch still was not watched
 - Not clicked through: `/window` in the chat (the grab command was checked by hand), PR watch notices (never saw a real CI change), "Save recap image" (compiles, PNG never written), drop-on-Coco, custom sounds folder, `/agents`
 - Interactions added in the last batch (mic, history search, drafts, briefing offer, confused face, `search_files`, built-in prices) were loaded but not clicked through
 
@@ -83,3 +83,12 @@ Anything that needs a new background service (screen-watching, voice). The cost 
 - Shell reloads about 7 seconds after a QML edit. A reload right after a model selection can drop the saved `ai.model` config write.
 - A new QML file or a new line in `shell.qml` needs `cmake -S . -B build` once, then touch an existing file; `entr` doesn't watch new files and `shell.qml` is read at configure time.
 - Verify QML changes by touching a file and checking `qs log` for errors; qmllint is not installed.
+- The desktop freezes (input dead, screen alive) were a focus grab taken before the window was
+  mapped, fixed in `7f2cfcb5`; see RECOVERY.md section 3. The freeze was intermittent and was never
+  reproduced directly, so the fix is **not confirmed yet**.
+- Left in the working tree for that, uncommitted: `Bit.dbg()` writes grab and window events plus a
+  10s heartbeat to `~/coco-debug.log` (`services/Bit.qml`, `FloatingChat.qml`, `QuickAsk.qml`,
+  `ContentWindow.qml`). Heartbeat still writing during a freeze = input grab, heartbeat stopped =
+  the shell's main thread blocked. Strip it once Coco has been used for a few days without freezing.
+- Drive Coco from the terminal instead of clicking, it is much faster to test:
+  `qs -c caelestia ipc call drawers toggle aiChat`, `... ipc call bit next|here|screen`.
