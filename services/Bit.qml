@@ -323,6 +323,23 @@ Singleton {
             toScreen(names[(Math.max(0, names.indexOf(homeScreen)) + 1) % names.length], y);
     }
 
+    // `caelestia shell bit here` / `bit next`, for a keybind or when Coco is hidden behind windows
+    IpcHandler {
+        function here(): void {
+            root.toScreen(Hypr.focusedMonitor?.name ?? "", -1);
+        }
+
+        function next(): void {
+            root.nextScreen(root.spotY);
+        }
+
+        function screen(): string {
+            return root.homeScreen;
+        }
+
+        target: "bit"
+    }
+
     function moveDesktop(x: real, y: real): void {
         deskX = x;
         deskY = y;

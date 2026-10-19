@@ -5,7 +5,7 @@ Coco is the mascot in `modules/dashboard/dash/Mascot.qml`, drawn for a 64x64 box
 ## Features Coco has now
 
 ### The mascot
-- Sits on the desktop (`DesktopBit.qml`); draggable, position remembered (`bit.json`); middle-click or drop it at a screen edge to hop monitors, or "Bring here" in the dashboard to pull it to the focused one
+- Sits on the desktop (`DesktopBit.qml`); draggable, position remembered (`bit.json`); middle-click or drop it at a screen edge to hop monitors, `caelestia shell bit here`/`next` (or "Bring here" in the dashboard) to pull it to the focused one
 - Click opens the floating AI chat (`FloatingChat.qml`); double-click toggles the Pomodoro timer
 - Click while a task is linked to the Pomodoro marks it done (otherwise opens the chat; the bubble also opens it)
 - Moods mirror coding-agent sessions (working, waiting for approval, error, idle, sleep) and the chat (thinking, waiting for tool approval)
