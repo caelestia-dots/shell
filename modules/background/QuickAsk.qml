@@ -56,7 +56,7 @@ Variants {
         implicitHeight: 52
 
         HyprlandFocusGrab {
-            active: win.open
+            active: win.visible && win.open
             windows: [win]
             onCleared: Bit.askOpen = false
         }

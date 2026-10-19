@@ -77,7 +77,7 @@ Variants {
         }
 
         HyprlandFocusGrab {
-            active: win.open && !attachPicker.activeAsync
+            active: win.visible && win.open && !attachPicker.activeAsync
             windows: [win]
             onCleared: win.state.aiChat = false
         }
