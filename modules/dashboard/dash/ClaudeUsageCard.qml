@@ -237,6 +237,13 @@ Item {
                 onClicked: Bit.setDesktop(!Bit.desktop)
             }
 
+            // Coco can end up on a screen whose desktop is covered by windows, where it can't be dragged
+            Chip {
+                visible: Bit.desktop && Screens.screens.length > 1 && Hypr.focusedMonitor?.name !== Bit.homeScreen
+                label: Tr.tr("Bring here")
+                onClicked: Bit.toScreen(Hypr.focusedMonitor?.name ?? "", -1)
+            }
+
             Chip {
                 label: Tr.tr("Walk")
                 current: Bit.walk

@@ -306,15 +306,21 @@ Singleton {
         save();
     }
 
-    // Hop Coco to the next screen; x resets to the default spot, y is kept.
-    function nextScreen(y: real): void {
-        const names = Screens.screens.map(s => s.name);
-        if (names.length < 2)
+    // Park Coco on a screen; x resets to the default spot, y is kept (pass -1 for the default spot).
+    function toScreen(name: string, y: real): void {
+        if (name === homeScreen || !Screens.screens.some(s => s.name === name))
             return;
-        deskScreen = names[(Math.max(0, names.indexOf(homeScreen)) + 1) % names.length];
+        deskScreen = name;
         deskX = -1;
         deskY = y;
         save();
+    }
+
+    // Hop Coco to the next screen, for dropping it at a screen edge.
+    function nextScreen(y: real): void {
+        const names = Screens.screens.map(s => s.name);
+        if (names.length > 1)
+            toScreen(names[(Math.max(0, names.indexOf(homeScreen)) + 1) % names.length], y);
     }
 
     function moveDesktop(x: real, y: real): void {
