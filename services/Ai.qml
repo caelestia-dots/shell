@@ -1100,6 +1100,7 @@ Singleton {
     }
 
     function dropFrom(index) {
+        if (index < 0) return; // removeMessage ignores a negative index, so the loop below would never end
         root.awaiting = false;
         while (root.messageIDs.length > index) root.removeMessage(root.messageIDs.length - 1);
         root.messagesChanged();
