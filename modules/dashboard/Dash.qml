@@ -6,6 +6,8 @@ import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components
+import qs.components.containers
+import qs.components.controls
 import qs.components.filedialog
 import qs.services
 
@@ -127,47 +129,68 @@ GridLayout {
                 font: Tokens.font.body.builders.small.weight(Font.DemiBold).build()
             }
 
-            Repeater {
-                model: GCalendar.upcoming
+            StyledFlickable {
+                id: eventsFlick
 
-                RowLayout {
-                    id: eventRow
+                Layout.fillWidth: true
+                implicitHeight: Math.min(eventsList.implicitHeight, 200)
+                contentHeight: eventsList.implicitHeight
+                contentWidth: width
+                clip: true
 
-                    required property var modelData
+                StyledScrollBar.vertical: StyledScrollBar {
+                    flickable: eventsFlick
+                }
 
-                    Layout.fillWidth: true
+                ColumnLayout {
+                    id: eventsList
+
+                    width: eventsFlick.width
                     spacing: Tokens.spacing.small
 
-                    Rectangle {
-                        Layout.preferredWidth: 3
-                        Layout.fillHeight: true
-                        radius: 1.5
-                        color: Colours.palette.m3tertiary
-                    }
+                    Repeater {
+                        model: GCalendar.upcoming
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
+                        RowLayout {
+                            id: eventRow
 
-                        StyledText {
+                            required property var modelData
+
                             Layout.fillWidth: true
-                            text: eventRow.modelData.summary
-                            color: Colours.palette.m3onSurface
-                            font: Tokens.font.body.builders.small.weight(Font.Medium).build()
-                            elide: Text.ElideRight
-                        }
+                            spacing: Tokens.spacing.small
 
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: {
-                                let line = GCalendar.formatEventTime(eventRow.modelData);
-                                if (eventRow.modelData.location)
-                                    line += ` · ${eventRow.modelData.location}`;
-                                return line;
+                            Rectangle {
+                                Layout.preferredWidth: 3
+                                Layout.fillHeight: true
+                                radius: 1.5
+                                color: Colours.palette.m3tertiary
                             }
-                            color: Colours.palette.m3onSurfaceVariant
-                            font: Tokens.font.body.builders.small.scale(0.9).build()
-                            elide: Text.ElideRight
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    text: eventRow.modelData.summary
+                                    color: Colours.palette.m3onSurface
+                                    font: Tokens.font.body.builders.small.weight(Font.Medium).build()
+                                    elide: Text.ElideRight
+                                }
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    text: {
+                                        let line = GCalendar.formatEventTime(eventRow.modelData);
+                                        if (eventRow.modelData.location)
+                                            line += ` · ${eventRow.modelData.location}`;
+                                        return line;
+                                    }
+                                    color: Colours.palette.m3onSurfaceVariant
+                                    font: Tokens.font.body.builders.small.scale(0.9).build()
+                                    elide: Text.ElideRight
+                                }
+                            }
                         }
                     }
                 }
