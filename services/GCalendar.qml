@@ -29,6 +29,15 @@ Singleton {
     }
 
     property var notifiedSet: new Set()
+    property bool lastFetchFailed: false
+
+    function reportFetchFailure(message: string): void {
+        console.warn(lc, message);
+        if (!lastFetchFailed) {
+            lastFetchFailed = true;
+            Quickshell.execDetached(["notify-send", "-a", "caelestia-shell", "-u", "normal", "-i", "calendar", "Calendar", `Could not refresh events: ${message}`]);
+        }
+    }
 
     function hasEvent(date: date): bool {
         if (!enabled)
@@ -177,13 +186,14 @@ Singleton {
                 try {
                     const json = JSON.parse(text);
                     if (json.error) {
-                        console.warn(lc, `gws returned an error, keeping cached events: ${json.error.message ?? json.error}`);
+                        root.reportFetchFailure(`gws returned an error, keeping cached events: ${json.error.message ?? json.error}`);
                         return;
                     }
                     root.events = root.parseEvents(json.events ?? []);
                     root.saveCache();
+                    root.lastFetchFailed = false;
                 } catch (e) {
-                    console.warn(lc, `failed to parse gws output: ${e}`);
+                    root.reportFetchFailure(`failed to parse gws output: ${e}`);
                 }
             }
         }
