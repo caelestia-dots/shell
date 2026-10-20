@@ -198,32 +198,54 @@ ColumnLayout {
         onClicked: root.showLog = !root.showLog
     }
 
-    Repeater {
-        model: ScriptModel {
-            values: root.showLog ? AgentSessions.history.slice(0, 25) : []
+    StyledFlickable {
+        id: logFlick
+
+        Layout.fillWidth: true
+        visible: root.showLog
+        implicitHeight: Math.min(logList.implicitHeight, 200)
+        contentHeight: logList.implicitHeight
+        contentWidth: width
+        clip: true
+
+        StyledScrollBar.vertical: StyledScrollBar {
+            flickable: logFlick
         }
 
-        RowLayout {
-            id: entry
+        ColumnLayout {
+            id: logList
 
-            required property var modelData
-
-            Layout.fillWidth: true
+            width: logFlick.width
             spacing: Tokens.spacing.small
 
-            StyledText {
-                Layout.preferredWidth: 28
-                text: root.ago(entry.modelData.ts)
-                color: Colours.palette.m3outline
-                font: Tokens.font.mono.small
-            }
+            Repeater {
+                model: ScriptModel {
+                    values: root.showLog ? AgentSessions.history.slice(0, 25) : []
+                }
 
-            StyledText {
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-                text: `${entry.modelData.project || entry.modelData.agent} · ${entry.modelData.text}`
-                color: Colours.palette.m3onSurfaceVariant
-                font: Tokens.font.body.builders.small.scale(0.85).build()
+                RowLayout {
+                    id: entry
+
+                    required property var modelData
+
+                    Layout.fillWidth: true
+                    spacing: Tokens.spacing.small
+
+                    StyledText {
+                        Layout.preferredWidth: 28
+                        text: root.ago(entry.modelData.ts)
+                        color: Colours.palette.m3outline
+                        font: Tokens.font.mono.small
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: `${entry.modelData.project || entry.modelData.agent} · ${entry.modelData.text}`
+                        color: Colours.palette.m3onSurfaceVariant
+                        font: Tokens.font.body.builders.small.scale(0.85).build()
+                    }
+                }
             }
         }
     }
