@@ -18,6 +18,10 @@ Singleton {
     property string activeConnection: ""
     property bool wifiEnabled: true
     readonly property bool scanning: rescanProc.running
+    readonly property string hotspotConnectionName: "Hotspot"
+    readonly property bool hotspotActive: wirelessInterfaces.some(i => i.connection === root.hotspotConnectionName)
+    property string hotspotSsid: ""
+    property string hotspotPassword: ""
     readonly property list<AccessPoint> networks: []
     readonly property AccessPoint active: networks.find(n => n.active) ?? null
     property list<string> savedConnections: []
@@ -961,6 +965,93 @@ Singleton {
         });
     }
 
+    // Reads the SSID and password of the saved Hotspot connection profile so
+    // they can be shown to the user (nmcli hides secrets unless asked with -s).
+    function getHotspotCredentials(callback: var): void {
+        executeCommand(["-s", "-t", "-f", `${root.wirelessSsidField},${root.securityPsk}`, root.nmcliCommandConnection, "show", root.hotspotConnectionName], result => {
+            if (!result.success) {
+                if (callback)
+                    callback(false);
+                return;
+            }
+
+            for (const line of result.output.trim().split("\n")) {
+                const idx = line.indexOf(":");
+                if (idx < 0)
+                    continue;
+                const key = line.slice(0, idx);
+                const value = line.slice(idx + 1);
+                if (key === root.wirelessSsidField)
+                    root.hotspotSsid = value;
+                else if (key === root.securityPsk)
+                    root.hotspotPassword = value;
+            }
+            if (callback)
+                callback(true);
+        });
+    }
+
+    // Turns on a Wi-Fi hotspot, sharing this machine's connection. Reuses the
+    // saved "Hotspot" profile (same SSID/password) if one already exists,
+    // otherwise creates one with nmcli-generated defaults.
+    function enableHotspot(callback: var): void {
+        const activate = () => {
+            executeCommand([root.nmcliCommandConnection, "up", root.hotspotConnectionName], result => {
+                if (result.success) {
+                    getHotspotCredentials(() => {});
+                    getWirelessInterfaces(() => {});
+                }
+                if (callback)
+                    callback(result);
+            });
+        };
+
+        if (root.savedConnections.includes(root.hotspotConnectionName)) {
+            activate();
+            return;
+        }
+
+        getWirelessInterfaces(interfaces => {
+            const iface = interfaces[0]?.device ?? "";
+            if (!iface) {
+                if (callback)
+                    callback({
+                        success: false,
+                        output: "",
+                        error: "No Wi-Fi interface available",
+                        exitCode: -1
+                    });
+                return;
+            }
+
+            executeCommand([root.nmcliCommandDevice, root.nmcliCommandWifi, "hotspot", root.connectionParamIfname, iface, root.connectionParamConName, root.hotspotConnectionName], result => {
+                if (result.success) {
+                    loadSavedConnections(() => {});
+                    getHotspotCredentials(() => {});
+                    getWirelessInterfaces(() => {});
+                }
+                if (callback)
+                    callback(result);
+            });
+        });
+    }
+
+    function disableHotspot(callback: var): void {
+        executeCommand([root.nmcliCommandConnection, "down", root.hotspotConnectionName], result => {
+            if (result.success)
+                getWirelessInterfaces(() => {});
+            if (callback)
+                callback(result);
+        });
+    }
+
+    function toggleHotspot(callback: var): void {
+        if (root.hotspotActive)
+            disableHotspot(callback);
+        else
+            enableHotspot(callback);
+    }
+
     function findNetwork(ssid: string): var {
         return networks.find(n => n.ssid === ssid) ?? null;
     }
@@ -1433,6 +1524,9 @@ Singleton {
         getEthernetInterfaces(() => {});
 
         Qt.callLater(() => {
+            if (root.hotspotActive)
+                getHotspotCredentials(() => {});
+
             if (root.wirelessInterfaces.length > 0) {
                 const activeWireless = root.wirelessInterfaces.find(iface => {
                     return isConnectedState(iface.state);

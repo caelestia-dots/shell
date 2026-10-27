@@ -113,6 +113,35 @@ PageBase {
             onClicked: root.nState.openSubPage(2) // Add network sub-page
         }
 
+        // ---- Hotspot -----------------------------------------------------------
+        ToggleRow {
+            Layout.topMargin: Tokens.spacing.large
+            first: true
+            last: !Nmcli.hotspotActive
+            text: Tr.tr("Hotspot")
+            subtext: Tr.tr("Share your Wi-Fi connection with others")
+            font: Tokens.font.body.medium
+            horizontalPadding: Tokens.padding.largeIncreased
+            disabled: !Nmcli.wifiEnabled
+            checked: Nmcli.hotspotActive
+            onToggled: Nmcli.toggleHotspot(() => {})
+        }
+
+        InfoRow {
+            icon: "wifi_tethering"
+            label: Tr.tr("Network name")
+            value: Nmcli.hotspotSsid || "—"
+            visible: Nmcli.hotspotActive
+        }
+
+        InfoRow {
+            last: true
+            icon: "password"
+            label: Tr.tr("Password")
+            value: Nmcli.hotspotPassword || "—"
+            visible: Nmcli.hotspotActive
+        }
+
         // ---- VPN -------------------------------------------------------------
         ToggleRow {
             Layout.topMargin: Tokens.spacing.large
