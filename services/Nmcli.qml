@@ -20,6 +20,7 @@ Singleton {
     readonly property bool scanning: rescanProc.running
     readonly property string hotspotConnectionName: "Hotspot"
     readonly property bool hotspotActive: wirelessInterfaces.some(i => i.connection === root.hotspotConnectionName)
+    readonly property bool hasHotspotProfile: savedConnections.includes(root.hotspotConnectionName)
     property string hotspotSsid: ""
     property string hotspotPassword: ""
     readonly property list<AccessPoint> networks: []
@@ -988,6 +989,46 @@ Singleton {
             }
             if (callback)
                 callback(true);
+        });
+    }
+
+    // Sets a custom SSID/password on the saved Hotspot profile, reactivating it
+    // immediately if the hotspot is currently on. Password may be empty only
+    // when the profile is being left open/unsecured.
+    function setHotspotCredentials(ssid: string, password: string, callback: var): void {
+        if (!ssid || ssid.length === 0) {
+            if (callback)
+                callback({
+                    success: false,
+                    output: "",
+                    error: "SSID required",
+                    exitCode: -1
+                });
+            return;
+        }
+
+        let cmd = [root.nmcliCommandConnection, "modify", root.hotspotConnectionName, root.wirelessSsidField, ssid];
+        if (password && password.length > 0)
+            cmd.push(root.securityPsk, password);
+
+        executeCommand(cmd, result => {
+            if (!result.success) {
+                if (callback)
+                    callback(result);
+                return;
+            }
+
+            if (root.hotspotActive) {
+                executeCommand([root.nmcliCommandConnection, "up", root.hotspotConnectionName], upResult => {
+                    getHotspotCredentials(() => {});
+                    if (callback)
+                        callback(upResult);
+                });
+            } else {
+                getHotspotCredentials(() => {});
+                if (callback)
+                    callback(result);
+            }
         });
     }
 

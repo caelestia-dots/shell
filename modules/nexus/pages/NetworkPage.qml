@@ -117,7 +117,7 @@ PageBase {
         ToggleRow {
             Layout.topMargin: Tokens.spacing.large
             first: true
-            last: !Nmcli.hotspotActive
+            last: !Nmcli.hasHotspotProfile
             text: Tr.tr("Hotspot")
             subtext: Tr.tr("Share your Wi-Fi connection with others")
             font: Tokens.font.body.medium
@@ -127,19 +127,139 @@ PageBase {
             onToggled: Nmcli.toggleHotspot(() => {})
         }
 
-        InfoRow {
-            icon: "wifi_tethering"
-            label: Tr.tr("Network name")
-            value: Nmcli.hotspotSsid || "—"
-            visible: Nmcli.hotspotActive
+        Connections {
+            function onHotspotSsidChanged(): void {
+                if (!hotspotSsidField.activeFocus)
+                    hotspotSsidField.text = Nmcli.hotspotSsid;
+            }
+
+            function onHotspotPasswordChanged(): void {
+                if (!hotspotPasswordField.activeFocus)
+                    hotspotPasswordField.text = Nmcli.hotspotPassword;
+            }
+
+            target: Nmcli
         }
 
-        InfoRow {
-            last: true
-            icon: "password"
-            label: Tr.tr("Password")
-            value: Nmcli.hotspotPassword || "—"
-            visible: Nmcli.hotspotActive
+        Item {
+            Layout.fillWidth: true
+            Layout.topMargin: Nmcli.hasHotspotProfile ? Tokens.spacing.large : -parent.spacing
+            implicitHeight: Nmcli.hasHotspotProfile ? hotspotFieldsColumn.implicitHeight : 0
+            opacity: Nmcli.hasHotspotProfile ? 1 : 0
+            clip: true
+
+            Behavior on Layout.topMargin {
+                Anim {
+                    type: Anim.DefaultEffects
+                }
+            }
+
+            Behavior on implicitHeight {
+                Anim {
+                    type: Anim.DefaultEffects
+                }
+            }
+
+            Behavior on opacity {
+                Anim {
+                    type: Anim.DefaultEffects
+                }
+            }
+
+            ColumnLayout {
+                id: hotspotFieldsColumn
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                spacing: Tokens.spacing.large
+
+                StyledTextField {
+                    id: hotspotSsidField
+
+                    Layout.fillWidth: true
+                    text: Nmcli.hotspotSsid
+                    placeholderText: Tr.tr("Network name (SSID)")
+                    leadingIcon: "wifi_tethering"
+                    errorText: Tr.tr("Network name is required")
+                    inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+                }
+
+                StyledTextField {
+                    id: hotspotPasswordField
+
+                    Layout.fillWidth: true
+                    text: Nmcli.hotspotPassword
+                    placeholderText: Tr.tr("Password")
+                    leadingIcon: "password"
+                    echoMode: TextInput.Password
+                    // TRANSLATORS: WPA is a protocol name, leave it untranslated
+                    supportingText: Tr.tr("WPA passwords are at least 8 characters")
+                    errorText: Tr.tr("Password must be at least 8 characters")
+                }
+
+                // Apply button — only shown once the fields diverge from the
+                // saved profile, same pattern as the IPv4 settings below.
+                Item {
+                    Layout.alignment: Qt.AlignRight
+                    implicitWidth: hotspotApplyBtn.implicitWidth
+                    implicitHeight: hotspotChanged ? hotspotApplyBtn.implicitHeight : 0
+                    opacity: hotspotChanged ? 1 : 0
+
+                    readonly property bool hotspotChanged: Nmcli.hasHotspotProfile && (hotspotSsidField.text.trim() !== Nmcli.hotspotSsid || hotspotPasswordField.text !== Nmcli.hotspotPassword)
+
+                    Behavior on implicitHeight {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
+
+                    Behavior on opacity {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
+
+                    ButtonBase {
+                        id: hotspotApplyBtn
+
+                        shapeMorph: true
+                        isRound: true
+                        inactiveColour: Colours.palette.m3primary
+                        inactiveOnColour: Colours.palette.m3onPrimary
+
+                        implicitWidth: hotspotApplyMetrics.width + Tokens.padding.extraLarge * 2
+                        implicitHeight: hotspotApplyMetrics.height + Tokens.padding.medium * 2
+
+                        onClicked: {
+                            const ssid = hotspotSsidField.text.trim();
+                            const password = hotspotPasswordField.text;
+                            if (ssid.length === 0) {
+                                hotspotSsidField.isError = true;
+                                return;
+                            }
+                            if (password.length > 0 && password.length < 8) {
+                                hotspotPasswordField.isError = true;
+                                return;
+                            }
+                            Nmcli.setHotspotCredentials(ssid, password, () => {});
+                        }
+
+                        TextMetrics {
+                            id: hotspotApplyMetrics
+
+                            text: Tr.tr("Apply")
+                            font: hotspotApplyBtn.font
+                        }
+
+                        StyledText {
+                            anchors.centerIn: parent
+                            text: hotspotApplyMetrics.text
+                            font: hotspotApplyBtn.font
+                            color: hotspotApplyBtn.onColour
+                        }
+                    }
+                }
+            }
         }
 
         // ---- VPN -------------------------------------------------------------
