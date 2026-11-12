@@ -29,6 +29,7 @@ public:
     Q_INVOKABLE void batchMessage(const QStringList& messages);
     Q_INVOKABLE void batchRequest(const QStringList& requests, const QJSValue& callback);
     Q_INVOKABLE void applyOptions(const QVariantHash& options);
+    Q_INVOKABLE void registerLayerRule(const QVariantMap& rule);
 
     Q_INVOKABLE void refreshOptions();
     Q_INVOKABLE void refreshDevices();
@@ -50,6 +51,7 @@ private:
     bool m_socketValid;
 
     QVariantHash m_options;
+    QStringList m_layerRules;
     HyprDevices* const m_devices;
 
     SocketState m_optionsRefresh;
@@ -59,6 +61,7 @@ private:
     void socketStateChanged(QLocalSocket::LocalSocketState state);
     void readEvent();
     void handleEvent(const QString& event);
+    void applyLayerRules();
 
     void makeSingleRequestJson(
         SocketState& state, const QString& request, const std::function<void(bool, QJsonDocument)>& callback);
