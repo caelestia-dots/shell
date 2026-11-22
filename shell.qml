@@ -9,6 +9,7 @@ import Quickshell
 import Caelestia.Config
 import qs.services
 import qs.modules.background
+import qs.modules.displaypopup
 import qs.modules.drawers
 import qs.modules.lock
 import qs.daemons
@@ -43,6 +44,7 @@ ShellRoot {
     // Modules
     Background {}
     Drawers {}
+    DisplayPopup {}
 
     Loader {
         active: Config.lock.enabled
