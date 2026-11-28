@@ -87,9 +87,8 @@ QtObject {
             Image {
                 id: dummyImage
 
-                // The window can move to a screen with a different DPR right after the first Ready, which reloads
-                // the image. A grab rendered during that reload is fully transparent, so grabs are serialised and
-                // any grab that overlapped a reload is discarded and retaken.
+                // A DPR change right after the first Ready reloads the image, and a grab rendered during the reload
+                // is blank, so grabs run one at a time and are retaken if one overlapped a reload
                 property int loadGeneration
                 property bool saving
 
