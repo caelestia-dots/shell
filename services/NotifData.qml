@@ -122,6 +122,8 @@ QtObject {
                         notif.dummyImageLoader.active = false;
                     }, () => {
                         dummyImage.saving = false;
+                        if (generation !== dummyImage.loadGeneration)
+                            dummyImage.tryCache();
                     });
                 }
 
