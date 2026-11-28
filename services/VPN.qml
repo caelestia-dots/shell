@@ -24,10 +24,11 @@ Singleton {
     readonly property bool connecting: connectProc.running || connectPending
     readonly property bool disconnecting: disconnectProc.running || disconnectPending
 
-    // Internal id of the currently selected provider (persisted). Only one
-    // provider can be selected at a time; empty means none. Keyed by id rather
-    // than name so the selection survives renames.
-    readonly property string selectedProvider: GlobalConfig.utilities.vpn.selectedProvider
+    // Internal id of the currently selected provider. A declaratively managed
+    // config cannot persist an automatic selection, so retain it per session.
+    readonly property string configuredSelectedProvider: GlobalConfig.utilities.vpn.selectedProvider
+    property string transientSelectedProvider: ""
+    readonly property string selectedProvider: transientSelectedProvider || configuredSelectedProvider
 
     // Live connection stats, refreshed on demand by the UI via refreshStats().
     property double connectedSince: 0
@@ -48,6 +49,10 @@ Singleton {
 
     // The selected provider entry, or null when nothing valid is selected.
     readonly property var selected: root.providers.find(p => p.id === root.selectedProvider) ?? null
+    // Declaratively managed configurations can intentionally omit the internal
+    // provider id. A single such provider is still usable; do not require a
+    // persisted selection merely to show or poll it.
+    readonly property bool hasActiveProvider: root.selected !== null
 
     // The single point where every configured provider - a customised built-in
     // or a fully user-defined entry - is folded into one uniform endpoint
@@ -165,7 +170,10 @@ Singleton {
     }
 
     function applySelectedProvider(id: string): void {
-        GlobalConfig.utilities.vpn.selectedProvider = id;
+        if (GlobalConfig.general.configWritable)
+            GlobalConfig.utilities.vpn.selectedProvider = id;
+        else
+            root.transientSelectedProvider = id;
     }
 
     // Guarantee there is always a valid selection while any provider exists: if
@@ -177,7 +185,7 @@ Singleton {
             return;
         const next = providers.length > 0 ? providers[0].id : "";
         if (next !== root.selectedProvider)
-            GlobalConfig.utilities.vpn.selectedProvider = next;
+            root.applySelectedProvider(next);
     }
 
     function connect(): void {
@@ -218,7 +226,7 @@ Singleton {
     }
 
     function checkStatus(): void {
-        if (root.selectedProvider.length > 0) {
+        if (root.hasActiveProvider) {
             statusProc.running = true;
         }
     }
@@ -472,6 +480,10 @@ Singleton {
     // Backfill a stable internal id for entries that lack one (hand-written
     // config entries). Runs once at startup.
     function ensureProviderIds(): void {
+        // Must not run on declerative config because it writes to config
+        if (!GlobalConfig.general.configWritable)
+            return;
+
         for (const provider of root.providers)
             if (provider.id.length === 0)
                 provider.id = root.generateId();
@@ -533,7 +545,7 @@ Singleton {
     Component.onCompleted: {
         root.ensureProviderIds();
         root.ensureSelection();
-        if (root.selectedProvider.length > 0) {
+        if (root.hasActiveProvider) {
             root.autoConnectPending = GlobalConfig.utilities.vpn.enabled;
             statusCheckTimer.start();
         }
@@ -606,7 +618,7 @@ Singleton {
     Process {
         id: nmMonitor
 
-        running: root.selectedProvider.length > 0
+        running: root.hasActiveProvider
         command: ["nmcli", "monitor"]
         stdout: SplitParser {
             onRead: statusCheckTimer.restart()
