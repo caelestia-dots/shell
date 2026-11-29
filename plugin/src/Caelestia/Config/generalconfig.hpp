@@ -37,15 +37,59 @@ class GeneralIdleTimeout : public settings::ObjectNode {
 CONFIG_LIST_TYPE(GeneralIdleTimeout, GeneralIdleTimeoutList)
 
 class GeneralIdle : public settings::ObjectNode {
-    CONFIG_NODE(GeneralIdle, settings::ObjectNode)
+    CONFIG_NODE_NO_CTOR(GeneralIdle, settings::ObjectNode)
+    QML_ANONYMOUS
+
+    Q_PROPERTY(bool customTimeouts READ customTimeouts NOTIFY customTimeoutsChanged)
+    Q_PROPERTY(bool hasTimeoutOverrides READ hasTimeoutOverrides NOTIFY hasTimeoutOverridesChanged)
+    Q_PROPERTY(int lockDelayMinutes READ lockDelayMinutes NOTIFY lockMinutesChanged)
+    Q_PROPERTY(int standbyDelayMinutes READ standbyDelayMinutes NOTIFY standbyMinutesChanged)
+    Q_PROPERTY(int maxDelayMinutes READ maxDelayMinutes CONSTANT)
+
+public:
+    explicit GeneralIdle(GeneralIdle* fallback = nullptr, QObject* parent = nullptr, bool globalOnly = false)
+        : settings::ObjectNode(fallback, parent, globalOnly) {
+        connect(m_timeouts, &settings::ListNode::elementsChanged, this, &GeneralIdle::customTimeoutsChanged);
+        connect(this, &GeneralIdle::lockMinutesChanged, this, &GeneralIdle::hasTimeoutOverridesChanged);
+        connect(this, &GeneralIdle::standbyMinutesChanged, this, &GeneralIdle::hasTimeoutOverridesChanged);
+    }
+
+    [[nodiscard]] bool customTimeouts() const { return m_timeouts->isOverride(u"values"_s); }
+
+    [[nodiscard]] bool hasTimeoutOverrides() const {
+        return isDelayValid(lockMinutes()) || isDelayValid(standbyMinutes());
+    }
+
+    [[nodiscard]] int lockDelayMinutes() const {
+        return isDelayValid(lockMinutes()) ? lockMinutes() : k_defaultLockMinutes;
+    }
+
+    [[nodiscard]] int standbyDelayMinutes() const {
+        return isDelayValid(standbyMinutes()) ? standbyMinutes() : k_defaultIdleSleepMinutes - k_defaultLockMinutes;
+    }
+
+    [[nodiscard]] static int maxDelayMinutes() { return k_maxDelayMinutes; }
+
+signals:
+    void customTimeoutsChanged();
+    void hasTimeoutOverridesChanged();
+
+private:
+    static constexpr int k_defaultLockMinutes = 3;
+    static constexpr int k_defaultIdleSleepMinutes = 10;
+    static constexpr int k_maxDelayMinutes = 60;
+
+    static bool isDelayValid(int minutes) { return minutes >= 0 && minutes <= k_maxDelayMinutes; }
 
     CONFIG_PROPERTY(bool, lockBeforeSleep, true)
     CONFIG_PROPERTY(bool, inhibitWhenAudio, true)
     CONFIG_PROPERTY(bool, inhibitWhenCharging, false)
+    CONFIG_PROPERTY(int, lockMinutes, -1)
+    CONFIG_PROPERTY(int, standbyMinutes, -1)
     CONFIG_LIST(GeneralIdleTimeoutList, timeouts,
         DEFAULT_ARG({
             vmap({
-                { u"timeout"_s, 180 },
+                { u"timeout"_s, k_defaultLockMinutes * 60 },
                 { u"idleAction"_s, u"lock"_s },
             }),
             vmap({
@@ -54,7 +98,7 @@ class GeneralIdle : public settings::ObjectNode {
                 { u"returnAction"_s, u"dpms on"_s },
             }),
             vmap({
-                { u"timeout"_s, 600 },
+                { u"timeout"_s, k_defaultIdleSleepMinutes * 60 },
                 { u"idleAction"_s, QStringList{ u"suspendThenHibernate"_s } },
             }),
         }))
