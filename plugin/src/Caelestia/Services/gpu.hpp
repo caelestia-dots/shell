@@ -3,6 +3,8 @@
 #include <qprocess.h>
 #include <qqmlintegration.h>
 #include <qstringlist.h>
+#include <qvariantlist.h>
+#include <qvariantmap.h>
 
 #include "config/enums.hpp"
 #include "tickingservice.hpp"
@@ -21,6 +23,8 @@ class Gpu : public TickingService {
     Q_PROPERTY(bool detecting READ detecting NOTIFY detectingChanged)
     Q_PROPERTY(qreal percentage READ percentage NOTIFY percentageChanged)
     Q_PROPERTY(qreal temperature READ temperature NOTIFY temperatureChanged)
+    Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)
+    Q_PROPERTY(bool hasMultipleDevices READ hasMultipleDevices NOTIFY devicesChanged)
 
 public:
     explicit Gpu(QObject* parent = nullptr);
@@ -30,6 +34,11 @@ public:
     [[nodiscard]] bool detecting() const;
     [[nodiscard]] qreal percentage() const;
     [[nodiscard]] qreal temperature() const;
+    [[nodiscard]] QVariantList devices() const;
+    [[nodiscard]] bool hasMultipleDevices() const;
+
+    Q_INVOKABLE [[nodiscard]] QVariantMap environmentFor(const QString& deviceId) const;
+    Q_INVOKABLE [[nodiscard]] QString defaultDeviceId() const;
 
 signals:
     void typeChanged();
@@ -37,6 +46,7 @@ signals:
     void detectingChanged();
     void percentageChanged();
     void temperatureChanged();
+    void devicesChanged();
 
 protected:
     void tick() override;
@@ -45,6 +55,10 @@ private:
     // Applies the user override, or probes for the type when it is Auto. Supersedes any
     // chain still in flight and drops the old name until the new source answers.
     void resolveGpu();
+    void discoverDevices();
+    void mergeLspciNames(const QByteArray& output);
+    void mergeNvidiaNames(const QByteArray& output);
+    void updateDeviceNames();
 
     // One past the last name source the running chain may advance to
     [[nodiscard]] int probeEnd() const;
@@ -60,6 +74,8 @@ private:
     // Runs a one-shot process, delivering its stdout to callback exactly once (empty
     // output if it fails, crashes or never starts), then tears the process down.
     void runProcess(const QString& program, const QStringList& args, std::function<void(const QByteArray&)> callback);
+    void runDeviceProcess(
+        const QString& program, const QStringList& args, std::function<void(const QByteArray&)> callback);
 
     void setType(GpuType value);
     void setName(QString value);
@@ -82,6 +98,7 @@ private:
     // Bumped per resolution so callbacks from a superseded probe are dropped
     int m_generation = 0;
     bool m_nvidiaQuerying = false;
+    QVariantList m_devices;
 };
 
 } // namespace caelestia::shell::services
