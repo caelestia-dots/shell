@@ -4,7 +4,10 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Caelestia.Config
+import Caelestia.I18n
+import Caelestia.Models
 import qs.components
+import qs.components.controls
 import qs.services
 import qs.modules.bar.components
 import qs.modules.bar.popouts as BarPopouts
@@ -18,6 +21,14 @@ ColumnLayout {
     required property BarPopouts.Wrapper popouts
     required property bool fullscreen
     readonly property int vPadding: Tokens.padding.large
+    readonly property bool fileShelfEnabled: Config.bar.entries.values.some(entry => entry.id === "fileShelf" && entry.enabled)
+
+    function openFileShelf(button: Item): void {
+        FileShelfModel.refresh();
+        popouts.currentName = "fileShelf";
+        popouts.currentCenter = Qt.binding(() => button.mapToItem(root, 0, button.height / 2).y);
+        popouts.hasCurrent = true;
+    }
 
     function closeTray(): void {
         if (!Config.bar.tray.compact)
@@ -43,6 +54,9 @@ ColumnLayout {
 
         const id = ch.entryId;
         const top = ch.y;
+
+        if (popouts.currentName === "fileShelf" && id !== "fileShelf")
+            popouts.hasCurrent = false;
 
         if (id === "statusIcons" && Config.bar.popouts.statusIcons) {
             const items = (ch.item as StatusIcons).items;
@@ -103,6 +117,11 @@ ColumnLayout {
 
     spacing: Tokens.spacing.medium
 
+    onFileShelfEnabledChanged: {
+        if (!fileShelfEnabled && popouts.currentName === "fileShelf")
+            popouts.hasCurrent = false;
+    }
+
     Repeater {
         id: repeater
 
@@ -152,6 +171,38 @@ ColumnLayout {
                 delegate: EntryWrapper {
                     Tray {
                         objectName: "taskbarTray"
+                    }
+                }
+            }
+            DelegateChoice {
+                roleValue: "fileShelf"
+                delegate: EntryWrapper {
+                    IconButton {
+                        id: shelfButton
+
+                        objectName: "taskbarFileShelf"
+                        type: IconButton.Text
+                        icon: "inventory_2"
+                        font: Tokens.font.icon.small
+                        inactiveOnColour: dropArea.containsDrag || (root.popouts.hasCurrent && root.popouts.currentName === "fileShelf") ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+
+                        Accessible.role: Accessible.Button
+                        Accessible.name: Tr.tr("File shelf")
+                        Accessible.onPressAction: clicked()
+
+                        onClicked: {
+                            if (root.popouts.hasCurrent && root.popouts.currentName === "fileShelf")
+                                root.popouts.hasCurrent = false;
+                            else
+                                root.openFileShelf(shelfButton);
+                        }
+
+                        BarPopouts.FileShelfDropArea {
+                            id: dropArea
+
+                            anchors.fill: parent
+                            onFilesDropped: root.openFileShelf(shelfButton)
+                        }
                     }
                 }
             }
