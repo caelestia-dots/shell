@@ -17,10 +17,12 @@ ConnectedRect {
     property real from: 0
     property real to: 99
     property real stepSize: 1
+    property bool disabled
 
     signal moved(value: real)
 
     Layout.fillWidth: true
+    enabled: !disabled
     implicitHeight: rowLayout.implicitHeight + rowLayout.anchors.margins * 2
 
     RowLayout {
@@ -31,6 +33,11 @@ ConnectedRect {
         anchors.leftMargin: Tokens.padding.largeIncreased
         anchors.rightMargin: Tokens.padding.largeIncreased
         spacing: Tokens.spacing.medium
+        opacity: root.enabled ? 1 : 0.5
+
+        Behavior on opacity {
+            Anim {}
+        }
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -55,6 +62,7 @@ ConnectedRect {
         }
 
         StyledSpinBox {
+            enabled: root.enabled
             from: root.from
             to: root.to
             stepSize: root.stepSize

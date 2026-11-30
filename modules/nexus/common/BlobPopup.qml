@@ -15,11 +15,18 @@ Item {
     property int topMovement: Tokens.padding.large
     property bool pressOverride
     property bool hoverOverride
+    property bool disabled
     property real animDriver
     default required property Item content
 
+    onEnabledChanged: {
+        if (!enabled)
+            open = false;
+    }
+
     implicitWidth: btn.implicitWidth * 0.9
     implicitHeight: btn.implicitHeight * 0.9
+    enabled: !disabled
 
     Binding {
         target: root.content
@@ -112,6 +119,7 @@ Item {
         implicitWidth: implicitHeight
         implicitHeight: icon.implicitHeight + Tokens.padding.extraSmall * 2
         cursorShape: Qt.PointingHandCursor
+        enabled: root.enabled
         hoverEnabled: true
         onClicked: root.open = !root.open
 

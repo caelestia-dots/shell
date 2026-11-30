@@ -88,6 +88,7 @@ PageBase {
 
         StepperRow {
             first: true
+            enabled: root.configWritable
             label: Tr.tr("Media refresh")
             // TRANSLATORS: ms is the millisecond unit, leave it untranslated
             subtext: Tr.tr("How often the media position updates (ms)")
@@ -99,6 +100,7 @@ PageBase {
         }
 
         StepperRow {
+            enabled: root.configWritable
             label: Tr.tr("System stats refresh")
             // TRANSLATORS: CPU and GPU are hardware abbreviations, leave them untranslated
             subtext: Tr.tr("CPU, memory and GPU update interval (seconds)")
@@ -111,6 +113,7 @@ PageBase {
 
         StepperRow {
             last: true
+            enabled: root.configWritable
             label: Tr.tr("Wi-Fi rescan")
             subtext: Tr.tr("How often available networks are rescanned (seconds)")
             value: GlobalConfig.nexus.networkRescanInterval / 1000
@@ -127,6 +130,7 @@ PageBase {
 
         SelectRow {
             first: true
+            enabled: root.configWritable
             label: Tr.tr("Lyrics backend")
             subtext: Tr.tr("Source used to fetch synced lyrics")
             menuItems: root.lyricsItems
@@ -136,6 +140,7 @@ PageBase {
 
         SelectRow {
             last: true
+            enabled: root.configWritable
             label: Tr.tr("Default player")
             subtext: Tr.tr("Preferred media player when several are open")
             menuItems: playerVariants.instances
@@ -152,6 +157,7 @@ PageBase {
 
         StepperRow {
             first: true
+            enabled: root.configWritable
             label: Tr.tr("Volume step")
             subtext: Tr.tr("Amount the volume changes per scroll (%)")
             value: Math.round(GlobalConfig.services.audioIncrement * 100)
@@ -162,6 +168,7 @@ PageBase {
         }
 
         StepperRow {
+            enabled: root.configWritable
             label: Tr.tr("Brightness step")
             subtext: Tr.tr("Amount the brightness changes per scroll (%)")
             value: Math.round(GlobalConfig.services.brightnessIncrement * 100)
@@ -173,6 +180,7 @@ PageBase {
 
         StepperRow {
             last: true
+            enabled: root.configWritable
             label: Tr.tr("Max volume")
             subtext: Tr.tr("Upper limit for output volume (%)")
             value: Math.round(GlobalConfig.services.maxVolume * 100)
@@ -189,6 +197,7 @@ PageBase {
 
         StepperRow {
             first: true
+            enabled: root.configWritable
             // TRANSLATORS: bars of a spectrum analyser, not the taskbar
             label: Tr.tr("Visualiser bars")
             subtext: Tr.tr("Number of bars in the audio visualisers")
@@ -200,6 +209,7 @@ PageBase {
         }
 
         ToggleRow {
+            enabled: root.configWritable
             text: Tr.tr("Smart colour scheme")
             subtext: Tr.tr("Derive theme mode and variant from the wallpaper")
             checked: GlobalConfig.services.smartScheme
@@ -208,6 +218,7 @@ PageBase {
 
         SelectRow {
             last: true
+            enabled: root.configWritable
             label: Tr.tr("GPU")
             subtext: Gpu.name ? Tr.tr("Monitoring: %1").arg(Gpu.name) : Tr.tr("Override for GPU type")
             menuOnTop: true
