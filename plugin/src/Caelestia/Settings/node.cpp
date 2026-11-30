@@ -1,7 +1,7 @@
 #include "node.hpp"
 
-#include "rootnode.hpp"
 #include "util/i18n.hpp"
+#include "rootnode.hpp"
 
 namespace caelestia::shell::settings {
 
