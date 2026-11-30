@@ -54,10 +54,12 @@ Item {
     ]
 
     function incrementCurrentIndex(): void {
+        listView.lastInteraction = "keyboard";
         listView.incrementCurrentIndex();
     }
 
     function decrementCurrentIndex(): void {
+        listView.lastInteraction = "keyboard";
         listView.decrementCurrentIndex();
     }
 
@@ -98,12 +100,22 @@ Item {
         model.values = root.filterAndSortItems();
     }
 
+    function selectFirstItem(): void {
+        listView.hoveredItem = null;
+        listView.lastInteraction = "keyboard";
+        if (listView.count > 0) {
+            listView.currentIndex = 0;
+            listView.positionViewAtBeginning();
+        }
+    }
+
     implicitWidth: Tokens.sizes.launcher.itemWidth
     implicitHeight: toolbarBg.height + listView.implicitHeight + Tokens.spacing.small
 
     Component.onCompleted: {
         Clipboard.refresh();
         updateModel();
+        selectFirstItem();
     }
 
     StyledRect {
@@ -331,11 +343,11 @@ Item {
         preferredHighlightEnd: height
         highlightRangeMode: ListView.ApplyRange
 
-        onCurrentIndexChanged: {
-            if (lastInteraction !== "hover") {
-                lastInteraction = "keyboard";
-            }
-        }
+        onCountChanged: if (count > 0 && currentIndex < 0)
+            root.selectFirstItem()
+
+        onHoveredItemChanged: if (!hoveredItem)
+            lastInteraction = "keyboard"
 
         onContentYChanged: {
             hoveredItem = null;
@@ -402,6 +414,15 @@ Item {
     }
 
     Connections {
+        function onLauncherChanged(): void {
+            if (root.screenState.launcher)
+                root.selectFirstItem();
+        }
+
+        target: root.screenState
+    }
+
+    Connections {
         function onTextChanged(): void {
             root.updateModel();
         }
@@ -455,8 +476,7 @@ Item {
                     model.values = root.pendingModelUpdate;
                     root.pendingModelUpdate = null;
                     if (root.isCategoryChange) {
-                        listView.currentIndex = 0;
-                        listView.positionViewAtBeginning();
+                        root.selectFirstItem();
                         root.isCategoryChange = false;
                     }
                 }
