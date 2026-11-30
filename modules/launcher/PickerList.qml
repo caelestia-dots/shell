@@ -9,7 +9,6 @@ import qs.components.containers
 import qs.components.controls
 import qs.services
 import qs.modules.launcher.items
-import qs.modules.launcher.services
 
 // Two independent grids instead of one that gets its rows swapped:
 //  - browse:  the categories. Built from the data only, so typing never touches it. Its scroll position, selection
@@ -170,7 +169,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
 
-        groups: source.groups
+        groups: root.source.groups
         current: root.activeGroup
         onSelected: id => root.jumpTo(id)
     }
