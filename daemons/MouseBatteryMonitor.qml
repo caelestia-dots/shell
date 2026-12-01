@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.UPower
 import Caelestia.I18n
+import qs.services
 
 // Sends a desktop notification when the wireless mouse battery gets critically low
 Scope {
@@ -12,9 +13,10 @@ Scope {
     // Must climb back above criticalLevel + rearmMargin (or start charging) before it can warn again
     readonly property int rearmMargin: 5
 
-    readonly property UPowerDevice device: UPower.devices.values.find(d => d.type === UPowerDeviceType.Mouse && d.isPresent) ?? null
+    // Only live readings count; the cached level while asleep is ignored
+    readonly property UPowerDevice device: MouseBattery.device
     readonly property int percent: device ? Math.round(device.percentage * 100) : -1
-    readonly property bool charging: device ? [UPowerDeviceState.Charging, UPowerDeviceState.FullyCharged, UPowerDeviceState.PendingCharge].includes(device.state) : false
+    readonly property bool charging: MouseBattery.charging
 
     property bool warned: false
 

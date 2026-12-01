@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Services.UPower
 import Caelestia.Config
 import qs.components
 import qs.services
@@ -39,7 +38,7 @@ StyledRect {
         if (entry.id === "lockStatus")
             return !Hypr.capsLock && !Hypr.numLock;
         if (entry.id === "mouseBattery")
-            return !UPower.devices.values.some(d => d.type === UPowerDeviceType.Mouse && d.isPresent);
+            return !MouseBattery.known;
         return false;
     }
 

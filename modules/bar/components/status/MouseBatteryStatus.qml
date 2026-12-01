@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Services.UPower
 import qs.components
 import qs.services
 
@@ -8,13 +7,13 @@ Item {
 
     required property color colour
 
-    // First connected mouse reported by UPower (e.g. Logitech HID++ receivers)
-    readonly property UPowerDevice device: UPower.devices.values.find(d => d.type === UPowerDeviceType.Mouse && d.isPresent) ?? null
-    readonly property bool charging: device ? [UPowerDeviceState.Charging, UPowerDeviceState.FullyCharged, UPowerDeviceState.PendingCharge].includes(device.state) : false
-    readonly property real level: device ? Math.max(0, Math.min(1, device.percentage)) : 0
-    readonly property color tint: device && !charging && level <= 0.2 ? Colours.palette.m3error : colour
+    readonly property bool charging: MouseBattery.charging
+    readonly property real level: MouseBattery.level
+    readonly property color tint: !charging && level <= 0.2 ? Colours.palette.m3error : colour
 
-    visible: device !== null
+    // Dimmed while the mouse is asleep and only the last known level is available
+    opacity: MouseBattery.asleep ? 0.5 : 1
+    visible: MouseBattery.known
     implicitWidth: outline.implicitWidth
     implicitHeight: outline.implicitHeight
 

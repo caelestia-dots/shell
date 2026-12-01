@@ -109,7 +109,7 @@ Item {
 
         Popout {
             name: "mousebattery"
-            sourceComponent: MouseBattery {}
+            sourceComponent: MouseBatteryPopout {}
         }
 
         Popout {
