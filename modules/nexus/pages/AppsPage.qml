@@ -32,6 +32,7 @@ PageBase {
 
         DefaultRow {
             first: true
+            disabled: !root.configWritable
             icon: "terminal"
             label: Tr.trCtx("Terminal", "default app category")
             status: GlobalConfig.general.apps.terminal.join(" ")
@@ -39,6 +40,7 @@ PageBase {
         }
 
         DefaultRow {
+            disabled: !root.configWritable
             icon: "volume_up"
             label: Tr.trCtx("Audio", "default app category")
             status: GlobalConfig.general.apps.audio.join(" ")
@@ -46,6 +48,7 @@ PageBase {
         }
 
         DefaultRow {
+            disabled: !root.configWritable
             icon: "play_circle"
             label: Tr.trCtx("Media playback", "default app category")
             status: GlobalConfig.general.apps.playback.join(" ")
@@ -54,6 +57,7 @@ PageBase {
 
         DefaultRow {
             last: true
+            disabled: !root.configWritable
             icon: "folder"
             label: Tr.trCtx("File manager", "default app category")
             status: GlobalConfig.general.apps.explorer.join(" ")

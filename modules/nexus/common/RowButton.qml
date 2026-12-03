@@ -13,7 +13,7 @@ ConnectedRect {
     property alias text: label.text
     property alias subtext: subLabel.text
     property string trailingIcon
-    property alias disabled: stateLayer.disabled
+    property bool disabled
 
     readonly property alias iconLabel: iconLabel
     readonly property alias label: label
@@ -22,11 +22,13 @@ ConnectedRect {
     signal clicked(event: MouseEvent)
 
     Layout.fillWidth: true
+    enabled: !disabled
     implicitHeight: row.implicitHeight + Tokens.padding.medium * 2
 
     StateLayer {
         id: stateLayer
 
+        disabled: !root.enabled
         onClicked: e => root.clicked(e)
     }
 
@@ -39,7 +41,7 @@ ConnectedRect {
         anchors.margins: Tokens.padding.largeIncreased
 
         spacing: Tokens.spacing.medium
-        opacity: root.disabled ? 0.5 : 1
+        opacity: root.enabled ? 1 : 0.5
 
         Behavior on opacity {
             Anim {}

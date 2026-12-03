@@ -62,6 +62,7 @@ PageBase {
     title: Tr.tr("Language & region")
 
     ColumnLayout {
+        enabled: root.configWritable
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth

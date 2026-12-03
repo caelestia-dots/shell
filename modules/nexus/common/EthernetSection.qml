@@ -16,8 +16,15 @@ ColumnLayout {
 
     required property NexusState nState
     required property int cappedWidth
+    property bool disabled
 
     spacing: Tokens.spacing.extraSmall / 2
+    enabled: !disabled
+    opacity: enabled ? 1 : 0.5
+
+    Behavior on opacity {
+        Anim {}
+    }
 
     // Keep ethernet state fresh while the page is visible.
     Timer {
