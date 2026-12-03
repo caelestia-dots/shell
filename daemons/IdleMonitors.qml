@@ -14,6 +14,9 @@ Scope {
     id: root
 
     required property Lock lock
+    readonly property var idleConfig: GlobalConfig.general.idle
+    // Preserve the built-in idle schedule until one of the delays is configured.
+    readonly property bool useTimeoutOverrides: !idleConfig.customTimeouts && idleConfig.hasTimeoutOverrides
     readonly property bool hasPlayer: Players.list.some(p => p.isPlaying)
     readonly property bool isCharging: !UPower.onBattery
     readonly property bool enabled: {
@@ -62,9 +65,15 @@ Scope {
 
         IdleMonitor {
             required property var modelData
+            readonly property bool automaticLock: root.useTimeoutOverrides && modelData.idleAction === "lock"
+            readonly property bool standbyAfterLock: root.useTimeoutOverrides && typeof modelData.idleAction !== "string" && modelData.idleAction?.[0] === "suspendThenHibernate"
 
             enabled: {
                 if (!root.enabled || !(modelData.enabled ?? true))
+                    return false;
+                if (automaticLock && root.idleConfig.lockDelayMinutes === 0)
+                    return false;
+                if (standbyAfterLock && (root.idleConfig.standbyDelayMinutes === 0 || !root.lock.lock.secure))
                     return false;
                 if (modelData.inhibitWhenAudio && root.hasPlayer)
                     return false;
@@ -72,9 +81,18 @@ Scope {
                     return false;
                 return true;
             }
-            timeout: modelData.timeout
+            timeout: {
+                if (automaticLock)
+                    return root.idleConfig.lockDelayMinutes * 60;
+                if (standbyAfterLock)
+                    return root.idleConfig.standbyDelayMinutes * 60;
+                return modelData.timeout;
+            }
             respectInhibitors: modelData.respectInhibitors ?? true
-            onIsIdleChanged: root.handleIdleAction(isIdle ? modelData.idleAction : modelData.returnAction)
+            onIsIdleChanged: {
+                if (!isIdle || enabled)
+                    root.handleIdleAction(isIdle ? modelData.idleAction : modelData.returnAction);
+            }
         }
     }
 }
