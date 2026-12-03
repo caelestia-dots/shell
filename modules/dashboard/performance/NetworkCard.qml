@@ -53,7 +53,7 @@ StyledRect {
             SparklineItem {
                 id: sparkline
 
-                property real targetMax: 1024
+                property real targetMax: Math.max(NetworkUsage.downloadBuffer.maximum, NetworkUsage.uploadBuffer.maximum, 1024)
                 property real smoothMax: targetMax
 
                 anchors.fill: parent
