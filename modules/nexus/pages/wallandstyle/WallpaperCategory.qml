@@ -5,7 +5,6 @@ import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.Models
 import Caelestia.Scheme
-import qs.utils
 import qs.modules.nexus.common
 
 PageBase {
