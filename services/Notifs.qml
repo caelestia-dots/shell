@@ -12,7 +12,6 @@ import Caelestia.Models
 import Caelestia.State
 import qs.components.misc
 import qs.services
-import qs.utils
 
 Singleton {
     id: root
