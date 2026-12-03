@@ -7,7 +7,6 @@ import Caelestia
 import Caelestia.Components
 import Caelestia.Config
 import Caelestia.Models
-import Caelestia.Scheme
 import qs.components
 import qs.components.containers
 import qs.components.widgets.notifs
