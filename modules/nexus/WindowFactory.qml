@@ -11,8 +11,10 @@ import qs.modules.nexus
 Singleton {
     id: root
 
+    property FloatingWindow current
+
     function create(parent: Item, props: var): void {
-        nexusComp.createObject(parent ?? dummy, props);
+        current = nexusComp.createObject(parent ?? dummy, props);
     }
 
     QtObject {
