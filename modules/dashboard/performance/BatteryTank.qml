@@ -94,7 +94,7 @@ ClipRect {
                 if (contents.charging)
                     return Tr.trCtx("Charging", "battery state");
 
-                const s = UPower.displayDevice.timeToEmpty;
+                const s = BatteryStats.timeToEmpty;
                 if (s === 0)
                     return "...";
 
