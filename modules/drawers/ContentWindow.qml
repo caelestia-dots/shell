@@ -23,7 +23,7 @@ StyledWindow {
     readonly property ScreenState screenState: ShellState.forScreen(screen)
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
-    readonly property HyprlandWorkspace specialWs: monitor?.specialWorkspace ?? null
+    readonly property HyprlandWorkspace specialWs: Hypr.specialWorkspaceFor(monitor)
     readonly property bool hasFullscreenOnNormalWs: monitor?.activeWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
     readonly property bool hasFullscreen: {
         if (specialWs)

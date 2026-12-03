@@ -35,6 +35,7 @@ Singleton {
     readonly property alias options: extras.options
     readonly property alias devices: extras.devices
 
+    readonly property HyprlandWorkspace focusedSpecialWorkspace: specialWorkspaceFor(focusedMonitor)
     property HyprlandWorkspace lastSpecialWorkspace
 
     signal configReloaded
@@ -48,7 +49,11 @@ Singleton {
     }
 
     function isSpecialWorkspace(ws: HyprlandWorkspace): bool {
-        return ws?.type === HyprlandWorkspaceType.Special;
+        return ws?.lastIpcObject.type === "special";
+    }
+
+    function specialWorkspaceFor(mon: HyprlandMonitor): HyprlandWorkspace {
+        return workspaceByAddress(mon?.lastIpcObject.specialWorkspace?.address ?? "");
     }
 
     // Defensive escaping since Hyprland doesn't perform sanitization
@@ -70,7 +75,7 @@ Singleton {
         if (openSpecials.length === 0)
             return;
 
-        const activeSpecial = focusedMonitor?.specialWorkspace?.address;
+        const activeSpecial = focusedSpecialWorkspace?.address;
 
         if (!activeSpecial) {
             if (lastSpecialWorkspace && lastSpecialWorkspace.lastIpcObject.windows > 0) {
@@ -119,6 +124,10 @@ Singleton {
         extras.batchMessage(['eval hl.bind("Caps_Lock", hl.dsp.global("caelestia:refreshDevices"), { locked = true, non_consuming = true, ignore_mods = true, release = true })', 'eval hl.bind("Num_Lock", hl.dsp.global("caelestia:refreshDevices"), { locked = true, non_consuming = true, ignore_mods = true, release = true })', 'eval hl.bind("code:66", hl.dsp.global("caelestia:refreshDevices"), { locked = true, non_consuming = true, ignore_mods = true, release = true })']);
     }
 
+    onFocusedSpecialWorkspaceChanged: {
+        if (focusedSpecialWorkspace)
+            lastSpecialWorkspace = focusedSpecialWorkspace;
+    }
     Component.onCompleted: reloadDynamicConfs()
 
     Connections {
@@ -146,16 +155,6 @@ Singleton {
         }
 
         target: Hyprland
-    }
-
-    Connections {
-        function onSpecialWorkspaceChanged(): void {
-            const ws = root.focusedMonitor?.specialWorkspace;
-            if (ws)
-                root.lastSpecialWorkspace = ws;
-        }
-
-        target: root.focusedMonitor
     }
 
     FileView {

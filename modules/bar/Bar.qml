@@ -83,7 +83,7 @@ ColumnLayout {
             if (!mon || angleDelta.y === 0)
                 return;
 
-            const specialWs = mon.specialWorkspace?.address;
+            const specialWs = Hypr.specialWorkspaceFor(mon)?.address;
             if (specialWs)
                 Hypr.toggleSpecial(specialWs);
             else if (mon.activeWorkspace && (angleDelta.y < 0 || mon.activeWorkspace.address !== "1"))

@@ -15,7 +15,7 @@ Item {
 
     required property HyprlandMonitor monitor
 
-    readonly property string activeSpecialAddress: monitor?.specialWorkspace?.address ?? ""
+    readonly property string activeSpecialAddress: Hypr.specialWorkspaceFor(monitor)?.address ?? ""
     readonly property var wsAddresses: {
         const allMonitors = !Config.bar.workspaces.perMonitor;
         return Hypr.workspaces.values.filter(w => Hypr.isSpecialWorkspace(w) && (allMonitors || w.monitor === root.monitor)).map(w => w.address);

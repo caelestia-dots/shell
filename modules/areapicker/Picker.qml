@@ -39,7 +39,7 @@ MouseArea {
         if (!mon)
             return [];
 
-        const wsAddress = mon.specialWorkspace?.address ?? mon.activeWorkspace?.address;
+        const wsAddress = Hypr.specialWorkspaceFor(mon)?.address ?? mon.activeWorkspace?.address;
         if (!wsAddress)
             return [];
 

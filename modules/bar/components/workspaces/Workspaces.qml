@@ -17,7 +17,7 @@ ClipRect {
     required property bool fullscreen
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
-    readonly property bool onSpecial: !!monitor?.specialWorkspace
+    readonly property bool onSpecial: !!Hypr.specialWorkspaceFor(monitor)
     readonly property string activeWsAddress: monitor?.activeWorkspace?.address ?? ""
     readonly property int activeWsIdx: activeWsAddress ? workspaceIndex(activeWsAddress) : -1
     readonly property int shown: Math.max(1, Config.bar.workspaces.shown)
