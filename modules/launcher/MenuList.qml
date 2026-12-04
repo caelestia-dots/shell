@@ -135,8 +135,20 @@ StyledListView {
         list: root
     }
 
+    Component.onCompleted: if (root.screenState.launcher)
+        MenuService.evalConds(true)
+
     StyledScrollBar.vertical: StyledScrollBar {
         flickable: root
+    }
+
+    Connections {
+        function onLauncherChanged(): void {
+            if (root.screenState.launcher)
+                MenuService.evalConds(true);
+        }
+
+        target: root.screenState
     }
 
     Connections {

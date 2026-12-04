@@ -311,8 +311,6 @@ Item {
                     MenuService.scheduleRootReset();
                 } else {
                     MenuService.flushRootReset();
-                    if (GlobalConfig.launcher.menu.enabled)
-                        MenuService.evalConds();
                     root.applyPrefill();
                     root.applyPendingMenu();
                 }
