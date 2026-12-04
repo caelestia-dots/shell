@@ -264,7 +264,7 @@ Scope {
         const keys = GlobalConfig.launcher.picker.pasteShortcut;
         const mods = keys.slice(0, -1);
         const key = keys[keys.length - 1];
-        Hypr.dispatch(Hypr.usingLua ? `hl.dsp.send_shortcut({ mods = "${mods.join("+")}", key = "${key}" })` : `sendshortcut ${mods.join(" ")}, ${key}, activewindow`);
+        Hypr.dispatch(`hl.dsp.send_shortcut({ mods = ${Hypr.luaString(mods.join("+"))}, key = ${Hypr.luaString(key)} })`);
     }
 
     onItemsChanged: fuzzyCache = ({})
