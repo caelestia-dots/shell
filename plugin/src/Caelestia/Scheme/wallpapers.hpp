@@ -1,11 +1,11 @@
 #pragma once
 
-#include <qfilesystemwatcher.h>
 #include <qjsengine.h>
 #include <qqmlengine.h>
 #include <qqmlintegration.h>
 
 #include <caelestia/media/analysis.hpp>
+#include <caelestia/utils/filewatcher.hpp>
 
 #include "models/filesystemmodel.hpp"
 
@@ -65,15 +65,11 @@ private:
     QString m_currentCommitted;
 
     media::Analysis m_analysis;
-    QFileSystemWatcher m_watcher;
+    utils::FileWatcher m_watcher;
     models::FileSystemModel* const m_model;
 
     void loadState();
     void applyState(const QString& path, bool committed);
-
-    void watch(const QString& path);
-    void handleFileChanged(const QString& path);
-    void handleDirectoryChanged();
 };
 
 } // namespace caelestia::shell::scheme
