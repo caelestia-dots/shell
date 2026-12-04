@@ -14,6 +14,7 @@ LazyLoader {
     id: root
 
     property bool annotate
+    property rect region
     property bool open
     property real contentOpacity: open ? 1 : 0
 
@@ -42,6 +43,10 @@ LazyLoader {
 
         readonly property CaptureState cState: CaptureState {
             annotate: root.annotate
+            annotating: root.region.width > 0 && root.region.height > 0
+            selection.empty: !(root.region.width > 0 && root.region.height > 0)
+            selection.start: Qt.point(root.region.x, root.region.y)
+            selection.end: Qt.point(root.region.x + root.region.width, root.region.y + root.region.height)
             Component.onCompleted: open = Qt.binding(() => root.open)
 
             onCancelled: root.cancelled()
@@ -51,7 +56,7 @@ LazyLoader {
             id: captureSession
 
             document.font: Tokens.font.body.medium
-            document.color: Colours.palette.primary
+            document.color: Colours.palette.error
             document.backgroundColor: Colours.palette.surface
             document.textPadding: TokenConfig.appearance.padding.small
             document.radius: TokenConfig.appearance.rounding.small
@@ -78,6 +83,7 @@ LazyLoader {
 
                 screen: modelData
                 name: "capture-overlay"
+                animType: StyledWindow.NoAnim
                 WlrLayershell.exclusionMode: ExclusionMode.Ignore
                 WlrLayershell.layer: WlrLayer.Overlay
                 WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
