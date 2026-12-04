@@ -1,5 +1,6 @@
 #pragma once
 
+#include <qproperty.h>
 #include <qtimer.h>
 
 #include "service.hpp"
@@ -13,6 +14,8 @@ class TickingService : public Service {
 
 public:
     explicit TickingService(QObject* parent = nullptr);
+    explicit TickingService(int interval, QObject* parent = nullptr);
+    explicit TickingService(QBindable<int> interval, QObject* parent = nullptr);
 
     [[nodiscard]] int updateInterval() const;
 
@@ -29,8 +32,9 @@ private:
     void applyInterval(int ms);
 
     QTimer* m_timer;
-    int m_interval = 1000;
+    int m_interval;
     bool m_running = false;
+    QPropertyNotifier m_intervalNotifier;
 };
 
 } // namespace caelestia::shell::services
