@@ -6,10 +6,9 @@ import Caelestia.Components
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
+import Caelestia.Services
 import qs.components
 import qs.components.controls
-import qs.components.misc
-import qs.services
 
 StyledRect {
     id: root
@@ -23,7 +22,7 @@ StyledRect {
     radius: Tokens.rounding.large
     color: Colours.tPalette.surfaceContainer
 
-    Ref {
+    ServiceRef {
         service: Recorder
     }
 
@@ -82,7 +81,7 @@ StyledRect {
             }
 
             SplitButton {
-                disabled: Recorder.running
+                disabled: Recorder.running || Recorder.starting || Recorder.stopping
 
                 active: menuItems.find(m => root.props.recordingMode === m.icon + m.text) ?? menuItems[0]
                 menu.onItemSelected: item => root.props.recordingMode = item.icon + item.text
@@ -92,25 +91,25 @@ StyledRect {
                         icon: "fullscreen"
                         text: Tr.tr("Record fullscreen")
                         activeText: Tr.trCtx("Fullscreen", "recording mode")
-                        onClicked: Recorder.start()
+                        onClicked: Recorder.startRecording()
                     },
                     MenuItem {
                         icon: "screenshot_region"
                         text: Tr.tr("Record region")
                         activeText: Tr.trCtx("Region", "recording mode")
-                        onClicked: Recorder.start(["-r"])
+                        onClicked: Recorder.startRecording(true)
                     },
                     MenuItem {
                         icon: "select_to_speak"
                         text: Tr.tr("Record fullscreen with sound")
                         activeText: Tr.trCtx("Fullscreen", "recording mode")
-                        onClicked: Recorder.start(["-s"])
+                        onClicked: Recorder.startRecording(false, true)
                     },
                     MenuItem {
                         icon: "volume_up"
                         text: Tr.tr("Record region with sound")
                         activeText: Tr.trCtx("Region", "recording mode")
-                        onClicked: Recorder.start(["-sr"])
+                        onClicked: Recorder.startRecording(true, true)
                     }
                 ]
             }
@@ -283,7 +282,7 @@ StyledRect {
                     inactiveColour: Colours.palette.error
                     inactiveOnColour: Colours.palette.onError
                     font: Tokens.font.icon.medium
-                    onClicked: Recorder.stop()
+                    onClicked: Recorder.stopRecording()
 
                     implicitWidth: {
                         // Ensure even size so icon is centered properly
