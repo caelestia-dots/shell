@@ -34,7 +34,7 @@ constexpr int k_maxLoadRetries = 3;
 SettingsFile::SettingsFile(bool watch, QString path, QObject* parent)
     : QObject(parent)
     , m_path(std::move(path))
-    , m_watcher(watch ? new QFileSystemWatcher(this) : nullptr)
+    , m_watcher(watch ? new utils::FileWatcher(m_path, false, this) : nullptr)
     , m_saveDebounce(new QTimer(this))
     , m_loadDebounce(watch ? new QTimer(this) : nullptr)
     , m_loadRetries(0) {
@@ -48,10 +48,7 @@ SettingsFile::SettingsFile(bool watch, QString path, QObject* parent)
     m_loadDebounce->setInterval(50); // Coalesce watcher events within 50ms
     QObject::connect(m_loadDebounce, &QTimer::timeout, this, &SettingsFile::onLoadDebounced);
 
-    QObject::connect(m_watcher, &QFileSystemWatcher::fileChanged, this, &SettingsFile::onFileChanged);
-    QObject::connect(m_watcher, &QFileSystemWatcher::directoryChanged, this, &SettingsFile::onDirChanged);
-
-    initWatcher();
+    QObject::connect(m_watcher, &utils::FileWatcher::changed, this, &SettingsFile::scheduleLoad);
 }
 
 SettingsFile::~SettingsFile() {
@@ -65,36 +62,6 @@ std::optional<QJsonValue> SettingsFile::read() const {
 void SettingsFile::write(const QJsonValue& json) {
     m_pendingWrite = json;
     save();
-}
-
-void SettingsFile::onFileChanged() {
-    initWatcher(); // Re-add path in case the file was replaced
-    scheduleLoad();
-}
-
-void SettingsFile::onDirChanged() {
-    // Ignore if the file is already watched
-    if (m_watcher->files().contains(m_path))
-        return;
-
-    initWatcher();
-
-    if (QFile::exists(m_path))
-        scheduleLoad();
-}
-
-void SettingsFile::initWatcher() {
-    if (!m_watcher)
-        return;
-
-    const QFileInfo info(m_path);
-    const auto dir = info.absolutePath();
-
-    if (QDir(dir).exists() && !m_watcher->directories().contains(dir))
-        m_watcher->addPath(dir);
-
-    if (info.exists() && !m_watcher->files().contains(m_path))
-        m_watcher->addPath(m_path);
 }
 
 void SettingsFile::scheduleLoad() {
@@ -225,7 +192,9 @@ void SettingsFile::writeNow() {
     m_lastData = json;
     qCDebug(lcSettingsFile) << "Saved" << m_path;
 
-    initWatcher(); // The file may have just been created, or replaced by the rename
+    // The file may have just been created, or replaced by the rename
+    if (m_watcher)
+        m_watcher->watch();
 }
 
 } // namespace caelestia::shell::settings
