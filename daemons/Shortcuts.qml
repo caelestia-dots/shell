@@ -13,6 +13,48 @@ Scope {
     property bool launcherInterrupted
     readonly property bool hasFullscreen: Hypr.focusedWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
 
+    function normaliseLauncherMode(mode: string): string {
+        if (mode === "edit" || mode === "term")
+            return mode;
+        return "";
+    }
+
+    function openLauncherMode(mode: string): void {
+        if (root.hasFullscreen)
+            return;
+        const screenState = ShellState.forActive();
+        screenState.launcherSpec = null;
+        screenState.launcherMode = normaliseLauncherMode(mode);
+        screenState.launcher = true;
+    }
+
+    function toggleLauncherMode(mode: string): void {
+        if (root.hasFullscreen)
+            return;
+        const targetMode = normaliseLauncherMode(mode);
+        const screenState = ShellState.forActive();
+        if (screenState.launcher && screenState.launcherMode === targetMode) {
+            screenState.launcher = false;
+        } else {
+            screenState.launcherSpec = null;
+            screenState.launcherMode = targetMode;
+            screenState.launcher = true;
+        }
+    }
+
+    function toggleLauncherSpec(mode: string, spec: var): void {
+        if (root.hasFullscreen)
+            return;
+        const screenState = ShellState.forActive();
+        if (screenState.launcher && screenState.launcherMode === mode && screenState.launcherSpec?.id === spec.id) {
+            screenState.launcher = false;
+        } else {
+            screenState.launcherSpec = spec;
+            screenState.launcherMode = mode;
+            screenState.launcher = true;
+        }
+    }
+
     // qmllint disable unresolved-type
     CustomShortcut {
         // qmllint enable unresolved-type
@@ -69,10 +111,35 @@ Scope {
         onReleased: {
             if (!root.launcherInterrupted && !root.hasFullscreen) {
                 const screenState = ShellState.forActive();
-                screenState.launcher = !screenState.launcher;
+                if (screenState.launcher && screenState.launcherMode !== "") {
+                    screenState.launcherSpec = null;
+                    screenState.launcherMode = "";
+                } else {
+                    if (!screenState.launcher) {
+                        screenState.launcherSpec = null;
+                        screenState.launcherMode = "";
+                    }
+                    screenState.launcher = !screenState.launcher;
+                }
             }
             root.launcherInterrupted = false;
         }
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "launcherEdit"
+        description: "Toggle launcher in editor path picker mode"
+        onPressed: root.toggleLauncherMode("edit")
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "launcherTerm"
+        description: "Toggle launcher in terminal path picker mode"
+        onPressed: root.toggleLauncherMode("term")
     }
 
     // qmllint disable unresolved-type
@@ -115,6 +182,10 @@ Scope {
                 if (root.hasFullscreen && ["launcher", "session", "dashboard"].includes(drawer))
                     return;
                 const screenState = ShellState.forActive();
+                if (drawer === "launcher" && !screenState.launcher) {
+                    screenState.launcherSpec = null;
+                    screenState.launcherMode = "";
+                }
                 screenState[drawer] = !screenState[drawer];
             } else {
                 console.warn(lc, `Drawer "${drawer}" does not exist`);
@@ -134,6 +205,46 @@ Scope {
         }
 
         target: "drawers"
+    }
+
+    IpcHandler {
+        function open(mode: string): void {
+            root.openLauncherMode(mode);
+        }
+
+        function toggle(mode: string): void {
+            root.toggleLauncherMode(mode);
+        }
+
+        function pick(filter: string, placeholder: string, icon: string, command: string, altCommand: string): void {
+            root.toggleLauncherSpec("pick", {
+                id: `pick:${filter}:${placeholder}:${command}:${altCommand}`,
+                filter: filter || "all",
+                placeholder: placeholder || "Select path...",
+                icon: icon || "folder_open",
+                command,
+                altCommand
+            });
+        }
+
+        function custom(placeholder: string, icon: string, minChars: int, queryCmd: string, acceptCmd: string, altCmd: string): void {
+            root.toggleLauncherSpec("custom", {
+                id: `custom:${placeholder}:${queryCmd}:${acceptCmd}`,
+                placeholder: placeholder || "Search...",
+                icon: icon || "manage_search",
+                minChars: Math.max(0, minChars),
+                queryCmd,
+                acceptCmd,
+                altCmd
+            });
+        }
+
+        function close(): void {
+            const screenState = ShellState.forActive();
+            screenState.launcher = false;
+        }
+
+        target: "launcher"
     }
 
     IpcHandler {
