@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Caelestia
 import Caelestia.Config
-import Caelestia.I18n
 import qs.components
 import qs.components.controls
 import qs.services
@@ -20,8 +19,27 @@ Item {
     readonly property int rounding: Tokens.rounding.extraLarge
     readonly property alias list: list
 
+    function moveListSelection(delta: int): void {
+        const l = list.currentList;
+        if (!l)
+            return;
+        if (l.objectName === "launcherMenuList")
+            l.moveSelection(delta);
+        else if (delta < 0)
+            l.decrementCurrentIndex();
+        else
+            l.incrementCurrentIndex();
+    }
+
+    // Vertical movement across every list kind: the picker grid walks its own
+    // layout, the menu list steps over separators and disabled rows, and the
+    // stock lists use the standard index changers.
     function moveVertical(delta: int): void {
-        move(delta < 0 ? "up" : "down");
+        if (list.showPicker) {
+            list.currentList?.move(delta > 0 ? "down" : "up");
+            return;
+        }
+        moveListSelection(delta);
     }
 
     // Picker grid movement (emoji/kaomoji/symbol): left/right walk cells, the
@@ -36,6 +54,15 @@ Item {
             list.currentList?.decrementCurrentIndex();
         else if (direction === "down")
             list.currentList?.incrementCurrentIndex();
+    }
+
+    function applyPendingMenu(): void {
+        if (!MenuService.pendingOpen)
+            return;
+        MenuService.pendingOpen = false;
+        const prefix = GlobalConfig.launcher.menu.prefix;
+        search.text = GlobalConfig.launcher.menu.defaultView ? "" : prefix;
+        search.forceActiveFocus();
     }
 
     function applyPrefill(): void {
@@ -86,7 +113,9 @@ Item {
         topPadding: Math.round((Tokens.padding.medium + Tokens.padding.large) / 2)
         bottomPadding: Math.round((Tokens.padding.medium + Tokens.padding.large) / 2)
 
-        placeholderText: Tr.tr("Type \"%1\" for commands").arg(GlobalConfig.launcher.actionPrefix)
+        placeholderText: list.hintText
+        crumbText: list.showMenu ? MenuService.breadcrumb() : ""
+        onCrumbClicked: MenuService.back()
 
         onAccepted: {
             if (list.showPicker) {
@@ -96,7 +125,9 @@ Item {
 
             const currentItem = list.currentList?.currentItem;
             if (currentItem) {
-                if (list.showWallpapers) {
+                if (list.showMenu) {
+                    list.currentList.enterRow(currentItem.modelData);
+                } else if (list.showWallpapers) {
                     if (Colours.scheme === "dynamic" && currentItem.modelData.path !== Wallpapers.actualCurrent)
                         Wallpapers.previewColourLock = true;
                     Wallpapers.setWallpaper(currentItem.modelData.path);
@@ -145,7 +176,33 @@ Item {
                 // eating the prefix character by character.
                 const escapedViews = [`${pfx}wallpaper `, `${pfx}scheme `, `${pfx}variant `, `${pfx}emoji `, `${pfx}kaomoji `, `${pfx}symbol `, `${pfx}clipboard `];
                 if (escapedViews.includes(text)) {
-                    clear();
+                    if (GlobalConfig.launcher.menu.enabled) {
+                        const menuPfx = GlobalConfig.launcher.menu.prefix;
+                        text = GlobalConfig.launcher.menu.defaultView ? "" : menuPfx;
+                    } else {
+                        clear();
+                    }
+                    event.accepted = true;
+                    return;
+                }
+            }
+
+            if ((event.key === Qt.Key_Backspace || event.key === Qt.Key_Left) && !event.modifiers && list.showMenu) {
+                const menuPfx = GlobalConfig.launcher.menu.prefix;
+                const menuQuery = menuPfx !== "" && text.startsWith(menuPfx) ? text.slice(menuPfx.length) : text;
+                if (menuQuery === "" && MenuService.back()) {
+                    event.accepted = true;
+                    return;
+                }
+            }
+
+            if (event.key === Qt.Key_Right && !event.modifiers && list.showMenu && cursorPosition === text.length) {
+                const menuPfx = GlobalConfig.launcher.menu.prefix;
+                const menuQuery = menuPfx !== "" && text.startsWith(menuPfx) ? text.slice(menuPfx.length) : text;
+                if (menuQuery !== "") {
+                    const currentItem = list.currentList?.currentItem;
+                    if (currentItem)
+                        list.currentList.enterRow(currentItem.modelData);
                     event.accepted = true;
                     return;
                 }
@@ -244,14 +301,19 @@ Item {
         Component.onCompleted: {
             forceActiveFocus();
             root.applyPrefill();
+            root.applyPendingMenu();
         }
 
         Connections {
             function onLauncherChanged(): void {
-                if (root.screenState.launcher)
-                    root.applyPrefill();
-                else
+                if (!root.screenState.launcher) {
                     search.text = "";
+                    MenuService.scheduleRootReset();
+                } else {
+                    MenuService.flushRootReset();
+                    root.applyPrefill();
+                    root.applyPendingMenu();
+                }
             }
 
             function onLauncherPrefillChanged(): void {
@@ -264,6 +326,14 @@ Item {
             }
 
             target: root.screenState
+        }
+
+        Connections {
+            function onPendingOpenChanged(): void {
+                root.applyPendingMenu();
+            }
+
+            target: MenuService
         }
     }
 }
