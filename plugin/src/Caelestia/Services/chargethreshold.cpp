@@ -111,7 +111,8 @@ bool thresholdApplies(const QString& batteryPath) {
     bool supportsCustom = false;
     QByteArray activeMode;
 
-    for (QByteArray mode : modes->simplified().split(' ')) {
+    const auto parts = modes->simplified().split(' ');
+    for (QByteArray mode : parts) {
         if (mode.startsWith('[') || mode.endsWith(']')) {
             if (!mode.startsWith('[') || !mode.endsWith(']') || !activeMode.isEmpty()) {
                 return false;
