@@ -29,10 +29,8 @@ protected:
     void tick() override;
 
 private:
-    void resolvePath();
     void updateThreshold(int threshold);
 
-    QString m_path;
     int m_threshold = 100;
 };
 
