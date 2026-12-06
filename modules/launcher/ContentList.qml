@@ -7,6 +7,7 @@ import qs.components
 import qs.components.controls
 import qs.services
 import qs.utils
+import qs.modules.launcher.services
 
 Item {
     id: root
@@ -20,14 +21,24 @@ Item {
     required property int rounding
 
     readonly property bool showWallpapers: search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}wallpaper `)
-    readonly property var currentList: showWallpapers ? wallpaperList.item : appList.item // Can be either ListView or PathView, so can't type properly
-    property string animState: showWallpapers ? "wallpapers" : "apps"
+    readonly property var picker: Pickers.forText(search.text) // The open picker (i.e. emoji), if any
+    readonly property bool showPicker: picker !== null
+    readonly property var currentList: showWallpapers ? wallpaperList.item : showPicker ? pickerList.item : appList.item // Can be a ListView, PathView or PickerList, so can't type properly
+    property string animState: showWallpapers ? "wallpapers" : showPicker ? "picker" : "apps"
+
+    // Kept so the picker doesn't lose its source while fading out
+    property var lastPicker
 
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.bottom: parent.bottom
 
     clip: true
     state: animState
+
+    onPickerChanged: {
+        if (picker)
+            lastPicker = picker;
+    }
 
     states: [
         State {
@@ -37,6 +48,20 @@ Item {
                 root.implicitWidth: root.Tokens.sizes.launcher.itemWidth
                 root.implicitHeight: Math.min(root.maxHeight, appList.implicitHeight > 0 ? appList.implicitHeight : empty.implicitHeight)
                 appList.active: true
+            }
+
+            AnchorChanges {
+                anchors.left: root.parent.left
+                anchors.right: root.parent.right
+            }
+        },
+        State {
+            name: "picker"
+
+            PropertyChanges {
+                root.implicitWidth: root.Tokens.sizes.launcher.itemWidth
+                root.implicitHeight: Math.min(root.maxHeight, pickerList.implicitHeight > 0 ? pickerList.implicitHeight : empty.implicitHeight)
+                pickerList.active: true
             }
 
             AnchorChanges {
@@ -91,6 +116,22 @@ Item {
     }
 
     Loader {
+        id: pickerList
+
+        active: false
+
+        anchors.fill: parent
+
+        sourceComponent: PickerList {
+            objectName: "launcherPickerList"
+
+            search: root.search
+            screenState: root.screenState
+            source: root.picker ?? root.lastPicker
+        }
+    }
+
+    Loader {
         id: wallpaperList
 
         asynchronous: true
@@ -113,8 +154,12 @@ Item {
     Row {
         id: empty
 
-        opacity: root.currentList?.count === 0 ? 1 : 0
-        scale: root.currentList?.count === 0 ? 1 : 0.5
+        readonly property string emptyIcon: root.state === "wallpapers" ? "wallpaper_slideshow" : "manage_search"
+        readonly property string emptyTitle: root.state === "wallpapers" ? Tr.tr("No wallpapers found") : Tr.tr("No results")
+        readonly property string emptySubtitle: root.state === "wallpapers" && Wallpapers.list.length === 0 ? Tr.tr("Try putting some wallpapers in %1").arg(Paths.shortenHome(Paths.wallsdir)) : Tr.tr("Try searching for something else")
+
+        opacity: root.state !== "picker" && root.currentList?.count === 0 ? 1 : 0
+        scale: root.state !== "picker" && root.currentList?.count === 0 ? 1 : 0.5
 
         spacing: Tokens.spacing.medium
         padding: Tokens.padding.large
@@ -123,7 +168,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
 
         MaterialIcon {
-            text: root.state === "wallpapers" ? "wallpaper_slideshow" : "manage_search"
+            text: empty.emptyIcon
             color: Colours.palette.m3onSurfaceVariant
             fontStyle: Tokens.font.icon.extraLarge
 
@@ -134,13 +179,13 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
 
             StyledText {
-                text: root.state === "wallpapers" ? Tr.tr("No wallpapers found") : Tr.tr("No results")
+                text: empty.emptyTitle
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.body.builders.large.weight(Font.Medium).build()
             }
 
             StyledText {
-                text: root.state === "wallpapers" && Wallpapers.list.length === 0 ? Tr.tr("Try putting some wallpapers in %1").arg(Paths.shortenHome(Paths.wallsdir)) : Tr.tr("Try searching for something else")
+                text: empty.emptySubtitle
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.body.medium
             }
