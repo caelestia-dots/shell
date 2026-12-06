@@ -25,7 +25,8 @@ Item {
         reloadableId: "utilities"
     }
     readonly property bool showUtils: screenState.utilities && Config.utilities.enabled && !(screenState.session && Config.session.enabled)
-    readonly property bool shouldBeActive: screenState.sidebar || showUtils
+    readonly property bool sidebarActive: sidebar.shouldBeActive
+    readonly property bool shouldBeActive: sidebarActive || showUtils
     readonly property real totalPadding: content.anchors.margins + CUtils.clamp(content.anchors.margins - Config.border.thickness, 0, content.anchors.margins)
     readonly property real nonAnimHeight: ((content.item as Content)?.nonAnimHeight ?? 0) + totalPadding
     property real offsetScale: shouldBeActive ? 0 : 1
@@ -45,7 +46,7 @@ Item {
 
     states: State {
         name: "attachedToSidebar"
-        when: root.screenState.sidebar
+        when: root.sidebarActive
 
         PropertyChanges {
             root.sidebarLerp: 1
