@@ -102,19 +102,19 @@ ClipRect {
         StyledText {
             Layout.alignment: Qt.AlignRight
             text: {
-                if (UPower.displayDevice.state === UPowerDeviceState.FullyCharged)
-                    return Tr.trCtx("Full", "battery state");
+                const dev = UPower.displayDevice;
 
                 if (contents.charging) {
-                    const notCharging = UPower.displayDevice.state === UPowerDeviceState.PendingCharge;
-                    if (ChargeThreshold.isLimited && (notCharging || Math.round(UPower.displayDevice.percentage * 100) >= ChargeThreshold.threshold))
+                    if (ChargeThreshold.isLimited && Math.round(dev.percentage * 100) >= ChargeThreshold.threshold)
                         return Tr.trCtx("Limit reached", "battery state");
-                    if (notCharging)
+                    if (dev.state === UPowerDeviceState.FullyCharged)
+                        return Tr.trCtx("Full", "battery state");
+                    if (dev.state === UPowerDeviceState.PendingCharge)
                         return Tr.trCtx("Not charging", "battery state");
                     return Tr.trCtx("Charging", "battery state");
                 }
 
-                const s = UPower.displayDevice.timeToEmpty;
+                const s = dev.timeToEmpty;
                 if (s === 0)
                     return "...";
 

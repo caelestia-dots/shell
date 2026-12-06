@@ -23,6 +23,8 @@ Column {
             comps.push(Tr.trN("%n hour", "%n hours", hr));
         if (min > 0)
             comps.push(Tr.trN("%n min", "%n mins", min));
+        if (s > 0 && !comps.length)
+            comps.push(Tr.tr("Less than a minute"));
 
         return comps.join(Tr.trCtx(", ", "duration component separator"));
     }
@@ -30,7 +32,8 @@ Column {
     function timeUntilCharged(timeToFull: int, percentage: real): int {
         if (!ChargeThreshold.isLimited)
             return timeToFull;
-        return Math.round(timeToFull * (ChargeThreshold.limit - percentage) / (1 - percentage));
+        const seconds = timeToFull * (ChargeThreshold.limit - percentage) / (1 - percentage);
+        return seconds > 0 && seconds < 1 ? 1 : Math.round(seconds);
     }
 
     function powerProfileToString(p: int): string {
@@ -84,10 +87,11 @@ Column {
                 return Tr.tr("Calculating remaining battery life...");
             }
 
-            const notCharging = dev.state === UPowerDeviceState.PendingCharge;
-            if (ChargeThreshold.isLimited && (notCharging || Math.round(dev.percentage * 100) >= ChargeThreshold.threshold))
+            if (ChargeThreshold.isLimited && Math.round(dev.percentage * 100) >= ChargeThreshold.threshold)
                 return Tr.tr("Charge limit reached");
-            if (notCharging)
+            if (dev.state === UPowerDeviceState.FullyCharged)
+                return Tr.tr("Fully charged!");
+            if (dev.state === UPowerDeviceState.PendingCharge)
                 return Tr.tr("Not charging");
             if (dev.timeToFull > 0)
                 return Tr.tr("Time until charged: %1").arg(root.formatSeconds(root.timeUntilCharged(dev.timeToFull, dev.percentage)));
