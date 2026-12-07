@@ -24,6 +24,12 @@ Singleton {
     property list<string> savedConnectionSsids: []
     // Map of saved Wi-Fi SSID (lowercased) -> security type
     property var savedConnectionSecurity: ({})
+    // Saved Wi-Fi profiles: {name, uuid, ssid, keyMgmt}. A profile's name doesn't have to match its SSID
+    // (nmcli names duplicates "<ssid> 1", installers use "Auto <ssid>"), so saved networks are addressed by uuid
+    property var savedProfiles: []
+    property bool savedLoadBusy: false
+    property bool savedLoadAgain: false
+    property var savedLoadWaiters: []
 
     property var wifiConnectionQueue: []
     property int currentSsidQueryIndex: 0
@@ -53,7 +59,7 @@ Singleton {
     readonly property string nmcliCommandWifi: "wifi"
     readonly property string nmcliCommandRadio: "radio"
     readonly property string deviceStatusFields: "DEVICE,TYPE,STATE,CONNECTION"
-    readonly property string connectionListFields: "NAME,TYPE"
+    readonly property string connectionListFields: "NAME,UUID,TYPE"
     readonly property string wirelessSsidField: "802-11-wireless.ssid"
     readonly property string networkListFields: "SSID,SIGNAL,SECURITY"
     readonly property string networkDetailFields: "ACTIVE,SIGNAL,FREQ,SSID,BSSID,SECURITY"
@@ -83,18 +89,15 @@ Singleton {
             return [];
         }
 
-        const PLACEHOLDER = "STRINGWHICHHOPEFULLYWONTBEUSED";
-        const rep = new RegExp("\\\\:", "g");
-        const rep2 = new RegExp(PLACEHOLDER, "g");
-
         const allNetworks = output.trim().split("\n").filter(line => line && line.length > 0).map(n => {
-            const net = n.replace(rep, PLACEHOLDER).split(":");
+            const net = root.splitTerse(n);
             return {
                 active: net[0] === "yes",
                 strength: parseInt(net[1] || "0", 10) || 0,
                 frequency: parseInt(net[2] || "0", 10) || 0,
-                ssid: (net[3]?.replace(rep2, ":") ?? "").trim(),
-                bssid: (net[4]?.replace(rep2, ":") ?? "").trim(),
+                // SSIDs are case-sensitive byte strings and may contain spaces at either end; never normalise them
+                ssid: net[3] ?? "",
+                bssid: (net[4] ?? "").trim(),
                 security: (net[5] ?? "").trim()
             };
         }).filter(n => n.ssid && n.ssid.length > 0);
@@ -184,7 +187,8 @@ Singleton {
 
     function connectingSsid(): string {
         const iface = root.wirelessInterfaces.find(i => isConnectingState(i.state));
-        return iface ? iface.connection : "";
+        // the device reports the profile name, the UI compares SSIDs
+        return iface ? root.ssidOfConnection(iface.connection) : "";
     }
 
     function executeCommand(args: list<string>, callback: var): void {
@@ -503,18 +507,23 @@ Singleton {
     }
 
     function checkAndDeleteConnection(ssid: string, callback: var): void {
-        executeCommand([root.nmcliCommandConnection, "show", ssid], result => {
-            if (result.success) {
-                executeCommand([root.nmcliCommandConnection, "delete", ssid], deleteResult => {
+        // Only saved Wi-Fi profiles with exactly this SSID are removed, by uuid. Deleting by name would also
+        // remove any VPN or Ethernet connection that happens to be called like the SSID.
+        loadSavedConnections(() => {
+            const uuids = root.profilesFor(ssid).map(profile => profile.uuid);
+            let i = 0;
+            const next = () => {
+                if (i >= uuids.length) {
+                    root.savedProfiles = root.savedProfiles.filter(profile => !uuids.includes(profile.uuid));
                     Qt.callLater(() => {
                         if (callback)
                             callback();
                     }, 300);
-                });
-            } else {
-                if (callback)
-                    callback();
-            }
+                    return;
+                }
+                executeCommand([root.nmcliCommandConnection, "delete", "uuid", uuids[i++]], () => next());
+            };
+            next();
         });
     }
 
@@ -526,17 +535,41 @@ Singleton {
     }
 
     function loadSavedConnections(callback: var): void {
+        // parseConnectionList and queryNextSsid share state, so loads must not overlap: a load requested
+        // while one is running triggers exactly one fresh run afterwards
+        if (callback)
+            root.savedLoadWaiters.push(callback);
+        if (root.savedLoadBusy) {
+            root.savedLoadAgain = true;
+            return;
+        }
+        root.savedLoadBusy = true;
+        root.savedLoadAgain = false;
+
+        const finish = list => {
+            root.savedLoadBusy = false;
+            if (root.savedLoadAgain) {
+                root.savedLoadAgain = false;
+                root.loadSavedConnections(null);
+                return;
+            }
+            const waiters = root.savedLoadWaiters;
+            root.savedLoadWaiters = [];
+            for (const waiter of waiters)
+                waiter(list);
+        };
+
         executeCommand(["-t", "-f", root.connectionListFields, root.nmcliCommandConnection, "show"], result => {
             if (!result.success) {
                 root.savedConnections = [];
                 root.savedConnectionSsids = [];
                 root.savedConnectionSecurity = {};
-                if (callback)
-                    callback([]);
+                root.savedProfiles = [];
+                finish([]);
                 return;
             }
 
-            parseConnectionList(result.output, callback);
+            parseConnectionList(result.output, finish);
         });
     }
 
@@ -546,14 +579,18 @@ Singleton {
         const connections = [];
 
         for (const line of lines) {
-            const parts = line.split(":");
-            if (parts.length >= 2) {
+            const parts = root.splitTerse(line);
+            if (parts.length >= 3) {
                 const name = parts[0];
-                const type = parts[1];
+                const uuid = parts[1];
+                const type = parts[2];
                 connections.push(name);
 
                 if (type === root.connectionTypeWireless) {
-                    wifiConnections.push(name);
+                    wifiConnections.push({
+                        name: name,
+                        uuid: uuid
+                    });
                 }
             }
         }
@@ -561,6 +598,7 @@ Singleton {
         root.savedConnections = connections;
 
         root.savedConnectionSecurity = {};
+        root.savedProfiles = [];
 
         if (wifiConnections.length > 0) {
             root.wifiConnectionQueue = wifiConnections;
@@ -577,12 +615,12 @@ Singleton {
 
     function queryNextSsid(callback: var): void {
         if (root.currentSsidQueryIndex < root.wifiConnectionQueue.length) {
-            const connectionName = root.wifiConnectionQueue[root.currentSsidQueryIndex];
+            const entry = root.wifiConnectionQueue[root.currentSsidQueryIndex];
             root.currentSsidQueryIndex++;
 
-            executeCommand(["-t", "-f", `${root.wirelessSsidField},${root.securityKeyMgmt}`, root.nmcliCommandConnection, "show", connectionName], result => {
+            executeCommand(["-t", "-f", `${root.wirelessSsidField},${root.securityKeyMgmt}`, root.nmcliCommandConnection, "show", "uuid", entry.uuid], result => {
                 if (result.success) {
-                    processSsidOutput(result.output);
+                    processSsidOutput(result.output, entry);
                 }
                 queryNextSsid(callback);
             });
@@ -594,15 +632,16 @@ Singleton {
         }
     }
 
-    function processSsidOutput(output: string): void {
+    function processSsidOutput(output: string, entry: var): void {
         const ssidPrefix = "802-11-wireless.ssid:";
         const keyMgmtPrefix = `${root.securityKeyMgmt}:`;
 
         let ssid = "";
         let keyMgmt = "";
-        for (const line of output.trim().split("\n")) {
+        // no trim() here: an SSID may legitimately end in a space and would lose it when it is the last line
+        for (const line of output.split("\n")) {
             if (line.startsWith(ssidPrefix))
-                ssid = line.substring(ssidPrefix.length).trim();
+                ssid = line.substring(ssidPrefix.length);
             else if (line.startsWith(keyMgmtPrefix))
                 keyMgmt = line.substring(keyMgmtPrefix.length).trim();
         }
@@ -610,17 +649,23 @@ Singleton {
         if (!ssid || ssid.length === 0)
             return;
 
-        const ssidLower = ssid.toLowerCase();
+        const profiles = root.savedProfiles.slice();
+        profiles.push({
+            name: entry.name,
+            uuid: entry.uuid,
+            ssid: ssid,
+            keyMgmt: keyMgmt
+        });
+        root.savedProfiles = profiles;
 
-        const exists = root.savedConnectionSsids.some(s => s && s.toLowerCase() === ssidLower);
-        if (!exists) {
+        if (!root.savedConnectionSsids.some(saved => saved === ssid)) {
             const newList = root.savedConnectionSsids.slice();
             newList.push(ssid);
             root.savedConnectionSsids = newList;
         }
 
         const security = Object.assign({}, root.savedConnectionSecurity);
-        security[ssidLower] = keyMgmt;
+        security[ssid.toLowerCase()] = keyMgmt;
         root.savedConnectionSecurity = security;
     }
 
@@ -653,27 +698,7 @@ Singleton {
     }
 
     function hasSavedProfile(ssid: string): bool {
-        if (!ssid || ssid.length === 0) {
-            return false;
-        }
-        const ssidLower = ssid.toLowerCase().trim();
-
-        if (root.active && root.active.ssid) {
-            const activeSsidLower = root.active.ssid.toLowerCase().trim();
-            if (activeSsidLower === ssidLower) {
-                return true;
-            }
-        }
-
-        const hasSsid = root.savedConnectionSsids.some(savedSsid => savedSsid && savedSsid.toLowerCase().trim() === ssidLower);
-
-        if (hasSsid) {
-            return true;
-        }
-
-        const hasConnectionName = root.savedConnections.some(connName => connName && connName.toLowerCase().trim() === ssidLower);
-
-        return hasConnectionName;
+        return !!ssid && root.savedProfiles.some(profile => profile.ssid === ssid);
     }
 
     // Adds and connects to an SSID by name. When hidden is true the profile is
@@ -721,6 +746,7 @@ Singleton {
 
     // Reads whether a saved connection auto-connects.
     function getAutoconnect(connectionName: string, callback: var): void {
+        connectionName = root.profileId(connectionName);
         if (!connectionName || connectionName.length === 0) {
             if (callback)
                 callback(true);
@@ -744,6 +770,7 @@ Singleton {
     // silently reusing the stored one (psk-flags 2 = "not saved, always ask");
     // turning it back ON restores psk-flags 0 so the next password is saved.
     function setAutoconnect(connectionName: string, enabled: bool, callback: var): void {
+        connectionName = root.profileId(connectionName);
         if (!connectionName || connectionName.length === 0) {
             if (callback)
                 callback({
@@ -791,17 +818,91 @@ Singleton {
             return;
         }
 
-        const connectionName = root.savedConnections.find(conn => conn && conn.toLowerCase().trim() === ssid.toLowerCase().trim()) || ssid;
+        const finish = result => {
+            // Drop it from the saved list right away, then re-read the truth from NetworkManager
+            root.savedProfiles = root.savedProfiles.filter(profile => profile.ssid !== ssid);
+            root.savedConnectionSsids = root.savedConnectionSsids.filter(saved => saved !== ssid);
+            const security = Object.assign({}, root.savedConnectionSecurity);
+            delete security[ssid.toLowerCase()];
+            root.savedConnectionSecurity = security;
 
-        executeCommand([root.nmcliCommandConnection, "delete", connectionName], result => {
-            if (result.success) {
-                Qt.callLater(() => {
-                    loadSavedConnections(() => {});
-                }, 500);
-            }
+            loadSavedConnections(() => getNetworks(() => {}));
             if (callback)
                 callback(result);
+        };
+
+        // Fresh read first (profiles can change outside the shell); only Wi-Fi profiles are ever deleted
+        loadSavedConnections(() => {
+            const uuids = root.profilesFor(ssid).map(profile => profile.uuid);
+            if (uuids.length === 0) {
+                finish({
+                    success: false,
+                    output: "",
+                    error: "No saved profile for " + ssid,
+                    exitCode: -1
+                });
+                return;
+            }
+
+            let deleted = 0;
+            let last = null;
+            let i = 0;
+            const next = () => {
+                if (i >= uuids.length) {
+                    finish(deleted > 0 ? {
+                        success: true,
+                        output: "",
+                        error: "",
+                        exitCode: 0
+                    } : last);
+                    return;
+                }
+                executeCommand([root.nmcliCommandConnection, "delete", "uuid", uuids[i++]], result => {
+                    last = result;
+                    if (result.success)
+                        deleted++;
+                    next();
+                });
+            };
+            next();
         });
+    }
+
+    // Splits one line of nmcli terse output on unescaped ':' and unescapes "\:" and "\\"
+    function splitTerse(line: string): list<string> {
+        const out = [];
+        let current = "";
+        for (let i = 0; i < line.length; i++) {
+            const c = line[i];
+            if (c === "\\" && i + 1 < line.length) {
+                current += line[i + 1];
+                i++;
+            } else if (c === ":") {
+                out.push(current);
+                current = "";
+            } else {
+                current += c;
+            }
+        }
+        out.push(current);
+        return out;
+    }
+
+    // Saved Wi-Fi profiles for exactly this SSID
+    function profilesFor(ssid: string): var {
+        return ssid ? root.savedProfiles.filter(profile => profile.ssid === ssid) : [];
+    }
+
+    // nmcli identifier for a saved network by SSID: the profile uuid when there is one, else the value unchanged
+    function profileId(ref: string): string {
+        const found = root.profilesFor(ref);
+        return found.length > 0 ? found[0].uuid : ref;
+    }
+
+    // SSID of the saved Wi-Fi profile called `name`
+    function ssidOfConnection(name: string): string {
+        const profile = root.savedProfiles.find(p => p.name === name);
+        return profile ? profile.ssid : name;
     }
 
     function disconnect(interfaceName: string, callback: var): void {
@@ -818,19 +919,26 @@ Singleton {
         }
     }
 
-    function disconnectFromNetwork(): void {
+    function disconnectFromNetwork(callback: var): void {
+        const done = ok => {
+            if (ok)
+                getNetworks(() => {});
+            if (callback)
+                callback(ok);
+        };
+        const wifiDevice = root.wirelessInterfaces.length > 0 && root.wirelessInterfaces[0].device ? root.wirelessInterfaces[0].device : root.deviceTypeWifi;
+
         if (active && active.ssid) {
-            executeCommand([root.nmcliCommandConnection, "down", active.ssid], result => {
+            executeCommand([root.nmcliCommandConnection, "down", root.profileId(active.ssid)], result => {
                 if (result.success) {
-                    getNetworks(() => {});
+                    done(true);
+                    return;
                 }
+                // The profile id didn't resolve: disconnect the Wi-Fi device itself
+                executeCommand([root.nmcliCommandDevice, "disconnect", wifiDevice], r => done(r.success));
             });
         } else {
-            executeCommand([root.nmcliCommandDevice, "disconnect", root.deviceTypeWifi], result => {
-                if (result.success) {
-                    getNetworks(() => {});
-                }
-            });
+            executeCommand([root.nmcliCommandDevice, "disconnect", wifiDevice], result => done(result.success));
         }
     }
 
@@ -1168,6 +1276,7 @@ Singleton {
     // Reads the IPv4 configuration (method, address, gateway, DNS, autoconnect)
     // of a connection profile for the ethernet detail page.
     function getIpv4Config(connectionName: string, callback: var): void {
+        connectionName = root.profileId(connectionName);
         if (!connectionName || connectionName.length === 0) {
             if (callback)
                 callback(null);
@@ -1228,6 +1337,7 @@ Singleton {
     // Writes an IPv4 configuration to a connection profile and reactivates it so
     // the change takes effect immediately.
     function setIpv4Config(connectionName: string, config: var, callback: var): void {
+        connectionName = root.profileId(connectionName);
         if (!connectionName || connectionName.length === 0) {
             if (callback)
                 callback({
