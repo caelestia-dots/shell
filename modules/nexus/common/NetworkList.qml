@@ -50,11 +50,47 @@ ItemList {
         property bool currentSelected
         property real textOpacity: disabled ? 0.5 : 1
 
-        disabled: currentSelected || Nmcli.connectingSsid() === modelData.ssid
+        // Inline password prompt / error state for this row
+        property bool askPassword
+        property bool passwordBusy
+        property bool passwordError
+        property string connectError
+        readonly property bool showExtra: network.askPassword || network.connectError.length > 0
+
+        function submitPassword(): void {
+            const pw = passwordField.text;
+            if (pw.length < 8) {
+                network.passwordError = true;
+                passwordField.forceActiveFocus();
+                return;
+            }
+            network.passwordError = false;
+            network.connectError = "";
+            network.passwordBusy = true;
+            passwordTimeout.restart();
+            NetworkConnection.connectWithPassword(network.modelData, pw, result => {
+                if (!network.passwordBusy)
+                    return;
+                network.passwordBusy = false;
+                passwordTimeout.stop();
+                if (result && result.success) {
+                    network.askPassword = false;
+                    passwordField.text = "";
+                } else {
+                    network.passwordError = true;
+                    passwordField.text = "";
+                    // The attempt left a profile with the wrong password: remove it so a retry starts clean
+                    Nmcli.discardNewProfile(network.modelData.ssid);
+                    passwordField.forceActiveFocus();
+                }
+            });
+        }
+
+        disabled: network.currentSelected || Nmcli.connectingSsid() === modelData.ssid
 
         anchors.left: root.list.contentItem.left
         anchors.right: root.list.contentItem.right
-        implicitHeight: networkLayout.implicitHeight + networkLayout.anchors.margins * 2
+        implicitHeight: networkLayout.implicitHeight + networkLayout.anchors.margins * 2 + (extraPanel.visible ? extraPanel.implicitHeight + Tokens.padding.large : 0)
         radius: Tokens.rounding.extraSmall
         bottomLeftRadius: root?.last && index === root.list.count - 1 ? Tokens.rounding.extraLarge : radius
         bottomRightRadius: root?.last && index === root.list.count - 1 ? Tokens.rounding.extraLarge : radius
@@ -62,9 +98,27 @@ ItemList {
 
         onClicked: {
             if (!modelData.active) {
-                NetworkConnection.handleConnect(modelData);
+                if (network.askPassword)
+                    return;
+                network.connectError = "";
+                network.passwordError = false;
                 currentSelected = true;
                 root.networkSelected(modelData);
+                NetworkConnection.handleConnect(modelData, null, ap => {
+                    // Password required (or the saved profile has none): ask for it right here
+                    network.currentSelected = false;
+                    network.askPassword = true;
+                    Qt.callLater(() => passwordField.forceActiveFocus());
+                }, result => {
+                    if (!result || result.needsPassword)
+                        return;
+                    if (result.success) {
+                        network.connectError = "";
+                    } else {
+                        network.currentSelected = false;
+                        network.connectError = Nmcli.friendlyError(result.error);
+                    }
+                });
             } else {
                 // Active network: open its detail/settings sub-page.
                 root.nState.selectedNetworkSsid = modelData.ssid;
@@ -97,10 +151,97 @@ ItemList {
             target: root
         }
 
+        // Never stay greyed out or spinning if NetworkManager never answers
+        Timer {
+            interval: 60000
+            running: network.currentSelected
+            onTriggered: network.currentSelected = false
+        }
+
+        Timer {
+            id: passwordTimeout
+
+            interval: 60000
+            onTriggered: {
+                network.passwordBusy = false;
+                network.passwordError = true;
+                network.connectError = Tr.tr("Timed out - check the signal and try again");
+            }
+        }
+
+        ColumnLayout {
+            id: extraPanel
+
+            anchors.top: networkLayout.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: Tokens.padding.extraLarge
+            anchors.rightMargin: Tokens.padding.extraLarge
+            spacing: Tokens.spacing.small
+            visible: network.showExtra && !network.modelData.active
+
+            RowLayout {
+                Layout.fillWidth: true
+                visible: network.askPassword
+                spacing: Tokens.spacing.small
+
+                StyledTextField {
+                    id: passwordField
+
+                    Layout.fillWidth: true
+                    enabled: !network.passwordBusy
+                    placeholderText: Tr.tr("Password")
+                    leadingIcon: "key"
+                    echoMode: TextInput.Password
+                    isError: network.passwordError
+                    errorText: network.connectError.length > 0 ? network.connectError : Tr.tr("Wrong password - try again")
+                    inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+
+                    onAccepted: network.submitPassword()
+                }
+
+                TextButton {
+                    Layout.fillHeight: true
+                    isRound: true
+                    type: TextButton.Tonal
+                    enabled: !network.passwordBusy
+                    text: Tr.trCtx("Cancel", "button")
+
+                    onClicked: {
+                        network.askPassword = false;
+                        network.passwordError = false;
+                        network.connectError = "";
+                        passwordField.text = "";
+                    }
+                }
+
+                TextButton {
+                    Layout.fillHeight: true
+                    isRound: true
+                    type: TextButton.Filled
+                    enabled: !network.passwordBusy
+                    text: network.passwordBusy ? Tr.tr("Connecting...") : Tr.tr("Connect")
+
+                    onClicked: network.submitPassword()
+                }
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                visible: network.connectError.length > 0 && !network.askPassword
+                text: network.connectError
+                color: Colours.palette.m3error
+                font: Tokens.font.label.small
+                wrapMode: Text.WordWrap
+            }
+        }
+
         RowLayout {
             id: networkLayout
 
-            anchors.fill: parent
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
             anchors.margins: Tokens.padding.large
             anchors.leftMargin: Tokens.padding.extraLarge
             anchors.rightMargin: Tokens.padding.extraLarge

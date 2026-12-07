@@ -972,6 +972,59 @@ Singleton {
         return root.profilesFor(ap.ssid).find(profile => root.keyMgmtFamily(profile.keyMgmt) === family && (!profile.bssid || profile.bssid === bssid)) ?? null;
     }
 
+    // Short, readable reason for a failed nmcli connection command
+    function friendlyError(error: string): string {
+        const e = (error || "").trim();
+        if (e.length === 0)
+            return Tr.tr("Couldn't connect");
+        if (/secrets/i.test(e))
+            return Tr.tr("Wrong or missing password");
+        if (/not authori[sz]ed|polkit|permission/i.test(e))
+            return Tr.tr("Not allowed to change network settings");
+        if (/could not be found|No network with SSID|not found/i.test(e))
+            return Tr.tr("Network not found - move closer and rescan");
+        if (/timeout|timed out/i.test(e))
+            return Tr.tr("Timed out - check the signal and try again");
+        if (/No suitable device|unavailable|not available|rfkill|disabled/i.test(e))
+            return Tr.tr("Wi-Fi adapter isn't available");
+        return e.split("\n")[0].replace(/^Error:\s*/, "");
+    }
+
+    // Activates the saved profile that matches this access point (by uuid, pinned to its bssid). The callback
+    // receives {success, error, needsPassword, noProfile}: needsPassword means the stored profile has no usable
+    // secret, noProfile means nothing saved matches this AP (e.g. a same-named network with other security).
+    function connectSavedProfile(ap: var, callback: var): void {
+        const run = () => {
+            const profile = root.profileFor(ap);
+            if (!profile) {
+                if (callback)
+                    callback({
+                        success: false,
+                        noProfile: true,
+                        needsPassword: false,
+                        output: "",
+                        error: "",
+                        exitCode: -1
+                    });
+                return;
+            }
+
+            const cmd = ["-w", "30", root.nmcliCommandConnection, "up", "uuid", profile.uuid];
+            const device = root.wirelessInterfaces.length > 0 ? root.wirelessInterfaces[0].device : "";
+            if (device && ap.bssid)
+                cmd.push(root.connectionParamIfname, device, "ap", ap.bssid);
+            executeCommand(cmd, result => {
+                if (callback)
+                    callback(result);
+            });
+        };
+
+        if (root.profileFor(ap))
+            run();
+        else
+            loadSavedConnections(() => run());
+    }
+
     // True when NetworkManager has connected this profile to this exact access point before
     function isKnownAccessPoint(profile: var, ap: var): bool {
         const bssid = (ap.bssid || "").toLowerCase();
@@ -1732,7 +1785,7 @@ Singleton {
     Timer {
         id: connectionCheckTimer
 
-        interval: 4000
+        interval: 35000
         onTriggered: {
             if (root.pendingConnection) {
                 const connected = root.active && root.active.ssid === root.pendingConnection.ssid;
