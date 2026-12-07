@@ -46,7 +46,7 @@ ColumnLayout {
                 passwordContainer.passwordBuffer = "";
                 // Delete the failed connection
                 if (root.network && root.network.ssid) {
-                    Nmcli.forgetNetwork(root.network.ssid);
+                    Nmcli.discardNewProfile(root.network.ssid);
                 }
             }
         }
@@ -531,7 +531,7 @@ ColumnLayout {
                                 passwordContainer.passwordBuffer = "";
                                 // Delete the failed connection
                                 if (root.network && root.network.ssid) {
-                                    Nmcli.forgetNetwork(root.network.ssid);
+                                    Nmcli.discardNewProfile(root.network.ssid);
                                 }
                             } else {
                                 // Connection failed immediately - show error
@@ -543,7 +543,7 @@ ColumnLayout {
                                 passwordContainer.passwordBuffer = "";
                                 // Delete the failed connection
                                 if (root.network && root.network.ssid) {
-                                    Nmcli.forgetNetwork(root.network.ssid);
+                                    Nmcli.discardNewProfile(root.network.ssid);
                                 }
                             }
                         });
@@ -615,7 +615,7 @@ ColumnLayout {
                 connectButton.text = Tr.tr("Connect");
                 passwordContainer.passwordBuffer = "";
                 // Delete the failed connection
-                Nmcli.forgetNetwork(ssid);
+                Nmcli.discardNewProfile(ssid);
             }
         }
 
