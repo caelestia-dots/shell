@@ -109,7 +109,7 @@ ColumnLayout {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: networkItem.modelData.ssid
+                    text: Nmcli.displaySsid(networkItem.modelData.ssid)
                     elide: Text.ElideRight
                     font: Tokens.font.body.builders.medium.weight(networkItem.modelData.active ? Font.Medium : Font.Normal).build()
                     color: networkItem.modelData.active ? Colours.palette.m3primary : Colours.palette.m3onSurface
