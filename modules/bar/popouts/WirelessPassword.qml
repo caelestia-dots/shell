@@ -262,6 +262,7 @@ ColumnLayout {
                 id: passwordContainer
 
                 property string passwordBuffer: ""
+                property bool showPassword: false
 
                 objectName: "passwordContainer"
                 Layout.topMargin: Tokens.spacing.largeIncreased
@@ -394,6 +395,7 @@ ColumnLayout {
                     readonly property int fullWidth: count * (implicitHeight + spacing) - spacing
 
                     anchors.centerIn: parent
+                    visible: !passwordContainer.showPassword
                     implicitWidth: fullWidth
                     implicitHeight: Tokens.font.body.medium.pointSize
 
@@ -465,6 +467,48 @@ ColumnLayout {
 
                     Behavior on implicitWidth {
                         Anim {}
+                    }
+                }
+
+                StyledText {
+                    anchors.left: parent.left
+                    anchors.right: eyeButton.left
+                    anchors.leftMargin: Tokens.padding.large
+                    anchors.rightMargin: Tokens.spacing.small
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: passwordContainer.showPassword
+                    horizontalAlignment: Text.AlignHCenter
+                    text: passwordContainer.passwordBuffer
+                    font: Tokens.font.mono.medium
+                    elide: Text.ElideLeft
+                }
+
+                StyledRect {
+                    id: eyeButton
+
+                    anchors.right: parent.right
+                    anchors.rightMargin: Tokens.padding.medium
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitWidth: implicitHeight
+                    implicitHeight: eyeIcon.implicitHeight + Tokens.padding.small
+                    radius: Tokens.rounding.full
+                    color: "transparent"
+
+                    StateLayer {
+                        color: Colours.palette.m3onSurface
+
+                        onClicked: {
+                            passwordContainer.showPassword = !passwordContainer.showPassword;
+                            passwordContainer.forceActiveFocus();
+                        }
+                    }
+
+                    MaterialIcon {
+                        id: eyeIcon
+
+                        anchors.centerIn: parent
+                        text: passwordContainer.showPassword ? "visibility_off" : "visibility"
+                        color: Colours.palette.m3onSurfaceVariant
                     }
                 }
             }
