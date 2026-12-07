@@ -27,6 +27,8 @@ Singleton {
     // Saved Wi-Fi profiles: {name, uuid, ssid, keyMgmt, bssid, seenBssids}. A profile's name doesn't have to match its SSID
     // (nmcli names duplicates "<ssid> 1", installers use "Auto <ssid>"), so saved networks are addressed by uuid
     property var savedProfiles: []
+    // NetworkManager's own (cached) internet check: full / limited / portal / none / unknown
+    property string connectivity: "unknown"
     property bool savedLoadBusy: false
     property bool savedLoadAgain: false
     property var savedLoadWaiters: []
@@ -1025,6 +1027,77 @@ Singleton {
             loadSavedConnections(() => run());
     }
 
+    function refreshConnectivity(): void {
+        executeCommand(["-t", "-g", "CONNECTIVITY", "general"], result => {
+            if (result.success)
+                root.connectivity = result.output.trim() || "unknown";
+        });
+    }
+
+    // "connecting (getting IP configuration)" etc. -> a short label
+    function deviceStateDetail(state: string): string {
+        const s = (state || "").toLowerCase();
+        if (s.includes("need authentication"))
+            return Tr.tr("Authenticating...");
+        if (s.includes("getting ip"))
+            return Tr.tr("Obtaining IP address...");
+        if (s.includes("checking ip"))
+            return Tr.tr("Checking connection...");
+        return Tr.tr("Connecting...");
+    }
+
+    function connectedLabel(state: string): string {
+        if (/site only|local only/.test(state || ""))
+            return Tr.tr("Connected, no internet");
+        switch (root.connectivity) {
+        case "limited":
+        case "none":
+            return Tr.tr("Connected, no internet");
+        case "portal":
+            return Tr.tr("Sign-in required");
+        default:
+            return Tr.trCtx("Connected", "network connected");
+        }
+    }
+
+    // Live status line for a Wi-Fi network: connecting detail, connected / no internet / sign-in, or saved.
+    // A saved name that does not match this access point's security or pinned bssid is called out rather than
+    // shown as "Saved", so a look-alike network is not mistaken for the real one.
+    function statusFor(ap: var, connecting: bool): string {
+        if (!ap || !ap.ssid)
+            return "";
+        const iface = root.wirelessInterfaces.find(i => isConnectingState(i.state) && root.ssidOfConnection(i.connection) === ap.ssid);
+        if (iface)
+            return root.deviceStateDetail(iface.state);
+        if (connecting)
+            return Tr.tr("Connecting...");
+        if (ap.active) {
+            const dev = root.wirelessInterfaces.find(i => isConnectedState(i.state));
+            return root.connectedLabel(dev ? dev.state : "");
+        }
+        const profile = root.profileFor(ap);
+        if (profile)
+            return root.isKnownAccessPoint(profile, ap) ? Tr.trCtx("Saved", "network saved") : Tr.tr("Saved, new access point");
+        if (root.hasSavedProfile(ap.ssid))
+            return Tr.tr("Same name as a saved network, different security");
+        return "";
+    }
+
+    function ethernetStatusFor(dev: var): string {
+        if (!dev)
+            return "";
+        const state = dev.state || "";
+        if (isConnectingState(state))
+            return root.deviceStateDetail(state);
+        if (dev.connected)
+            return root.connectedLabel(state);
+        if (state === "unavailable")
+            return Tr.tr("Cable unplugged");
+        if (state === "disconnected")
+            return Tr.tr("Not connected");
+        return "";
+    }
+
     // True when NetworkManager has connected this profile to this exact access point before
     function isKnownAccessPoint(profile: var, ap: var): bool {
         const bssid = (ap.bssid || "").toLowerCase();
@@ -1990,6 +2063,29 @@ Singleton {
             onRead: root.refreshOnConnectionChange()
         }
         onExited: monitorRestartTimer.start()
+    }
+
+    Timer {
+        interval: 15000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root.refreshConnectivity()
+    }
+
+    Timer {
+        id: connectivityKick
+
+        interval: 2500
+        onTriggered: root.refreshConnectivity()
+    }
+
+    Connections {
+        function onActiveChanged(): void {
+            connectivityKick.restart();
+        }
+
+        target: root
     }
 
     Timer {
