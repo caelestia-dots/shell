@@ -64,6 +64,8 @@ ColumnLayout {
             required property Nmcli.AccessPoint modelData
             readonly property bool isConnecting: root.connectingToSsid === modelData.ssid
             readonly property bool loading: networkItem.isConnecting
+            readonly property string statusText: Nmcli.statusFor(modelData, isConnecting)
+            readonly property bool statusIsProblem: modelData.active && ["limited", "none", "portal"].includes(Nmcli.connectivity)
 
             Layout.preferredHeight: visible ? implicitHeight : 0
             Layout.fillWidth: true
@@ -99,14 +101,28 @@ ColumnLayout {
                 fontStyle: Tokens.font.icon.small
             }
 
-            StyledText {
+            ColumnLayout {
                 Layout.leftMargin: Tokens.spacing.extraSmall
                 Layout.rightMargin: Tokens.spacing.extraSmall
                 Layout.fillWidth: true
-                text: networkItem.modelData.ssid
-                elide: Text.ElideRight
-                font: Tokens.font.body.builders.medium.weight(networkItem.modelData.active ? Font.Medium : Font.Normal).build()
-                color: networkItem.modelData.active ? Colours.palette.m3primary : Colours.palette.m3onSurface
+                spacing: 0
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: networkItem.modelData.ssid
+                    elide: Text.ElideRight
+                    font: Tokens.font.body.builders.medium.weight(networkItem.modelData.active ? Font.Medium : Font.Normal).build()
+                    color: networkItem.modelData.active ? Colours.palette.m3primary : Colours.palette.m3onSurface
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    visible: networkItem.statusText.length > 0
+                    text: networkItem.statusText
+                    elide: Text.ElideRight
+                    font: Tokens.font.label.small
+                    color: networkItem.statusIsProblem ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+                }
             }
 
             StyledRect {
@@ -308,6 +324,8 @@ ColumnLayout {
 
             required property var modelData
             readonly property bool loading: false
+            readonly property string statusText: Nmcli.ethernetStatusFor(modelData)
+            readonly property bool statusIsProblem: modelData.connected && ["limited", "none", "portal"].includes(Nmcli.connectivity)
 
             visible: root.showEthernet
             Layout.preferredHeight: visible ? implicitHeight : 0
@@ -338,14 +356,28 @@ ColumnLayout {
                 color: ethernetItem.modelData.connected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
             }
 
-            StyledText {
+            ColumnLayout {
                 Layout.leftMargin: Tokens.spacing.extraSmall
                 Layout.rightMargin: Tokens.spacing.extraSmall
                 Layout.fillWidth: true
-                text: ethernetItem.modelData.iface || Tr.trCtx("Unknown", "unknown network interface")
-                elide: Text.ElideRight
-                font: Tokens.font.body.builders.medium.weight(ethernetItem.modelData.connected ? Font.Medium : Font.Normal).build()
-                color: ethernetItem.modelData.connected ? Colours.palette.m3primary : Colours.palette.m3onSurface
+                spacing: 0
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: ethernetItem.modelData.iface || Tr.trCtx("Unknown", "unknown network interface")
+                    elide: Text.ElideRight
+                    font: Tokens.font.body.builders.medium.weight(ethernetItem.modelData.connected ? Font.Medium : Font.Normal).build()
+                    color: ethernetItem.modelData.connected ? Colours.palette.m3primary : Colours.palette.m3onSurface
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    visible: ethernetItem.statusText.length > 0
+                    text: ethernetItem.statusText
+                    elide: Text.ElideRight
+                    font: Tokens.font.label.small
+                    color: ethernetItem.statusIsProblem ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+                }
             }
 
             StyledRect {

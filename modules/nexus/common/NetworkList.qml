@@ -270,11 +270,8 @@ ItemList {
                     Layout.fillWidth: true
                     text: {
                         const net = network.modelData;
-                        let status = "";
-                        if (net.active)
-                            status = Tr.trCtx("Connected", "network connected");
-                        else if (Nmcli.hasSavedProfile(net.ssid))
-                            status = Tr.trCtx("Saved", "network saved");
+                        // live status: connecting detail, connected / no internet / sign-in, or saved
+                        const status = Nmcli.statusFor(net, false);
                         if (status)
                             // TRANSLATORS: %1 = security type, %2 = connection status
                             return Tr.trCtx("Security: %1 • %2", "network security and status").arg(net.security).arg(status);
