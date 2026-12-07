@@ -261,7 +261,7 @@ ItemList {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: network.modelData.ssid
+                    text: Nmcli.displaySsid(network.modelData.ssid)
                     font: Tokens.font.body.small
                     elide: Text.ElideRight
                 }

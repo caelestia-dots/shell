@@ -25,7 +25,7 @@ ColumnLayout {
         }
 
         // Check if we're connected to the target network (case-insensitive SSID comparison)
-        const isConnected = root.network && Nmcli.active && Nmcli.active.ssid && Nmcli.active.ssid.toLowerCase().trim() === root.network.ssid.toLowerCase().trim();
+        const isConnected = root.network && Nmcli.active && Nmcli.active.ssid && Nmcli.active.ssid === root.network.ssid;
 
         if (isConnected) {
             // Successfully connected - give it a moment for network list to update
@@ -199,7 +199,7 @@ ColumnLayout {
                         const ssid = root.network.ssid;
                         if (ssid && ssid.length > 0) {
                             // TRANSLATORS: %1 = the network SSID
-                            return Tr.tr("Network: %1").arg(ssid);
+                            return Tr.tr("Network: %1").arg(Nmcli.displaySsid(ssid));
                         }
                     }
                     return Tr.tr("Unknown network");
@@ -584,7 +584,7 @@ ColumnLayout {
         onTriggered: {
             // Double-check connection is still active
             if (root.shouldBeVisible && Nmcli.active && Nmcli.active.ssid) {
-                const stillConnected = Nmcli.active.ssid.toLowerCase().trim() === root.network.ssid.toLowerCase().trim();
+                const stillConnected = Nmcli.active.ssid === root.network.ssid;
                 if (stillConnected) {
                     connectionMonitor.stop();
                     connectButton.connecting = false;
