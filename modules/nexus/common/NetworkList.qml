@@ -53,6 +53,7 @@ ItemList {
         // Inline password prompt / error state for this row
         property bool askPassword
         property bool passwordBusy
+        property bool showPassword
         property bool passwordError
         property string connectError
         readonly property bool showExtra: network.askPassword || network.connectError.length > 0
@@ -90,7 +91,7 @@ ItemList {
 
         anchors.left: root.list.contentItem.left
         anchors.right: root.list.contentItem.right
-        implicitHeight: networkLayout.implicitHeight + networkLayout.anchors.margins * 2 + (extraPanel.visible ? extraPanel.implicitHeight + Tokens.padding.large : 0)
+        implicitHeight: networkLayout.implicitHeight + networkLayout.anchors.margins * 2 + (extraPanel.visible ? extraPanel.implicitHeight + Tokens.padding.large * 2 : 0)
         radius: Tokens.rounding.extraSmall
         bottomLeftRadius: root?.last && index === root.list.count - 1 ? Tokens.rounding.extraLarge : radius
         bottomRightRadius: root?.last && index === root.list.count - 1 ? Tokens.rounding.extraLarge : radius
@@ -173,6 +174,7 @@ ItemList {
             id: extraPanel
 
             anchors.top: networkLayout.bottom
+            anchors.topMargin: Tokens.padding.large
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.leftMargin: Tokens.padding.extraLarge
@@ -192,12 +194,27 @@ ItemList {
                     enabled: !network.passwordBusy
                     placeholderText: Tr.tr("Password")
                     leadingIcon: "key"
-                    echoMode: TextInput.Password
+                    echoMode: network.showPassword ? TextInput.Normal : TextInput.Password
+                    trailingIcon: network.showPassword ? "visibility_off" : "visibility"
                     isError: network.passwordError
                     errorText: network.connectError.length > 0 ? network.connectError : Tr.tr("Wrong password - try again")
                     inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
 
                     onAccepted: network.submitPassword()
+
+                    // The trailing icon is display-only, so a click area over it toggles the password
+                    MouseArea {
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        anchors.right: parent.right
+                        width: parent.trailingOffset + Tokens.padding.medium
+                        cursorShape: Qt.PointingHandCursor
+
+                        onClicked: {
+                            network.showPassword = !network.showPassword;
+                            passwordField.forceActiveFocus();
+                        }
+                    }
                 }
 
                 TextButton {
@@ -209,6 +226,7 @@ ItemList {
 
                     onClicked: {
                         network.askPassword = false;
+                        network.showPassword = false;
                         network.passwordError = false;
                         network.connectError = "";
                         passwordField.text = "";
