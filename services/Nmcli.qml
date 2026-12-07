@@ -75,7 +75,6 @@ Singleton {
     readonly property string connectionParamConName: "con-name"
     readonly property string connectionParamIfname: "ifname"
     readonly property string connectionParamSsid: "ssid"
-    readonly property string connectionParamPassword: "password"
     readonly property string connectionParamBssid: "802-11-wireless.bssid"
     readonly property string connectionParamHidden: "802-11-wireless.hidden"
 
@@ -196,10 +195,13 @@ Singleton {
         return iface ? root.ssidOfConnection(iface.connection) : "";
     }
 
-    function executeCommand(args: list<string>, callback: var): void {
+    // stdin, when given, is written to the process and then closed. Secrets go this way (with
+    // `passwd-file /dev/stdin`) because command line arguments are readable by every process of the same user.
+    function executeCommand(args: list<string>, callback: var, stdin: string): void {
         const proc = commandProc.createObject(root);
         proc.cmdArgs = ["nmcli", ...args];
         proc.callback = callback;
+        proc.stdinEnabled = !!stdin;
 
         activeProcesses.push(proc);
 
@@ -212,6 +214,10 @@ Singleton {
 
         Qt.callLater(() => {
             proc.exec(proc.cmdArgs);
+            if (stdin) {
+                proc.write(stdin);
+                proc.stdinEnabled = false;
+            }
         });
     }
 
@@ -467,18 +473,14 @@ Singleton {
             immediateCheckTimer.start();
         }
 
-        if (password && password.length > 0 && hasBssid) {
-            const bssidUpper = bssid.toUpperCase();
-            createConnectionWithPassword(ssid, bssidUpper, password, callback);
+        if (password && password.length > 0) {
+            createConnectionWithPassword(ssid, hasBssid ? bssid.toUpperCase() : "", password, callback);
             return;
         }
 
         let cmd = [root.nmcliCommandDevice, root.nmcliCommandWifi, "connect", root.connectTarget(ssid, bssid)];
         if (hasBssid) {
             cmd.push("bssid", bssid);
-        }
-        if (password && password.length > 0) {
-            cmd.push(root.connectionParamPassword, password);
         }
         executeCommand(cmd, result => {
             if (result.needsPassword && callback) {
@@ -501,24 +503,22 @@ Singleton {
 
     function createConnectionWithPassword(ssid: string, bssidUpper: string, password: string, callback: var): void {
         checkAndDeleteConnection(ssid, "psk", () => {
-            const cmd = [root.nmcliCommandConnection, "add", root.connectionParamType, root.deviceTypeWifi, root.connectionParamConName, ssid, root.connectionParamIfname, "*", root.connectionParamSsid, ssid, root.connectionParamBssid, bssidUpper, root.securityKeyMgmt, root.keyMgmtWpaPsk, root.securityPsk, password];
+            // The profile is created without the secret; it is supplied on stdin when the profile is activated
+            const cmd = [root.nmcliCommandConnection, "add", root.connectionParamType, root.deviceTypeWifi, root.connectionParamConName, ssid, root.connectionParamIfname, "*", root.connectionParamSsid, ssid, root.securityKeyMgmt, root.keyMgmtWpaPsk];
+            if (bssidUpper)
+                cmd.push(root.connectionParamBssid, bssidUpper);
 
             executeCommand(cmd, result => {
                 if (result.success) {
-                    activateNewProfile(result, ssid, callback);
+                    activateNewProfile(result, ssid, callback, password);
                 } else {
                     const hasDuplicateWarning = result.error && (result.error.includes("another connection with the name") || result.error.includes("Reference the connection by its uuid"));
 
                     if (hasDuplicateWarning || (result.exitCode > 0 && result.exitCode < 10)) {
                         loadSavedConnections(() => {});
-                        activateConnection(ssid, callback);
-                    } else {
-                        console.warn(lc, "Connection profile creation failed, trying fallback...");
-                        let fallbackCmd = [root.nmcliCommandDevice, root.nmcliCommandWifi, "connect", root.connectTarget(ssid, bssidUpper), "bssid", bssidUpper, root.connectionParamPassword, password];
-                        executeCommand(fallbackCmd, fallbackResult => {
-                            if (callback)
-                                callback(fallbackResult);
-                        });
+                        activateConnection(ssid, callback, password);
+                    } else if (callback) {
+                        callback(result);
                     }
                 }
             });
@@ -546,11 +546,27 @@ Singleton {
         });
     }
 
-    function activateConnection(connectionName: string, callback: var): void {
-        executeCommand([root.nmcliCommandConnection, "up", connectionName], result => {
+    function activateConnection(connectionName: string, callback: var, password: string): void {
+        const withSecret = !!password;
+        if (withSecret && /[\r\n]/.test(password)) {
+            if (callback)
+                callback({
+                    success: false,
+                    output: "",
+                    error: "Invalid password",
+                    exitCode: -1,
+                    needsPassword: false
+                });
+            return;
+        }
+
+        const cmd = [root.nmcliCommandConnection, "up", connectionName];
+        if (withSecret)
+            cmd.push("passwd-file", "/dev/stdin");
+        executeCommand(cmd, result => {
             if (callback)
                 callback(result);
-        });
+        }, withSecret ? `${root.securityPsk}:${password}\n` : "");
     }
 
     function loadSavedConnections(callback: var): void {
@@ -752,18 +768,18 @@ Singleton {
             let cmd = [root.nmcliCommandConnection, "add", root.connectionParamType, root.deviceTypeWifi, root.connectionParamConName, ssid, root.connectionParamIfname, "*", root.connectionParamSsid, ssid, root.connectionParamHidden, hidden ? "yes" : "no"];
 
             if (isSecure) {
-                cmd.push(root.securityKeyMgmt, root.keyMgmtWpaPsk, root.securityPsk, password);
+                cmd.push(root.securityKeyMgmt, root.keyMgmtWpaPsk);
             }
 
             executeCommand(cmd, result => {
                 if (result.success) {
-                    activateNewProfile(result, ssid, callback);
+                    activateNewProfile(result, ssid, callback, isSecure ? password : "");
                 } else {
                     const hasDuplicateWarning = result.error && (result.error.includes("another connection with the name") || result.error.includes("Reference the connection by its uuid"));
 
                     if (hasDuplicateWarning) {
                         loadSavedConnections(() => {});
-                        activateConnection(ssid, callback);
+                        activateConnection(ssid, callback, isSecure ? password : "");
                     } else if (callback) {
                         callback(result);
                     }
@@ -974,6 +990,12 @@ Singleton {
         return root.profilesFor(ap.ssid).find(profile => root.keyMgmtFamily(profile.keyMgmt) === family && (!profile.bssid || profile.bssid === bssid)) ?? null;
     }
 
+    // SSID for display only. Control and bidirectional-override characters are replaced so a hostile name cannot
+    // reorder or hide the text around it; the real SSID is still what is compared and passed to nmcli.
+    function displaySsid(ssid: string): string {
+        return (ssid || "").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, "\ufffd");
+    }
+
     // Short, readable reason for a failed nmcli connection command
     function friendlyError(error: string): string {
         const e = (error || "").trim();
@@ -1112,14 +1134,14 @@ Singleton {
 
     // Activates the profile that `connection add` just created, by uuid (a name could also be a VPN's or an
     // Ethernet connection's), and remembers it so a failed attempt can discard exactly that profile
-    function activateNewProfile(result: var, ssid: string, callback: var): void {
+    function activateNewProfile(result: var, ssid: string, callback: var, password: string): void {
         const match = /\(([0-9a-f]{8}-[0-9a-f-]{27})\)/i.exec(result.output);
         root.newProfile = match ? {
             ssid: ssid,
             uuid: match[1]
         } : null;
         loadSavedConnections(() => {});
-        activateConnection(match ? match[1] : ssid, callback);
+        activateConnection(match ? match[1] : ssid, callback, password);
     }
 
     // Removes the profile created by the last connection attempt, and nothing else. Cleaning up "by SSID" would let an
