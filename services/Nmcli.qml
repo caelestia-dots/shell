@@ -505,18 +505,16 @@ Singleton {
         checkAndDeleteConnection(ssid, "psk", () => {
             // The profile is created without the secret; it is supplied on stdin when the profile is activated
             const cmd = [root.nmcliCommandConnection, "add", root.connectionParamType, root.deviceTypeWifi, root.connectionParamConName, ssid, root.connectionParamIfname, "*", root.connectionParamSsid, ssid, root.securityKeyMgmt, root.keyMgmtWpaPsk];
-            if (bssidUpper)
-                cmd.push(root.connectionParamBssid, bssidUpper);
 
             executeCommand(cmd, result => {
                 if (result.success) {
-                    activateNewProfile(result, ssid, callback, password);
+                    activateNewProfile(result, ssid, callback, password, bssidUpper);
                 } else {
                     const hasDuplicateWarning = result.error && (result.error.includes("another connection with the name") || result.error.includes("Reference the connection by its uuid"));
 
                     if (hasDuplicateWarning || (result.exitCode > 0 && result.exitCode < 10)) {
                         loadSavedConnections(() => {});
-                        activateConnection(ssid, callback, password);
+                        activateConnection(ssid, callback, password, bssidUpper);
                     } else if (callback) {
                         callback(result);
                     }
@@ -546,7 +544,9 @@ Singleton {
         });
     }
 
-    function activateConnection(connectionName: string, callback: var, password: string): void {
+    // bssid, when given, only steers this activation to that access point; it is not saved in the profile, so the
+    // connection can still roam between the bands and mesh nodes of the same network.
+    function activateConnection(connectionName: string, callback: var, password: string, bssid: string): void {
         const withSecret = !!password;
         if (withSecret && /[\r\n]/.test(password)) {
             if (callback)
@@ -561,6 +561,9 @@ Singleton {
         }
 
         const cmd = [root.nmcliCommandConnection, "up", connectionName];
+        const device = root.wirelessInterfaces.length > 0 ? root.wirelessInterfaces[0].device : "";
+        if (bssid && device)
+            cmd.push(root.connectionParamIfname, device, "ap", bssid);
         if (withSecret)
             cmd.push("passwd-file", "/dev/stdin");
         executeCommand(cmd, result => {
@@ -1005,7 +1008,7 @@ Singleton {
             return Tr.tr("Wrong or missing password");
         if (/not authori[sz]ed|polkit|permission/i.test(e))
             return Tr.tr("Not allowed to change network settings");
-        if (/could not be found|No network with SSID|not found/i.test(e))
+        if (/could not be found|No network with SSID|not found|not compatible/i.test(e))
             return Tr.tr("Network not found - move closer and rescan");
         if (/timeout|timed out/i.test(e))
             return Tr.tr("Timed out - check the signal and try again");
@@ -1134,14 +1137,14 @@ Singleton {
 
     // Activates the profile that `connection add` just created, by uuid (a name could also be a VPN's or an
     // Ethernet connection's), and remembers it so a failed attempt can discard exactly that profile
-    function activateNewProfile(result: var, ssid: string, callback: var, password: string): void {
+    function activateNewProfile(result: var, ssid: string, callback: var, password: string, bssid: string): void {
         const match = /\(([0-9a-f]{8}-[0-9a-f-]{27})\)/i.exec(result.output);
         root.newProfile = match ? {
             ssid: ssid,
             uuid: match[1]
         } : null;
         loadSavedConnections(() => {});
-        activateConnection(match ? match[1] : ssid, callback, password);
+        activateConnection(match ? match[1] : ssid, callback, password, bssid);
     }
 
     // Removes the profile created by the last connection attempt, and nothing else. Cleaning up "by SSID" would let an
