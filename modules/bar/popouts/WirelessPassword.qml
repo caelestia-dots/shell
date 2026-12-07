@@ -59,6 +59,7 @@ ColumnLayout {
 
         isClosing = true;
         passwordContainer.passwordBuffer = "";
+        passwordContainer.showPassword = false;
         connectButton.connecting = false;
         connectButton.hasError = false;
         connectButton.text = Tr.tr("Connect");
@@ -262,6 +263,7 @@ ColumnLayout {
                 id: passwordContainer
 
                 property string passwordBuffer: ""
+                property bool showPassword: false
 
                 objectName: "passwordContainer"
                 Layout.topMargin: Tokens.spacing.largeIncreased
@@ -321,6 +323,7 @@ ColumnLayout {
                             // Use Timer for actual delay to ensure focus works correctly
                             passwordFocusTimer.start();
                             passwordContainer.passwordBuffer = "";
+                            passwordContainer.showPassword = false;
                             connectButton.hasError = false;
                         }
                     }
@@ -394,6 +397,7 @@ ColumnLayout {
                     readonly property int fullWidth: count * (implicitHeight + spacing) - spacing
 
                     anchors.centerIn: parent
+                    anchors.horizontalCenterOffset: -visibilityToggle.implicitWidth / 2
                     implicitWidth: fullWidth
                     implicitHeight: Tokens.font.body.medium.pointSize
 
@@ -405,14 +409,13 @@ ColumnLayout {
                         values: passwordContainer.passwordBuffer.split("")
                     }
 
-                    delegate: StyledRect {
+                    delegate: Item {
                         id: ch
+
+                        required property string modelData
 
                         implicitWidth: implicitHeight
                         implicitHeight: charList.implicitHeight
-
-                        color: Colours.palette.m3onSurface
-                        radius: Tokens.rounding.medium / 2
 
                         opacity: 0
                         scale: 0
@@ -461,10 +464,63 @@ ColumnLayout {
                                 type: Anim.FastSpatial
                             }
                         }
+
+                        StyledRect {
+                            anchors.fill: parent
+                            color: Colours.palette.m3onSurface
+                            radius: Tokens.rounding.medium / 2
+                            opacity: passwordContainer.showPassword ? 0 : 1
+
+                            Behavior on opacity {
+                                Anim {
+                                    type: Anim.DefaultEffects
+                                }
+                            }
+                        }
+
+                        StyledText {
+                            anchors.centerIn: parent
+                            text: ch.modelData
+                            color: Colours.palette.m3onSurface
+                            font: Tokens.font.mono.medium
+                            opacity: passwordContainer.showPassword ? 1 : 0
+
+                            Behavior on opacity {
+                                Anim {
+                                    type: Anim.DefaultEffects
+                                }
+                            }
+                        }
                     }
 
                     Behavior on implicitWidth {
                         Anim {}
+                    }
+                }
+
+                Item {
+                    id: visibilityToggle
+
+                    anchors.right: parent.right
+                    anchors.rightMargin: Tokens.padding.small
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitWidth: implicitHeight
+                    implicitHeight: toggleIcon.implicitHeight + Tokens.padding.small * 2
+                    visible: passwordContainer.passwordBuffer.length > 0
+
+                    MaterialIcon {
+                        id: toggleIcon
+
+                        anchors.centerIn: parent
+                        text: passwordContainer.showPassword ? "visibility_off" : "visibility"
+                        color: Colours.palette.m3onSurfaceVariant
+                        fontStyle: Tokens.font.icon.medium
+                    }
+
+                    StateLayer {
+                        anchors.fill: parent
+                        radius: Tokens.rounding.full
+                        onClicked: passwordContainer.showPassword = !passwordContainer.showPassword
                     }
                 }
             }
