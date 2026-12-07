@@ -207,7 +207,7 @@ ItemList {
                         anchors.top: parent.top
                         anchors.bottom: parent.bottom
                         anchors.right: parent.right
-                        width: parent.trailingOffset + Tokens.padding.medium
+                        width: passwordField.trailingOffset + Tokens.padding.medium
                         cursorShape: Qt.PointingHandCursor
 
                         onClicked: {
