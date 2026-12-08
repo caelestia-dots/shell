@@ -20,30 +20,15 @@ Item {
     property var currentItem: null
     property bool shouldShow: false
 
-    property string imageDataUrl: ""
-    property string extractedImageUrl: ""
-    property bool loadingImage: false
-    property bool decodingHtml: false
     property bool imageLoadError: false
 
-    readonly property bool hasImage: {
-        if (!currentItem?.modelData || imageLoadError)
-            return false;
-        const data = currentItem.modelData;
-        return data.isImage === true || data.hasImageUrl === true;
-    }
+    readonly property bool hasImage: source.hasImage && !imageLoadError
+    readonly property string imageSource: source.source
 
-    readonly property string imageSource: {
-        if (!currentItem?.modelData)
-            return "";
-        const data = currentItem.modelData;
+    ClipboardPreviewSource {
+        id: source
 
-        if (data.isImage === true && imageDataUrl !== "")
-            return imageDataUrl;
-        if (data.hasImageUrl === true)
-            return extractedImageUrl || data.imageUrl || "";
-
-        return "";
+        entry: root.currentItem?.modelData ?? null
     }
 
     readonly property real rounding: Config.border.rounding
@@ -71,30 +56,6 @@ Item {
         return lastValidHeight;
     }
 
-    property string pendingImageId: ""
-
-    function decodeImageToDataUrl(): void {
-        if (!currentItem?.modelData?.isImage)
-            return;
-        const id = currentItem.modelData.id;
-        // The command cannot change while a process runs; queue the request
-        // for the exit handler instead of killing mid-stream.
-        if (decodeProcess.running) {
-            pendingImageId = id;
-            return;
-        }
-        decodeProcess.decodeId = id;
-        decodeProcess.command = ["sh", "-c", `cliphist decode ${id} | base64 -w 0`];
-        decodeProcess.running = true;
-    }
-
-    function decodeHtmlForImageUrl(): void {
-        if (!currentItem?.modelData?.needsDecodeForUrl)
-            return;
-        decodeHtmlProcess.command = ["cliphist", "decode", currentItem.modelData.id];
-        decodeHtmlProcess.running = true;
-    }
-
     width: 400
 
     height: targetHeight
@@ -106,75 +67,9 @@ Item {
     clip: false
 
     onCurrentItemChanged: {
-        const wasImage = imageDataUrl !== "" || extractedImageUrl !== "";
-        const isImage = currentItem?.modelData?.isImage === true || currentItem?.modelData?.hasImageUrl === true || currentItem?.modelData?.imageUrl;
-
-        if (wasImage && !isImage)
-            lastValidHeight = 0;
-
-        // A decode queued for the previous row is stale now.
-        pendingImageId = "";
-        imageDataUrl = "";
-        loadingImage = false;
-        extractedImageUrl = "";
         imageLoadError = false;
-        decodingHtml = false;
-
-        if (currentItem && currentItem.modelData) {
-            const data = currentItem.modelData;
-            if (data.isImage === true) {
-                loadingImage = true;
-                decodeImageToDataUrl();
-            } else if (data.needsDecodeForUrl === true) {
-                decodingHtml = true;
-                decodeHtmlForImageUrl();
-            } else if (data.imageUrl) {
-                extractedImageUrl = data.imageUrl;
-            }
-        }
-    }
-
-    Process {
-        id: decodeProcess
-
-        property string decodeId: ""
-
-        // The collector's text is only guaranteed at streamFinished (it can
-        // still be empty at onExited), so the publish lives here, guarded
-        // against a decode for a row that is no longer selected.
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const row = root.currentItem?.modelData;
-                if (!row || String(row.id) !== decodeProcess.decodeId)
-                    return;
-                const b64 = String(text).trim();
-                root.imageDataUrl = b64 ? "data:" + (row.mime || "image/png") + ";base64," + b64 : "";
-                root.loadingImage = false;
-            }
-        }
-
-        onExited: { // qmllint disable signal-handler-parameters
-            if (root.pendingImageId !== "") {
-                root.pendingImageId = "";
-                root.decodeImageToDataUrl();
-            }
-        }
-    }
-
-    Process {
-        id: decodeHtmlProcess
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.decodingHtml = false;
-                const row = root.currentItem?.modelData;
-                if (!row?.needsDecodeForUrl)
-                    return;
-                const srcMatch = String(text).match(/<img[^>]+src\s*=\s*["']([^"']+)["']/i);
-                if (srcMatch?.[1])
-                    root.extractedImageUrl = srcMatch[1];
-            }
-        }
+        if (!source.hasImage)
+            lastValidHeight = 0;
     }
 
     Process {
@@ -209,11 +104,17 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
+            property string displayedSource: ""
             property string pendingSource: ""
 
             onPendingSourceChanged: {
-                if (pendingSource !== "")
+                if (pendingSource !== "") {
                     fadeOutIn.restart();
+                } else if (root.imageSource === "") {
+                    fadeOutIn.stop();
+                    displayedSource = "";
+                    previewImage.source = "";
+                }
             }
 
             Image {
@@ -227,7 +128,7 @@ Item {
                 opacity: (root.shouldShow && root.hasImage && status === Image.Ready) ? 1 : 0
 
                 onStatusChanged: {
-                    if (status === Image.Error)
+                    if (status === Image.Error && imageContainer.displayedSource === root.imageSource)
                         root.imageLoadError = true;
                 }
 
@@ -260,7 +161,8 @@ Item {
 
                 ScriptAction {
                     script: {
-                        previewImage.source = imageContainer.pendingSource;
+                        imageContainer.displayedSource = imageContainer.pendingSource;
+                        previewImage.source = imageContainer.displayedSource;
                         imageContainer.pendingSource = "";
                     }
                 }
@@ -276,7 +178,7 @@ Item {
 
             StyledText {
                 anchors.centerIn: parent
-                text: root.loadingImage ? Tr.tr("Loading...") : (root.decodingHtml ? Tr.tr("Loading...") : "")
+                text: source.loading ? Tr.tr("Loading...") : ""
                 horizontalAlignment: Text.AlignHCenter
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.body.medium
@@ -304,10 +206,13 @@ Item {
             if (!root.currentItem?.modelData)
                 return false;
             const data = root.currentItem.modelData;
-            return (data.hasImageUrl === true || data.needsDecodeForUrl === true) && root.extractedImageUrl !== "" && previewImage.status === Image.Ready;
+            return data.hasImageUrl === true && root.imageSource !== "" && imageContainer.displayedSource === root.imageSource && previewImage.status === Image.Ready;
         }
         onClicked: {
+            const selected = root.currentItem?.modelData;
             previewImage.grabToImage(function (result) {
+                if (root.currentItem?.modelData !== selected)
+                    return;
                 const tempPath = "/tmp/quickshell-clipboard-grab-" + Date.now() + ".png";
                 if (result.saveToFile(tempPath)) {
                     const cmd = `wl-copy < '${tempPath}' --type image/png && rm '${tempPath}'`;
