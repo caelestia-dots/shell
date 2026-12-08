@@ -132,7 +132,7 @@ Item {
     // Leaving the search is just revealing the browse grid again, which was never touched
     function jumpTo(id: string): void {
         if (searching)
-            search.text = prefix;
+            screenState.navigation.openAction(source.mode);
 
         browse.goToCategory(id, true);
     }

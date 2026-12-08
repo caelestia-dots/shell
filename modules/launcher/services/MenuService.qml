@@ -26,11 +26,6 @@ Singleton {
     property bool loaded: false
     property string error: ""
 
-    property string route: ""
-    property string mode: "menu" // "menu" | "keybindings"
-    property var navStack: []
-    property bool pendingOpen: false
-
     property var conds: ({})
     property int condRevision: 0
     property var bindings: []
@@ -38,7 +33,6 @@ Singleton {
     property bool _condsQueued: false
     property real _lastCondRun: 0
 
-    signal viewChanged
     signal overlayRequested(string name)
 
     function rebuildTree(): void {
@@ -47,29 +41,10 @@ Singleton {
         root.tree = MenuModel.mergeTrees(root.defaultTree, root.userTree);
         root.loaded = true;
         root.evalConds(true);
-        root.viewChanged();
     }
 
     function scheduleCondRefresh(): void {
         condRefreshTimer.restart();
-    }
-
-    function scheduleRootReset(): void {
-        rootResetTimer.restart();
-    }
-
-    function flushRootReset(): void {
-        if (rootResetTimer.running) {
-            rootResetTimer.stop();
-            doRootReset();
-        }
-    }
-
-    function doRootReset(): void {
-        root.route = "";
-        root.mode = "menu";
-        root.navStack = [];
-        root.viewChanged();
     }
 
     function terminalEnv(): string {
@@ -125,13 +100,13 @@ Singleton {
         return !!node.disabled && root.conds[node.disabled] === true;
     }
 
-    function breadcrumb(): string {
-        if (root.mode === "keybindings")
+    function breadcrumb(route: string, showKeybindings: bool): string {
+        if (showKeybindings)
             return Tr.tr("Keybindings");
-        if (root.route === "")
+        if (route === "")
             return "";
         const parts = [];
-        const segs = root.route.split(".");
+        const segs = route.split(".");
         for (let i = 0; i < segs.length; i++) {
             const fid = segs.slice(0, i + 1).join(".");
             const n = root.tree ? root.tree[fid] : null;
@@ -290,8 +265,8 @@ Singleton {
         return parts.join(" › ");
     }
 
-    function rowsFor(query: string): var {
-        if (root.mode === "keybindings") {
+    function rowsFor(query: string, route: string, showKeybindings: bool): var {
+        if (showKeybindings) {
             const q = query.trim().toLowerCase();
             return root.bindings.filter(b => q === "" || b.display.toLowerCase().includes(q)).map(b => ({
                         type: "binding",
@@ -349,7 +324,7 @@ Singleton {
                 })];
         }
 
-        const node = root.nodeAt(root.route);
+        const node = root.nodeAt(route);
         if (node.self?.provider && node.children.length === 0)
             return root.rowsForNode(node.self, needle, true);
 
@@ -361,7 +336,7 @@ Singleton {
         }
 
         const terms = needle.split(/\s+/).filter(t => t !== "");
-        const fid = root.route.split("/").join(".");
+        const fid = route.split("/").join(".");
         const results = [];
         let order = 0;
 
@@ -474,38 +449,8 @@ Singleton {
         return rowsHere.concat(rowsDeeper);
     }
 
-    function openRoute(path: string): void {
-        root.navStack = [];
-        root.route = path ? path.split("/").join(".") : "";
-        root.mode = "menu";
-        root.viewChanged();
-    }
-
-    function back(): bool {
-        if (root.mode === "keybindings") {
-            root.mode = "menu";
-        } else if (root.navStack.length > 0) {
-            const next = root.navStack.slice();
-            root.route = next.pop() ?? "";
-            root.navStack = next;
-        } else if (root.route !== "") {
-            const idx = root.route.lastIndexOf(".");
-            root.route = idx > 0 ? root.route.slice(0, idx) : "";
-        } else {
-            return false;
-        }
-        root.viewChanged();
-        return true;
-    }
-
     function enter(row: var): void {
         switch (row?.type) {
-        case "submenu":
-            if (row.id !== root.route)
-                root.navStack = root.navStack.concat([root.route]);
-            root.route = row.id;
-            root.viewChanged();
-            break;
         case "internal":
             root.runInternal(row.internal);
             break;
@@ -541,11 +486,6 @@ Singleton {
 
     function runInternal(name: string): void {
         switch (name) {
-        case "keybindings":
-            root.mode = "keybindings";
-            root.loadBindings();
-            root.viewChanged();
-            break;
         case "speedtest-network":
             root.overlayRequested("speedtest");
             break;
@@ -647,13 +587,6 @@ Singleton {
         condProc.command = ["bash", "-c", script];
         condProc.condList = conds;
         condProc.running = true;
-    }
-
-    Timer {
-        id: rootResetTimer
-
-        interval: 500
-        onTriggered: root.doRootReset()
     }
 
     Timer {
@@ -770,7 +703,6 @@ Singleton {
                     });
                 }
                 root.bindings = rows;
-                root.viewChanged();
             }
         }
     }

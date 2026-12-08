@@ -20,21 +20,13 @@ Item {
     required property int padding
     required property int rounding
 
-    readonly property bool showWallpapers: search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}wallpaper `)
-    readonly property var picker: Pickers.forText(search.text) // The open picker (i.e. emoji), if any
-    readonly property bool showPicker: picker !== null
-    readonly property bool showClipboard: GlobalConfig.launcher.clipboard.enabled && search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}clipboard `)
+    readonly property LauncherNavigation navigation: screenState.navigation
+    readonly property bool showWallpapers: navigation.view === "wallpapers"
+    readonly property bool showPicker: navigation.view === "picker"
+    readonly property var picker: showPicker ? Pickers.all.find(source => source.mode === root.navigation.action) : null
+    readonly property bool showClipboard: navigation.view === "clipboard"
     readonly property bool showPreview: showClipboard && GlobalConfig.launcher.clipboard.showPreview
-    readonly property bool showMenu: {
-        if (!GlobalConfig.launcher.menu.enabled || showWallpapers || showPicker || showClipboard)
-            return false;
-        const menuPrefix = GlobalConfig.launcher.menu.prefix;
-        if (menuPrefix === "" || menuPrefix === GlobalConfig.launcher.actionPrefix)
-            return false;
-        if (search.text.startsWith(menuPrefix))
-            return true;
-        return GlobalConfig.launcher.menu.defaultView && !search.text.startsWith(GlobalConfig.launcher.actionPrefix);
-    }
+    readonly property bool showMenu: navigation.view === "menu"
     readonly property string hintText: {
         if (showMenu)
             return Tr.tr("Search menu…");
@@ -43,7 +35,7 @@ Item {
         return Tr.tr("Type \"%1\" for commands").arg(GlobalConfig.launcher.actionPrefix);
     }
     readonly property var currentList: showMenu ? menuList.item : showWallpapers ? wallpaperList.item : showPicker ? pickerList.item : showClipboard ? clipboardList.item : appList.item // Can be a ListView, PathView or PickerList, so can't type properly
-    property string animState: showMenu ? "menu" : showWallpapers ? "wallpapers" : showPicker ? "picker" : showClipboard ? "clipboard" : "apps"
+    property string animState: navigation.view
 
     // Kept so the picker doesn't lose its source while fading out
     property var lastPicker
@@ -157,7 +149,6 @@ Item {
         sourceComponent: MenuList {
             objectName: "launcherMenuList"
 
-            search: root.search
             screenState: root.screenState
         }
     }

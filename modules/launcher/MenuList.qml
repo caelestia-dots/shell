@@ -14,58 +14,43 @@ import qs.modules.launcher.services
 StyledListView {
     id: root
 
-    required property SearchBar search
     required property ScreenState screenState
-    readonly property string queryText: {
-        const prefix = GlobalConfig.launcher.menu.prefix;
-        if (prefix !== "" && root.search.text.startsWith(prefix))
-            return root.search.text.slice(prefix.length);
-        return root.search.text;
-    }
 
-    function clearMenuQuery(): void {
-        const prefix = GlobalConfig.launcher.menu.prefix;
-        if (!GlobalConfig.launcher.menu.defaultView && prefix !== "")
-            root.search.text = prefix;
-        else
-            root.search.clear();
-    }
+    readonly property LauncherNavigation navigation: screenState.navigation
 
     function enterRow(row: var): void {
         if (!row || (row.type === "item" && row.disabled))
             return;
 
-        if ((row.type === "submenu" && (row.id === "style.background" || row.id === "style.theme")) || (row.type === "internal" && row.internal === "variant")) {
-            const prefix = GlobalConfig.launcher.actionPrefix;
+        if (row.type === "submenu") {
             if (row.id === "style.background")
-                root.search.text = `${prefix}wallpaper `;
+                root.navigation.openAction("wallpaper");
             else if (row.id === "style.theme")
-                root.search.text = `${prefix}scheme `;
+                root.navigation.openAction("scheme");
             else
-                root.search.text = `${prefix}variant `;
+                root.navigation.openSubmenu(row.id);
             return;
         }
 
-        // Emoji, kaomoji, symbols & clipboard hand off to the >emoji /
-        // >kaomoji / >symbol / >clipboard views.
-        if (row.type === "internal" && ["clipboard", "emoji", "kaomoji", "symbol"].includes(row.internal)) {
-            root.search.text = `${GlobalConfig.launcher.actionPrefix}${row.internal} `;
-            return;
+        if (row.type === "internal") {
+            if (row.internal === "keybindings") {
+                MenuService.loadBindings();
+                root.navigation.openKeybindings();
+                return;
+            }
+            if (["variant", "clipboard", "emoji", "kaomoji", "symbol"].includes(row.internal)) {
+                root.navigation.openAction(row.internal);
+                return;
+            }
         }
 
         if (row.id === "trigger.reminder.set") {
-            const prefix = !GlobalConfig.launcher.menu.defaultView ? GlobalConfig.launcher.menu.prefix : "";
-            root.search.text = `${prefix}@remind `;
+            root.navigation.text = root.navigation.menuStart + "@remind ";
             return;
         }
 
-        const staysOpen = row.type === "submenu" || (row.type === "internal" && (row.internal === "keybindings" || row.toggle)) || (row.type === "item" && row.toggle);
-        if (row.type === "submenu" || (row.type === "internal" && row.internal === "keybindings"))
-            root.clearMenuQuery();
-
         MenuService.enter(row);
-
-        if (!staysOpen)
+        if (!row.toggle)
             root.screenState.launcher = false;
     }
 
@@ -97,13 +82,11 @@ StyledListView {
 
         values: {
             void MenuService.loaded;
-            void MenuService.route;
-            void MenuService.mode;
             void MenuService.condRevision;
             void MenuService.bindings.length;
             void RuntimeState.inhibitIdle;
             void PersistentState.doNotDisturb;
-            return MenuService.rowsFor(root.queryText);
+            return MenuService.rowsFor(root.navigation.menuQuery, root.navigation.route, root.navigation.showKeybindings);
         }
         onValuesChanged: root.settle()
     }
@@ -152,11 +135,14 @@ StyledListView {
     }
 
     Connections {
-        function onViewChanged(): void {
-            root.currentIndex = 0;
+        function onRouteChanged(): void {
             root.positionViewAtBeginning();
         }
 
-        target: MenuService
+        function onShowKeybindingsChanged(): void {
+            root.positionViewAtBeginning();
+        }
+
+        target: root.navigation
     }
 }

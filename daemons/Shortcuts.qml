@@ -6,7 +6,6 @@ import Caelestia.Config
 import qs.components.misc
 import qs.services
 import qs.modules.nexus
-import qs.modules.launcher.services
 
 Scope {
     id: root
@@ -20,11 +19,12 @@ Scope {
             return;
 
         const screenState = ShellState.forActive();
-        const prefix = `${GlobalConfig.launcher.actionPrefix}${mode} `;
-        if (screenState.launcher && screenState.launcherText.startsWith(prefix)) {
+        if (!screenState)
+            return;
+        if (screenState.launcher && screenState.navigation.action === mode) {
             screenState.launcher = false;
         } else {
-            screenState.launcherPrefill = prefix;
+            screenState.navigation.openAction(mode);
             screenState.launcher = true;
         }
     }
@@ -132,13 +132,12 @@ Scope {
             if (root.hasFullscreen || !GlobalConfig.launcher.menu.enabled)
                 return;
             const screenState = ShellState.forActive();
-            if (screenState.launcher) {
+            if (!screenState)
+                return;
+            if (screenState.launcher)
                 screenState.launcher = false;
-            } else {
-                MenuService.openRoute("");
-                MenuService.pendingOpen = true;
+            else if (screenState.navigation.openMenu(""))
                 screenState.launcher = true;
-            }
         }
     }
 
@@ -151,14 +150,7 @@ Scope {
             if (root.hasFullscreen || !Config.launcher.enabled || !GlobalConfig.launcher.clipboard.enabled)
                 return;
 
-            const screenState = ShellState.forActive();
-            const prefix = `${GlobalConfig.launcher.actionPrefix}clipboard `;
-            if (screenState.launcher && screenState.launcherText.startsWith(prefix)) {
-                screenState.launcher = false;
-            } else {
-                screenState.launcherPrefill = prefix;
-                screenState.launcher = true;
-            }
+            root.togglePicker("clipboard");
         }
     }
 

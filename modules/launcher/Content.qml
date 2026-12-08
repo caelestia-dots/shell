@@ -18,6 +18,7 @@ Item {
     readonly property int padding: Tokens.padding.large
     readonly property int rounding: Tokens.rounding.extraLarge
     readonly property alias list: list
+    readonly property LauncherNavigation navigation: screenState.navigation
 
     function moveListSelection(delta: int): void {
         const l = list.currentList;
@@ -54,23 +55,6 @@ Item {
             list.currentList?.decrementCurrentIndex();
         else if (direction === "down")
             list.currentList?.incrementCurrentIndex();
-    }
-
-    function applyPendingMenu(): void {
-        if (!MenuService.pendingOpen)
-            return;
-        MenuService.pendingOpen = false;
-        const prefix = GlobalConfig.launcher.menu.prefix;
-        search.text = GlobalConfig.launcher.menu.defaultView ? "" : prefix;
-        search.forceActiveFocus();
-    }
-
-    function applyPrefill(): void {
-        if (!screenState.launcher || !screenState.launcherPrefill)
-            return;
-
-        search.text = screenState.launcherPrefill;
-        screenState.launcherPrefill = "";
     }
 
     implicitWidth: listWrapper.width + padding * 2
@@ -114,8 +98,10 @@ Item {
         bottomPadding: Math.round((Tokens.padding.medium + Tokens.padding.large) / 2)
 
         placeholderText: list.hintText
-        crumbText: list.showMenu ? MenuService.breadcrumb() : ""
-        onCrumbClicked: MenuService.back()
+        crumbText: list.showMenu ? MenuService.breadcrumb(root.navigation.route, root.navigation.showKeybindings) : ""
+        onTextChanged: if (root.navigation.text !== text)
+            root.navigation.text = text
+        onCrumbClicked: root.navigation.back()
 
         onAccepted: {
             if (list.showPicker) {
@@ -170,42 +156,24 @@ Item {
         Keys.onEscapePressed: root.screenState.launcher = false
 
         Keys.onPressed: event => {
-            if (event.key === Qt.Key_Backspace && !event.modifiers) {
-                const pfx = GlobalConfig.launcher.actionPrefix;
-                // Backspace on a bare prefix view escapes out of it instead of
-                // eating the prefix character by character.
-                const escapedViews = [`${pfx}wallpaper `, `${pfx}scheme `, `${pfx}variant `, `${pfx}emoji `, `${pfx}kaomoji `, `${pfx}symbol `, `${pfx}clipboard `];
-                if (escapedViews.includes(text)) {
-                    if (GlobalConfig.launcher.menu.enabled) {
-                        const menuPfx = GlobalConfig.launcher.menu.prefix;
-                        text = GlobalConfig.launcher.menu.defaultView ? "" : menuPfx;
-                    } else {
-                        clear();
-                    }
-                    event.accepted = true;
-                    return;
-                }
+            if (event.key === Qt.Key_Backspace && !event.modifiers && root.navigation.escapeAction()) {
+                event.accepted = true;
+                return;
             }
 
             if ((event.key === Qt.Key_Backspace || event.key === Qt.Key_Left) && !event.modifiers && list.showMenu) {
-                const menuPfx = GlobalConfig.launcher.menu.prefix;
-                const menuQuery = menuPfx !== "" && text.startsWith(menuPfx) ? text.slice(menuPfx.length) : text;
-                if (menuQuery === "" && MenuService.back()) {
+                if (root.navigation.menuQuery === "" && root.navigation.back()) {
                     event.accepted = true;
                     return;
                 }
             }
 
-            if (event.key === Qt.Key_Right && !event.modifiers && list.showMenu && cursorPosition === text.length) {
-                const menuPfx = GlobalConfig.launcher.menu.prefix;
-                const menuQuery = menuPfx !== "" && text.startsWith(menuPfx) ? text.slice(menuPfx.length) : text;
-                if (menuQuery !== "") {
-                    const currentItem = list.currentList?.currentItem;
-                    if (currentItem)
-                        list.currentList.enterRow(currentItem.modelData);
-                    event.accepted = true;
-                    return;
-                }
+            if (event.key === Qt.Key_Right && !event.modifiers && list.showMenu && cursorPosition === text.length && root.navigation.menuQuery !== "") {
+                const currentItem = list.currentList?.currentItem;
+                if (currentItem)
+                    list.currentList.enterRow(currentItem.modelData);
+                event.accepted = true;
+                return;
             }
 
             // Clipboard view keys: Enter pastes into the window below,
@@ -241,8 +209,7 @@ Item {
                     return;
                 }
                 if (event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp) {
-                    const clipList = list.currentList;
-                    clipList.currentIndex = Math.max(0, Math.min(clipList.count - 1, clipList.currentIndex + (event.key === Qt.Key_PageDown ? 5 : -5)));
+                    list.currentList?.movePage(event.key === Qt.Key_PageDown ? 1 : -1);
                     event.accepted = true;
                     return;
                 }
@@ -295,29 +262,24 @@ Item {
             }
         }
 
-        // Lets other things (i.e. the picker shortcuts) tell whether the launcher is in a given mode
-        onTextChanged: root.screenState.launcherText = text
-
         Component.onCompleted: {
+            text = root.navigation.text;
             forceActiveFocus();
-            root.applyPrefill();
-            root.applyPendingMenu();
+        }
+
+        Connections {
+            function onTextChanged(): void {
+                if (search.text !== root.navigation.text)
+                    search.text = root.navigation.text;
+            }
+
+            target: root.navigation
         }
 
         Connections {
             function onLauncherChanged(): void {
-                if (!root.screenState.launcher) {
-                    search.text = "";
-                    MenuService.scheduleRootReset();
-                } else {
-                    MenuService.flushRootReset();
-                    root.applyPrefill();
-                    root.applyPendingMenu();
-                }
-            }
-
-            function onLauncherPrefillChanged(): void {
-                root.applyPrefill();
+                if (root.screenState.launcher)
+                    search.forceActiveFocus();
             }
 
             function onSessionChanged(): void {
@@ -326,14 +288,6 @@ Item {
             }
 
             target: root.screenState
-        }
-
-        Connections {
-            function onPendingOpenChanged(): void {
-                root.applyPendingMenu();
-            }
-
-            target: MenuService
         }
     }
 }

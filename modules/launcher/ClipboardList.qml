@@ -63,6 +63,13 @@ Item {
         listView.decrementCurrentIndex();
     }
 
+    function movePage(delta: int): void {
+        if (listView.count === 0)
+            return;
+        listView.lastInteraction = "keyboard";
+        listView.currentIndex = Math.max(0, Math.min(listView.count - 1, listView.currentIndex + delta * 5));
+    }
+
     // Tab / Shift+Tab move through the category bar.
     function cycleTab(delta: int): void {
         const i = root.tabs.findIndex(t => t.id === root.activeCategory);

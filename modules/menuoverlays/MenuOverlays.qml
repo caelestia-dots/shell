@@ -124,11 +124,12 @@ Scope {
         function open(route: string): string {
             if (!GlobalConfig.launcher.menu.enabled)
                 return "disabled";
-            MenuService.openRoute(route);
-            MenuService.pendingOpen = true;
             const screenState = ShellState.forActive();
-            if (screenState && !screenState.launcher)
-                screenState.launcher = true;
+            if (!screenState)
+                return "error";
+            if (!screenState.navigation.openMenu(route))
+                return "disabled";
+            screenState.launcher = true;
             return "ok";
         }
 
@@ -141,8 +142,8 @@ Scope {
             if (screenState.launcher) {
                 screenState.launcher = false;
             } else {
-                MenuService.openRoute("");
-                MenuService.pendingOpen = true;
+                if (!screenState.navigation.openMenu(""))
+                    return "disabled";
                 screenState.launcher = true;
             }
             return "ok";

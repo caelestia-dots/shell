@@ -1,6 +1,9 @@
 import Quickshell
+import qs.components
 
 PersistentProperties {
+    id: root
+
     required property ShellScreen modelData
 
     // Drawer visibilities
@@ -12,9 +15,9 @@ PersistentProperties {
     property bool utilities
     property bool sidebar
 
-    // Launcher state: current search text, and text to fill in the next time it opens
-    property string launcherText
-    property string launcherPrefill
+    readonly property LauncherNavigation navigation: LauncherNavigation {
+        opened: root.launcher
+    }
 
     // Dashboard state
     property int dashboardTab
