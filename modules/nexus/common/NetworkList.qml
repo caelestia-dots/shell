@@ -167,6 +167,7 @@ ItemList {
                 network.passwordBusy = false;
                 network.passwordError = true;
                 network.connectError = Tr.tr("Timed out - check the signal and try again");
+                Nmcli.discardNewProfile(network.modelData.ssid);
             }
         }
 

@@ -93,13 +93,27 @@ QtObject {
             });
         };
 
-        // No usable saved profile: try a fresh connect, which reports when a password is required
+        // A failed attempt must not leave a saved network behind that never connected. nmcli creates the profile
+        // before it knows whether the connection works, so one that did not exist before is removed again.
+        const discardIfNew = (hadProfile, result) => {
+            if (!result.success && !hadProfile)
+                Nmcli.checkAndDeleteConnection(network.ssid, Nmcli.securityFamily(network.security), () => Nmcli.getNetworks(() => {}));
+        };
+
+        // No usable saved profile. A WPA network needs its password first, so ask for it without calling nmcli:
+        // nothing is saved until the user has entered one. Other secured networks try a fresh connect.
         const connectNew = () => {
+            if (Nmcli.securityFamily(network.security) === "psk") {
+                askForPassword();
+                return;
+            }
             Nmcli.connectToNetworkWithPasswordCheck(network.ssid, network.isSecure, result => {
-                if (result.needsPassword)
+                if (result.needsPassword) {
                     askForPassword();
-                else
+                } else {
+                    discardIfNew(false, result);
                     finish(result);
+                }
             }, network.bssid);
         };
 
@@ -113,7 +127,11 @@ QtObject {
         }
 
         if (!network.isSecure) {
-            Nmcli.connectToNetwork(network.ssid, "", network.bssid, finish);
+            const hadProfile = !!Nmcli.profileFor(network);
+            Nmcli.connectToNetwork(network.ssid, "", network.bssid, result => {
+                discardIfNew(hadProfile, result);
+                finish(result);
+            });
             return;
         }
 
