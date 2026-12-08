@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Caelestia
 
 Scope {
     id: root
@@ -27,18 +28,10 @@ Scope {
         }
 
         decode.generation = root.generation;
-        decode.finished = false;
-        decode.collected = false;
-        decode.output = "";
-        const command = root.entry.isImage ? 'cliphist decode "$1" | base64 -w 0' : 'cliphist decode "$1"';
-        decode.command = ["bash", "-o", "pipefail", "-c", command, "clipboard-preview", id];
-        decode.running = true;
+        decode.exec(["cliphist", "decode", id]);
     }
 
-    function finishDecode(): void {
-        if (!decode.finished || !decode.collected)
-            return;
-
+    function finishDecode(succeeded: bool): void {
         const matches = decode.generation === root.generation;
         decode.generation = -1;
         if (!matches) {
@@ -47,14 +40,14 @@ Scope {
         }
 
         root.loading = false;
-        if (decode.succeeded) {
+        if (succeeded) {
             if (root.entry.isImage) {
                 const mime = root.entry.mime === "image/jpg" ? "image/jpeg" : root.entry.mime || "image/png";
-                const payload = decode.output.trim();
+                const payload = CUtils.toBase64(output.data);
                 if (payload !== "")
                     root.decodedSource = `data:${mime};base64,${payload}`;
             } else {
-                const match = decode.output.match(/<img[^>]+src\s*=\s*["']([^"']+)["']/i);
+                const match = output.text.match(/<img[^>]+src\s*=\s*["']([^"']+)["']/i);
                 root.decodedSource = match?.[1] ?? "";
             }
         }
@@ -66,6 +59,8 @@ Scope {
         decodedSource = "";
         failed = false;
         loading = entry?.isImage === true || entry?.needsDecodeForUrl === true;
+        if (decode.generation !== -1)
+            decode.running = false;
         Qt.callLater(root.startDecode);
     }
 
@@ -73,23 +68,22 @@ Scope {
         id: decode
 
         property int generation: -1
-        property bool finished: false
-        property bool collected: false
-        property bool succeeded: false
-        property string output: ""
 
         stdout: StdioCollector {
-            onStreamFinished: {
-                decode.output = text;
-                decode.collected = true;
-                root.finishDecode();
-            }
+            id: output
         }
 
+        onStarted: {
+            if (generation !== root.generation)
+                running = false;
+        }
         onExited: (exitCode, exitStatus) => { // qmllint disable signal-handler-parameters
-            decode.succeeded = exitCode === 0 && exitStatus === 0;
-            decode.finished = true;
-            root.finishDecode();
+            root.finishDecode(exitCode === 0 && exitStatus === 0);
+        }
+        onRunningChanged: {
+            // Quickshell emits no exited signal if cliphist could not be started.
+            if (!running && generation !== -1)
+                root.finishDecode(false);
         }
     }
 }
