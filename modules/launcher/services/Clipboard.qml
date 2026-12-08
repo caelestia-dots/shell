@@ -2,9 +2,11 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Caelestia
 import Caelestia.I18n
+import qs.components
 
 // Ported from Caelestia PR #1298's services/Clipboard.qml. The pinned list
 // lives in a small JSON side-file instead of LauncherConfig, which is
@@ -18,6 +20,11 @@ Singleton {
 
     property var history: []
     property var pinnedItems: []
+
+    property ScreenState pasteScreen: null
+    property var pasteWindow: null
+    property string pasteAddress: ""
+    property bool pasteRestored: false
 
     function loadPinnedItems(): void {
         try {
@@ -38,29 +45,64 @@ Singleton {
     }
 
     function copyToClipboard(item: var): void {
-        const id = String(item.id);
-        if (!/^[0-9]+$/.test(id) || copyProcess.running)
-            return;
-
-        const mime = item.mime === "image/jpg" ? "image/jpeg" : item.mime;
-        copyProcess.command = ["bash", "-o", "pipefail", "-c", 'cliphist decode "$1" | wl-copy "${@:2}"', "clipboard-copy", id, ...(item.isImage ? ["--type", mime] : [])];
-        copyProcess.preview = item.preview;
-        copyProcess.running = true;
+        root.restore(item, false);
     }
 
-    // Enter pastes into the window the launcher opened over, as Omacale's
-    // clipboard does: put the entry back on the clipboard, wait for the
-    // launcher to close and focus to return, then ydotool ctrl+v. Shift keeps
-    // the PR's copy-only behaviour.
-    function pasteIntoWindow(item: var): void {
-        const escapedId = item.id.replace(/'/g, "'\\''");
-        let set;
-        if (item.isImage) {
-            set = `printf '%s\\t' '${escapedId}' | cliphist decode | wl-copy --type '${item.mime}'`;
-        } else {
-            set = `printf '%s\\t' '${escapedId}' | cliphist decode | wl-copy`;
+    function restore(item: var, paste: bool): bool {
+        const id = String(item.id);
+        if (!/^[0-9]+$/.test(id) || copyProcess.running || pasteProcess.running || root.pasteAddress)
+            return false;
+
+        const mime = item.mime === "image/jpg" ? "image/jpeg" : item.mime;
+        copyProcess.paste = paste;
+        copyProcess.preview = item.preview ?? "";
+        copyProcess.exec(["bash", "-o", "pipefail", "-c", 'cliphist decode "$1" | wl-copy "${@:2}"', "clipboard-copy", id, ...(item.isImage ? ["--type", mime] : [])]);
+        return true;
+    }
+
+    function pasteIntoWindow(item: var, screen: ScreenState, window: var): void {
+        if (!root.restore(item, true))
+            return;
+        if (!screen.launcherPasteTarget || !window?.active) {
+            root.pasteUnavailable();
+            return;
         }
-        Quickshell.execDetached(["sh", "-c", `${set}; sleep 0.5; ydotool key 29:1 47:1 47:0 29:0`]);
+        root.pasteAddress = screen.launcherPasteTarget;
+        root.pasteScreen = screen;
+        root.pasteWindow = window;
+        focusDeadline.restart();
+    }
+
+    function clearPaste(): void {
+        root.pasteAddress = "";
+        root.pasteWindow = null;
+        root.pasteScreen = null;
+        root.pasteRestored = false;
+        focusDeadline.stop();
+    }
+
+    function pasteUnavailable(): void {
+        root.clearPaste();
+        Toaster.toast(Tr.tr("Paste skipped"), Tr.tr("Could not return focus to the original window"), "error");
+    }
+
+    function finishPasteWhenReady(): void {
+        if (!root.pasteAddress)
+            return;
+        if (!root.pasteWindow || !root.pasteScreen || Hyprland.activeToplevel?.address !== root.pasteAddress) {
+            root.pasteUnavailable();
+            return;
+        }
+        if (root.pasteWindow.active || root.pasteScreen.launcher) {
+            if (!focusDeadline.running)
+                focusDeadline.start();
+            return;
+        }
+        focusDeadline.stop();
+        if (root.pasteRestored) {
+            root.clearPaste();
+            pasteProcess.running = true;
+        }
     }
 
     // Alt+Enter: open the entry where something can show it — an image in
@@ -194,13 +236,69 @@ Singleton {
         id: copyProcess
 
         property string preview: ""
+        property bool paste: false
 
-        onExited: exitCode => {
-            if (exitCode === 0)
-                Toaster.toast(Tr.tr("Copied to clipboard"), copyProcess.preview, "content_paste");
-            else
+        onExited: exitCode => { // qmllint disable signal-handler-parameters
+            if (exitCode !== 0) {
+                if (copyProcess.paste)
+                    root.clearPaste();
                 Toaster.toast(Tr.tr("Copy failed"), Tr.tr("Could not restore the clipboard entry"), "error");
+            } else if (!copyProcess.paste) {
+                Toaster.toast(Tr.tr("Copied to clipboard"), copyProcess.preview, "content_paste");
+            } else if (root.pasteAddress) {
+                root.pasteRestored = true;
+                root.finishPasteWhenReady();
+            }
         }
+    }
+
+    Process {
+        id: pasteProcess
+
+        command: ["ydotool", "key", "29:1", "47:1", "47:0", "29:0"]
+        onExited: exitCode => { // qmllint disable signal-handler-parameters
+            if (exitCode !== 0)
+                Toaster.toast(Tr.tr("Paste failed"), Tr.tr("Could not send the paste shortcut"), "error");
+        }
+    }
+
+    Timer {
+        id: focusDeadline
+
+        interval: 1000
+        onTriggered: root.pasteUnavailable()
+    }
+
+    Connections {
+        function onActiveChanged(): void {
+            root.finishPasteWhenReady();
+        }
+
+        function onDestroyed(): void {
+            if (root.pasteAddress)
+                root.pasteUnavailable();
+        }
+
+        target: root.pasteWindow
+    }
+
+    Connections {
+        function onLauncherChanged(): void {
+            if (root.pasteScreen.launcher)
+                root.pasteUnavailable();
+            else
+                root.finishPasteWhenReady();
+        }
+
+        target: root.pasteScreen
+    }
+
+    Connections {
+        function onActiveToplevelChanged(): void {
+            root.finishPasteWhenReady();
+        }
+
+        target: root.pasteAddress ? Hyprland : null
     }
 
     Process {

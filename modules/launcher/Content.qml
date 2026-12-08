@@ -188,7 +188,7 @@ Item {
                         else if (event.modifiers & Qt.ShiftModifier)
                             Clipboard.copyToClipboard(currentItem.modelData);
                         else
-                            Clipboard.pasteIntoWindow(currentItem.modelData);
+                            Clipboard.pasteIntoWindow(currentItem.modelData, root.screenState, root.Window.window);
                         root.screenState.launcher = false;
                     }
                     event.accepted = true;

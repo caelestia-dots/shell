@@ -61,7 +61,7 @@ Item {
                 if (mouse.modifiers & Qt.ShiftModifier)
                     Clipboard.copyToClipboard(root.modelData);
                 else
-                    Clipboard.pasteIntoWindow(root.modelData);
+                    Clipboard.pasteIntoWindow(root.modelData, root.screenState, root.Window.window);
                 root.screenState.launcher = false;
             }
         }
