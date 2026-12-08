@@ -33,16 +33,27 @@ function parseJsonc(text) {
             if (i < text.length)
                 out += "\n";
         } else if (ch === "/" && next === "*") {
+            out += " ";
             i += 2;
-            while (i + 1 < text.length && !(text[i] === "*" && text[i + 1] === "/"))
+            while (i + 1 < text.length && !(text[i] === "*" && text[i + 1] === "/")) {
+                if (text[i] === "\n")
+                    out += "\n";
                 i++;
+            }
+            if (i + 1 >= text.length)
+                throw new SyntaxError("Unterminated block comment");
             i++;
+        } else if (ch === "}" || ch === "]") {
+            out = out.replace(/,(\s*)$/, "$1") + ch;
         } else {
             out += ch;
         }
     }
 
-    return JSON.parse(out.replace(/,(\s*[}\]])/g, "$1"));
+    const tree = JSON.parse(out);
+    if (!tree || typeof tree !== "object" || Array.isArray(tree))
+        throw new SyntaxError("Expected a menu object");
+    return tree;
 }
 
 // Merge user entries on top of the bundled defaults. Existing keys are

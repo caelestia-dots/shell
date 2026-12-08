@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Services
@@ -20,11 +21,17 @@ Singleton {
     readonly property string userMenuDir: `${Paths.config}/menu`
     readonly property string userBinDir: `${userMenuDir}/bin`
 
-    property var defaultTree: null
-    property var userTree: null
+    property var bundledSource: ({
+            tree: null,
+            error: ""
+        })
+    property var userSource: ({
+            tree: null,
+            error: ""
+        })
     property var tree: null
     property bool loaded: false
-    property string error: ""
+    readonly property string error: [bundledSource.error, userSource.error].filter(Boolean).join("\n")
 
     property var conds: ({})
     property int condRevision: 0
@@ -36,11 +43,41 @@ Singleton {
     signal overlayRequested(string name)
 
     function rebuildTree(): void {
-        if (!root.defaultTree && !root.userTree)
-            return;
-        root.tree = MenuModel.mergeTrees(root.defaultTree, root.userTree);
-        root.loaded = true;
+        root.tree = MenuModel.mergeTrees(root.bundledSource.tree, root.userSource.tree);
+        root.loaded = root.bundledSource.tree !== null || root.userSource.tree !== null;
         root.evalConds(true);
+    }
+
+    function updateMenuSource(file: FileView, optional: bool, readError = null): void {
+        const current = optional ? root.userSource : root.bundledSource;
+        let tree = current.tree;
+        let message = "";
+        if (optional && readError === FileViewError.FileNotFound) {
+            tree = null;
+        } else if (readError !== null) {
+            message = Tr.tr("Could not read menu definition (%1)").arg(readError);
+        } else {
+            try {
+                tree = MenuModel.parseJsonc(file.text());
+            } catch (error) {
+                message = error.message ?? String(error);
+            }
+        }
+
+        const next = {
+            tree,
+            error: message ? `${file.path}\n${message}` : ""
+        };
+        if (optional)
+            root.userSource = next;
+        else
+            root.bundledSource = next;
+        if (tree !== current.tree)
+            root.rebuildTree();
+        if (next.error && next.error !== current.error) {
+            console.warn(next.error);
+            Toaster.toast(Tr.tr("Menu definition error"), next.error, "error");
+        }
     }
 
     function scheduleCondRefresh(): void {
@@ -603,24 +640,8 @@ Singleton {
         watchChanges: true
         printErrors: false
 
-        onLoaded: {
-            try {
-                root.defaultTree = MenuModel.parseJsonc(text());
-                root.error = "";
-                root.rebuildTree();
-            } catch (e) {
-                root.error = e.message ?? String(e);
-                console.warn("MenuService: failed to parse bundled menu.jsonc:", e);
-            }
-        }
-
-        onLoadFailed: err => {
-            if (!root.userTree) {
-                root.error = Tr.tr("Could not read menu.jsonc (%1)").arg(err);
-                console.warn("MenuService:", root.error);
-            }
-        }
-
+        onLoaded: root.updateMenuSource(bundledMenuFile, false)
+        onLoadFailed: err => root.updateMenuSource(bundledMenuFile, false, err)
         onFileChanged: reload()
     }
 
@@ -631,24 +652,8 @@ Singleton {
         watchChanges: true
         printErrors: false
 
-        onLoaded: {
-            try {
-                root.userTree = MenuModel.parseJsonc(text());
-                root.error = "";
-                root.rebuildTree();
-            } catch (e) {
-                root.error = e.message ?? String(e);
-                console.warn("MenuService: failed to parse user menu.jsonc:", e);
-            }
-        }
-
-        onLoadFailed: err => {
-            if (err === FileViewError.FileNotFound) {
-                root.userTree = null;
-                root.rebuildTree();
-            }
-        }
-
+        onLoaded: root.updateMenuSource(userMenuFile, true)
+        onLoadFailed: err => root.updateMenuSource(userMenuFile, true, err)
         onFileChanged: reload()
     }
 
