@@ -20,6 +20,12 @@ else
   printf -v cmd '%q ' "$@"
 fi
 
-presentation_script="menu-show-logo; $cmd; if (( \$? != 130 )); then menu-show-done; fi"
-
-exec menu-term-exec --class "$APP_ID" --title "Caelestia Menu" -- bash -c "$presentation_script"
+exec menu-term-exec --class "$APP_ID" --title "Caelestia Menu" -- bash -c '
+  menu-show-logo
+  bash -c "$1"
+  status=$?
+  if (( status != 130 )); then
+    menu-show-done "$status"
+  fi
+  exit "$status"
+' menu-term "$cmd"

@@ -1,19 +1,24 @@
 #!/bin/bash
 set -euo pipefail
 
-# Display a "Done!" prompt and wait for the user to press a key.
+# Display the command result and wait for the user to press a key.
 # Uses gum spin when available, falling back to plain read otherwise.
 
+status=${1:-0}
+message="Done! Press any key to close..."
+if [[ "$status" != 0 ]]; then
+  message="Command failed (exit $status). Press any key to close..."
+fi
 echo
 
 if ! command -v gum >/dev/null 2>&1; then
-  read -r -n 1 -s -p "Done! Press any key to close..." || true
+  read -r -n 1 -s -p "$message" || true
   printf '\n'
   exit 0
 fi
 
 tty_state=$(stty -g 2>/dev/null || true)
-gum spin --spinner "globe" --title "Done! Press any key to close..." -- sleep infinity &
+gum spin --spinner "globe" --title "$message" -- sleep infinity &
 spin_pid=$!
 stty -echo -icanon 2>/dev/null || true
 while :; do
