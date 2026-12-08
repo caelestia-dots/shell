@@ -1,0 +1,61 @@
+#!/bin/bash
+set -euo pipefail
+
+config_home=${XDG_CONFIG_HOME:-$HOME/.config}
+user_helper="$config_home/caelestia/menu/bin/menu-launch"
+IFS=: read -ra config_dirs <<< "${XDG_CONFIG_DIRS:-/etc/xdg}"
+
+find_helper() {
+  local directory helper
+  for directory in "$config_home" "${config_dirs[@]}"; do
+    [[ -n $directory ]] || continue
+    helper="$directory/quickshell/caelestia/assets/menu/bin/menu-launch"
+    if [[ -x $helper ]]; then
+      printf '%s\n' "$helper"
+      return
+    fi
+  done
+  return 1
+}
+
+# Desktop Exec quoting is parsed independently of shell quoting.
+desktop_arg() {
+  local value=$1
+  value=${value//%/%%}
+  if [[ ! $value =~ ^[a-zA-Z0-9_./-]+$ ]]; then
+    value=${value//\\/\\\\\\\\}
+    value=${value//\"/\\\\\"}
+    value=${value//\$/\\\\\$}
+    value=${value//\`/\\\\\`}
+    value="\"$value\""
+  fi
+  printf '%s\n' "$value"
+}
+
+if [[ ${1:-} == --install ]]; then
+  if [[ ! -x $user_helper ]] && ! find_helper >/dev/null; then
+    # A shell launched by an explicit path may have no named configuration.
+    desktop_arg "$(dirname -- "$(realpath -e -- "$0")")/menu-launch"
+    exit
+  fi
+  directory="${XDG_DATA_HOME:-$HOME/.local/share}/caelestia"
+  mkdir -p -- "$directory"
+  target="$directory/menu-launch"
+  if [[ ! -x $target ]] || ! cmp -s -- "$0" "$target"; then
+    temp=$(mktemp "$directory/.menu-desktop-launch.XXXXXXXX")
+    trap 'rm -f -- "$temp"' EXIT
+    install -m 755 -- "$0" "$temp"
+    mv -Tf -- "$temp" "$target"
+  fi
+  desktop_arg "$target"
+  exit
+fi
+
+if [[ -x $user_helper && ! $user_helper -ef $0 ]]; then
+  exec "$user_helper" "$@"
+fi
+if helper=$(find_helper); then
+  exec "$helper" "$@"
+fi
+printf 'Could not find the menu helper for the active Caelestia shell.\n' >&2
+exit 1

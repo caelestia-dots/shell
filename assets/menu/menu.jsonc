@@ -89,8 +89,8 @@
 
   // Remove
   "remove.package": { "icon": "inventory_2", "label": "Package", "when": "command -v pacman && command -v fzf", "action": "menu-term menu-pkg-remove" },
-  "remove.webapp": { "icon": "public", "label": "Web App", "when": "grep -qsE '^Exec=.*menu-launch[- ]webapp' \"$HOME\"/.local/share/applications/*.desktop", "action": "menu-term menu-webapp-remove" },
-  "remove.tui": { "icon": "terminal", "label": "TUI", "when": "grep -qsE '^Exec=.*(menu-launch tui|--class=TUI\\.|--app-id=TUI\\.)' \"$HOME\"/.local/share/applications/*.desktop", "action": "menu-term menu-tui-remove" },
+  "remove.webapp": { "icon": "public", "label": "Web App", "when": "grep -qsE '^X-Caelestia-Menu-Launcher=webapp$|^Exec=.*menu-launch[- ]webapp' \"$HOME\"/.local/share/applications/*.desktop", "action": "menu-term menu-webapp-remove" },
+  "remove.tui": { "icon": "terminal", "label": "TUI", "when": "grep -qsE '^X-Caelestia-Menu-Launcher=tui$|^Exec=.*(menu-launch tui|--class=TUI\\.|--app-id=TUI\\.)' \"$HOME\"/.local/share/applications/*.desktop", "action": "menu-term menu-tui-remove" },
 
   // Update
   "update.caelestia": { "icon": "", "label": "Caelestia", "when": "command -v caelestia", "action": "menu-term caelestia update" },

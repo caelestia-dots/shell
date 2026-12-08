@@ -13,7 +13,7 @@ DESKTOP_DIR="$HOME/.local/share/applications/"
 if (( $# == 0 )); then
   TUIS=()
   while IFS= read -r -d '' file; do
-    if grep -qE '^Exec=.*(menu-launch tui|--class=TUI\.|--app-id=TUI\.)' "$file"; then
+    if grep -qE '^X-Caelestia-Menu-Launcher=tui$|^Exec=.*(menu-launch tui|--class=TUI\.|--app-id=TUI\.)' "$file"; then
       TUIS+=("$(basename "${file%.desktop}")")
     fi
   done < <(find "$DESKTOP_DIR" -name '*.desktop' -print0)

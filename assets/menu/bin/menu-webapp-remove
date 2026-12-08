@@ -13,7 +13,7 @@ if (( $# == 0 )); then
   # Find all web apps
   WEB_APPS=()
   while IFS= read -r -d '' file; do
-    if grep -qE '^Exec=.*menu-launch[- ]webapp.*' "$file"; then
+    if grep -qE '^X-Caelestia-Menu-Launcher=webapp$|^Exec=.*menu-launch[- ]webapp' "$file"; then
       WEB_APPS+=("$(basename "${file%.desktop}")")
     fi
   done < <(find "$DESKTOP_DIR" -name '*.desktop' -print0)

@@ -78,13 +78,15 @@ else
 fi
 
 APP_CLASS="TUI.$(safe_icon_name "$APP_NAME")"
+DESKTOP_HELPER=$("$BIN_DIR/menu-desktop-launch" --install)
 
 cat >"$DESKTOP_FILE" <<EOF
 [Desktop Entry]
 Version=1.0
 Name=$APP_NAME
 Comment=$APP_NAME
-Exec=$BIN_DIR/menu-launch tui --app-id=$APP_CLASS $APP_EXEC
+Exec=$DESKTOP_HELPER tui --app-id=$APP_CLASS $APP_EXEC
+X-Caelestia-Menu-Launcher=tui
 Terminal=false
 Type=Application
 Icon=$ICON_VALUE

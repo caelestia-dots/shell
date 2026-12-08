@@ -136,10 +136,12 @@ else
   ICON_VALUE=$(icon_name_from_ref "$ICON_REF")
 fi
 
-# Use custom exec if provided, otherwise default behavior.
-# Absolute helper path: app launchers don't share this script's PATH.
 BIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-EXEC_COMMAND="${CUSTOM_EXEC:-$BIN_DIR/menu-launch webapp $APP_URL}"
+EXEC_COMMAND="$CUSTOM_EXEC"
+if [[ -z $EXEC_COMMAND ]]; then
+  DESKTOP_HELPER=$("$BIN_DIR/menu-desktop-launch" --install)
+  EXEC_COMMAND="$DESKTOP_HELPER webapp $APP_URL"
+fi
 
 # Create application .desktop file
 DESKTOP_FILE="$HOME/.local/share/applications/$APP_NAME.desktop"
@@ -156,6 +158,10 @@ Type=Application
 Icon=$ICON_VALUE
 StartupNotify=true
 EOF
+
+if [[ -z $CUSTOM_EXEC ]]; then
+  printf 'X-Caelestia-Menu-Launcher=webapp\n' >> "$DESKTOP_FILE"
+fi
 
 # Add mime types if provided
 if [[ -n $MIME_TYPES ]]; then
