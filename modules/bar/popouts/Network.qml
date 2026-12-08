@@ -244,7 +244,7 @@ ColumnLayout {
 
         stdout: StdioCollector {
             onStreamFinished: {
-                if (!root.checkCaptivePortal || root.captiveCheckNetwork !== currentWifiKey)
+                if (!root.checkCaptivePortal || root.captiveCheckNetwork !== root.currentWifiKey)
                     return;
                 const fields = text.trim().split("\t");
                 root.captiveState = ["portal", "full", "limited", "offline", "none"].includes(fields[0]) ? fields[0] : "none";

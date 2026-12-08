@@ -8,7 +8,7 @@ class ShellIntegrationTests(unittest.TestCase):
     def test_signin_action_only_when_captive(self):
         source = NETWORK.read_text()
         self.assertIn('root.checkCaptivePortal && root.captiveState === "portal"', source)
-        self.assertIn('root.captiveCheckNetwork !== currentWifiKey', source)
+        self.assertIn('root.captiveCheckNetwork !== root.currentWifiKey', source)
         self.assertIn('Quickshell.shellPath("assets/captive-portal/open")', source)
         self.assertIn('Tr.tr("Sign in to Wi-Fi")', source)
 
