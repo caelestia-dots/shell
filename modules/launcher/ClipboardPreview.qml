@@ -25,12 +25,6 @@ Item {
     readonly property bool hasImage: source.hasImage && !imageLoadError
     readonly property string imageSource: source.source
 
-    ClipboardPreviewSource {
-        id: source
-
-        entry: root.currentItem?.modelData ?? null
-    }
-
     readonly property real rounding: Config.border.rounding
 
     property real lastValidHeight: 0
@@ -70,6 +64,12 @@ Item {
         imageLoadError = false;
         if (!source.hasImage)
             lastValidHeight = 0;
+    }
+
+    ClipboardPreviewSource {
+        id: source
+
+        entry: root.currentItem?.modelData ?? null
     }
 
     Process {

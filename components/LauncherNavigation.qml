@@ -35,6 +35,10 @@ QtObject {
         return "apps";
     }
     readonly property string menuQuery: menuPrefix !== "" && text.startsWith(menuPrefix) ? text.slice(menuPrefix.length) : text
+    readonly property Timer resetTimer: Timer {
+        interval: 500
+        onTriggered: root.reset()
+    }
 
     function resetRoute(): void {
         root.route = "";
@@ -95,6 +99,11 @@ QtObject {
         return true;
     }
 
+    function reset(): void {
+        root.resetRoute();
+        root.text = "";
+    }
+
     onOpenedChanged: {
         if (opened) {
             if (resetTimer.running) {
@@ -104,15 +113,5 @@ QtObject {
         } else {
             resetTimer.restart();
         }
-    }
-
-    function reset(): void {
-        root.resetRoute();
-        root.text = "";
-    }
-
-    readonly property Timer resetTimer: Timer {
-        interval: 500
-        onTriggered: root.reset()
     }
 }
