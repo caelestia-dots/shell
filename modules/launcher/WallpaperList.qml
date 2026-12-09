@@ -96,10 +96,15 @@ PathView {
     }
 
     CustomMouseArea {
+        function scrollDelta(event: WheelEvent): int {
+            const delta = event.angleDelta;
+            return Math.abs(delta.x) > Math.abs(delta.y) ? delta.x : delta.y;
+        }
+
         function onWheel(event: WheelEvent): void {
-            if (event.angleDelta.y > 0)
+            if (scrollDelta(event) > 0)
                 root.decrementCurrentIndex();
-            else if (event.angleDelta.y < 0)
+            else
                 root.incrementCurrentIndex();
         }
 
