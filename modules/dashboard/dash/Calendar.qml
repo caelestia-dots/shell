@@ -26,10 +26,15 @@ CustomMouseArea {
     property real animTranslate
     property real animOpacity: 1
 
+    function scrollDelta(event: WheelEvent): int {
+        const delta = event.angleDelta;
+        return Math.abs(delta.x) > Math.abs(delta.y) ? delta.x : delta.y;
+    }
+
     function onWheel(event: WheelEvent): void {
-        if (event.angleDelta.y > 0)
+        if (scrollDelta(event) > 0)
             screenState.dashboardDate = new Date(nonAnimCurrYear, nonAnimCurrMonth - 1, 1);
-        else if (event.angleDelta.y < 0)
+        else
             screenState.dashboardDate = new Date(nonAnimCurrYear, nonAnimCurrMonth + 1, 1);
     }
 
