@@ -33,6 +33,13 @@ const QString k_sessionIface = u"org.freedesktop.login1.Session"_s;
 
 SessionManager::SessionManager(QObject* parent)
     : QObject(parent) {
+    QObject::connect(this, &SessionManager::lockRequested, this, [this] {
+        setLocked(true);
+    });
+    QObject::connect(this, &SessionManager::unlockRequested, this, [this] {
+        setLocked(false);
+    });
+
     auto bus = getSystemBus();
     if (!bus)
         return;
