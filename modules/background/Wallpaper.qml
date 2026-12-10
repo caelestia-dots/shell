@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Services
 import qs.components
 import qs.components.filedialog
 import qs.components.widgets
@@ -88,6 +89,6 @@ Item {
         id: impl
 
         anchors.fill: parent
-        playing: !Hypr.hasFullscreenWindow(Hypr.monitorFor(root.screen))
+        playing: !SessionManager.locked && !Hypr.hasFullscreenWindow(Hypr.monitorFor(root.screen))
     }
 }
