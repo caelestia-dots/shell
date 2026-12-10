@@ -14,7 +14,9 @@ ConnectedRect {
     property alias icon: icon.text
     property alias label: label.text
     property alias valueLabel: valueLabel.text
+    property alias interactionOnMove: slider.interactionOnMove
     property real value
+    property real wheelStep: GlobalConfig.services.audioIncrement
 
     signal moved(value: real)
 
@@ -62,7 +64,7 @@ ConnectedRect {
 
             CustomMouseArea {
                 function onWheel(event: WheelEvent): void {
-                    const step = GlobalConfig.services.audioIncrement;
+                    const step = root.wheelStep;
                     if (event.angleDelta.y > 0)
                         root.moved(Math.min(1, root.value + step));
                     else if (event.angleDelta.y < 0)
@@ -73,6 +75,8 @@ ConnectedRect {
                 implicitHeight: Tokens.padding.medium * 2
 
                 StyledSlider {
+                    id: slider
+
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter

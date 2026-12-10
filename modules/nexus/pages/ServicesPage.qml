@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -10,6 +12,8 @@ import qs.modules.nexus.common
 
 PageBase {
     id: root
+
+    readonly property var idleConfig: GlobalConfig.general.idle
 
     // Lyrics backends, ordered to match config::LyricsBackend (Auto, Local, LRCLIB, NetEase)
     readonly property list<MenuItem> lyricsItems: [
@@ -42,6 +46,10 @@ PageBase {
             text: Tr.trCtx("None", "gpu type")
         }
     ]
+
+    function idleDelayLabel(minutes: int): string {
+        return minutes === 0 ? Tr.tr("Never") : Tr.trN("%n minute", "%n minutes", minutes);
+    }
 
     title: Tr.tr("Services")
 
@@ -79,6 +87,50 @@ PageBase {
             text: Tr.tr("Notifications")
             subtext: Tr.tr("Notifications, toasts, timeouts")
             onClicked: root.nState.openSubPage(1)
+        }
+
+        SectionHeader {
+            text: Tr.tr("Idle")
+        }
+
+        InfoRow {
+            first: true
+            last: true
+            visible: root.idleConfig.customTimeouts
+            label: Tr.tr("Custom idle timeouts")
+            subtext: Tr.tr("Edit these timeouts in shell.json")
+        }
+
+        SliderRow {
+            first: true
+            visible: !root.idleConfig.customTimeouts
+            icon: "lock_clock"
+            label: Tr.tr("Lock after inactivity")
+            valueLabel: root.idleDelayLabel(root.idleConfig.lockDelayMinutes)
+            value: root.idleConfig.lockDelayMinutes / root.idleConfig.maxDelayMinutes
+            wheelStep: 1 / root.idleConfig.maxDelayMinutes
+            interactionOnMove: false
+            onMoved: v => {
+                const minutes = Math.round(v * root.idleConfig.maxDelayMinutes);
+                if (minutes !== root.idleConfig.lockDelayMinutes)
+                    root.idleConfig.lockMinutes = minutes;
+            }
+        }
+
+        SliderRow {
+            last: true
+            visible: !root.idleConfig.customTimeouts
+            icon: "bedtime"
+            label: Tr.tr("Standby after locking")
+            valueLabel: root.idleDelayLabel(root.idleConfig.standbyDelayMinutes)
+            value: root.idleConfig.standbyDelayMinutes / root.idleConfig.maxDelayMinutes
+            wheelStep: 1 / root.idleConfig.maxDelayMinutes
+            interactionOnMove: false
+            onMoved: v => {
+                const minutes = Math.round(v * root.idleConfig.maxDelayMinutes);
+                if (minutes !== root.idleConfig.standbyDelayMinutes)
+                    root.idleConfig.standbyMinutes = minutes;
+            }
         }
 
         // Polling
