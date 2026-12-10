@@ -6,8 +6,12 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Caelestia.Services
 import qs.components.misc
+import qs.services
 
 Scope {
+    Component.onCompleted: Hypr.extras.batchRequest(["j/locked"], ({
+            locked
+        }) => lock.locked = locked)
 
     WlSessionLock {
         id: lock
