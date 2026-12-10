@@ -4,10 +4,14 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Caelestia.Services
 import qs.components.misc
+import qs.services
 
 Scope {
-    property alias lock: lock
+    Component.onCompleted: Hypr.extras.batchRequest(["j/locked"], ({
+            locked
+        }) => lock.locked = locked)
 
     WlSessionLock {
         id: lock
@@ -24,6 +28,24 @@ Scope {
         id: pam
 
         lock: lock
+    }
+
+    Binding {
+        target: SessionManager
+        property: "locked"
+        value: lock.locked
+    }
+
+    Connections {
+        function onLockRequested(): void {
+            lock.locked = true;
+        }
+
+        function onUnlockRequested(): void {
+            lock.unlock();
+        }
+
+        target: SessionManager
     }
 
     Loader {
