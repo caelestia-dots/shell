@@ -87,6 +87,7 @@ Item {
 
         anchors.fill: parent
         playing: PersistentState.wallpaperPlaying
+        unloadDelay: 10000
         animate: false
         layer.enabled: true
 
