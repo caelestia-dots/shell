@@ -33,6 +33,19 @@ const QString k_sessionIface = u"org.freedesktop.login1.Session"_s;
 
 SessionManager::SessionManager(QObject* parent)
     : QObject(parent) {
+    QObject::connect(this, &SessionManager::lockRequested, this, [this] {
+        if (!m_locked) {
+            m_locked = true;
+            emit lockedChanged();
+        }
+    });
+    QObject::connect(this, &SessionManager::unlockRequested, this, [this] {
+        if (m_locked) {
+            m_locked = false;
+            emit lockedChanged();
+        }
+    });
+
     auto bus = getSystemBus();
     if (!bus)
         return;
@@ -62,14 +75,6 @@ SessionManager::SessionManager(QObject* parent)
 
 bool SessionManager::locked() const {
     return m_locked;
-}
-
-void SessionManager::setLocked(bool locked) {
-    if (m_locked == locked)
-        return;
-
-    m_locked = locked;
-    emit lockedChanged();
 }
 
 bool SessionManager::exec(const QStringList& command) {

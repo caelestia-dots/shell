@@ -16,13 +16,12 @@ class SessionManager : public QObject {
     QML_ELEMENT
     QML_SINGLETON
 
-    Q_PROPERTY(bool locked READ locked WRITE setLocked NOTIFY lockedChanged)
+    Q_PROPERTY(bool locked READ locked NOTIFY lockedChanged)
 
 public:
     explicit SessionManager(QObject* parent = nullptr);
 
     [[nodiscard]] bool locked() const;
-    void setLocked(bool locked);
 
     Q_INVOKABLE void logout();
     Q_INVOKABLE void suspend();
