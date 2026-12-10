@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components
@@ -12,6 +13,7 @@ import qs.utils
 Item {
     id: root
 
+    required property ShellScreen screen
     property bool completed
 
     Component.onCompleted: completed = true
@@ -86,5 +88,6 @@ Item {
         id: impl
 
         anchors.fill: parent
+        playing: !Hypr.hasFullscreenWindow(Hypr.monitorFor(root.screen))
     }
 }
