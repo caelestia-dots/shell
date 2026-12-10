@@ -24,7 +24,8 @@ Searcher {
 
         model: {
             const enableDangerous = GlobalConfig.launcher.enableDangerousActions;
-            return GlobalConfig.launcher.actions.values.filter(a => a.enabled && (enableDangerous || !a.dangerous));
+            const enableClipboard = GlobalConfig.launcher.clipboard.enabled;
+            return GlobalConfig.launcher.actions.values.filter(a => a.enabled && (enableDangerous || !a.dangerous) && (enableClipboard || a.command[0] !== "autocomplete" || a.command[1] !== "clipboard"));
         }
 
         Action {}
@@ -44,7 +45,9 @@ Searcher {
                 return;
 
             if (command[0] === "autocomplete" && command.length > 1) {
-                list.search.text = `${GlobalConfig.launcher.actionPrefix}${command[1]} `;
+                list.screenState.navigation.openAction(command[1]);
+            } else if (command[0] === "openMenu") {
+                list.screenState.navigation.openMenu("");
             } else if (command[0] === "setMode" && command.length > 1) {
                 list.screenState.launcher = false;
                 Colours.setMode(command[1]);

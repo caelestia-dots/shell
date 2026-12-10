@@ -113,6 +113,10 @@ QString CUtils::toLocalFile(const QUrl& url) {
     return url.toLocalFile();
 }
 
+QString CUtils::toBase64(const QByteArray& bytes) {
+    return QString::fromLatin1(bytes.toBase64());
+}
+
 qreal CUtils::clamp(qreal value, qreal min, qreal max) {
     return qBound(min, value, max);
 }
