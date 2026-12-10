@@ -4,6 +4,8 @@
 #include <qjsonarray.h>
 #include <qlocalsocket.h>
 #include <qloggingcategory.h>
+#include <qqmlengine.h>
+#include <qsharedpointer.h>
 #include <qvariant.h>
 
 #include "hyprdevices.hpp"
@@ -63,33 +65,55 @@ HyprDevices* HyprExtras::devices() const {
 }
 
 void HyprExtras::message(const QString& message) {
-    if (message.isEmpty()) {
+    if (message.isEmpty())
         return;
-    }
 
     makeRequest(message, [](bool success, const QByteArray& res) {
-        if (!success) {
+        if (!success)
             qCWarning(lcHypr) << "message: request error:" << QString::fromUtf8(res);
-        }
     });
 }
 
 void HyprExtras::batchMessage(const QStringList& messages) {
-    if (messages.isEmpty()) {
+    if (messages.isEmpty())
         return;
-    }
 
     makeRequest(u"[[BATCH]]"_s + messages.join(u";"_s), [](bool success, const QByteArray& res) {
-        if (!success) {
+        if (!success)
             qCWarning(lcHypr) << "batchMessage: request error:" << QString::fromUtf8(res);
+    });
+}
+
+void HyprExtras::batchRequest(const QStringList& requests, const QJSValue& callback) {
+    if (requests.isEmpty())
+        return;
+
+    makeRequest(u"[[BATCH]]"_s + requests.join(u';'), [callback, this](bool success, const QByteArray& res) {
+        if (!success) {
+            qCWarning(lcHypr) << "batchRequest: request error:" << QString::fromUtf8(res);
+            return;
         }
+
+        auto* const engine = qmlEngine(this);
+        if (!engine)
+            return;
+
+        QJSValueList args;
+        const auto replies = QString::fromUtf8(res.trimmed()).split(u"\n\n\n"_s);
+        for (const auto& reply : replies) {
+            QJsonParseError err{};
+            const auto doc = QJsonDocument::fromJson(reply.toUtf8(), &err);
+            args << (err.error == QJsonParseError::NoError ? engine->toScriptValue(doc.toVariant())
+                                                           : engine->toScriptValue(reply));
+        }
+
+        callback.call(args);
     });
 }
 
 void HyprExtras::applyOptions(const QVariantHash& options) {
-    if (options.isEmpty()) {
+    if (options.isEmpty())
         return;
-    }
 
     QString request;
     request.reserve(12 + options.size() * 40);
@@ -101,69 +125,53 @@ void HyprExtras::applyOptions(const QVariantHash& options) {
     }
 
     makeRequest(request, [this](bool success, const QByteArray& res) {
-        if (success) {
+        if (success)
             refreshOptions();
-        } else {
+        else
             qCWarning(lcHypr) << "applyOptions: request error" << QString::fromUtf8(res);
-        }
     });
 }
 
 void HyprExtras::refreshOptions() {
-    if (!m_optionsRefresh.isNull()) {
-        m_optionsRefresh->close();
-    }
-
-    m_optionsRefresh = makeRequestJson(u"descriptions"_s, [this](bool success, const QJsonDocument& response) {
-        m_optionsRefresh.reset();
-        if (!success) {
+    makeSingleRequestJson(m_optionsRefresh, u"descriptions"_s, [this](bool success, const QJsonDocument& response) {
+        if (!success)
             return;
-        }
 
         const auto options = response.array();
         bool dirty = false;
 
         for (const auto& o : std::as_const(options)) {
             const auto obj = o.toObject();
-            const auto key = obj.value(u"value"_s).toString();
-            const auto value = obj.value(u"data"_s).toObject().value(u"current"_s).toVariant();
+            const auto key = obj.value(u"value").toString();
+            const auto value = obj.value(u"data").toObject().value(u"current").toVariant();
             if (m_options.value(key) != value) {
                 dirty = true;
                 m_options.insert(key, value);
             }
         }
 
-        if (dirty) {
+        if (dirty)
             emit optionsChanged();
-        }
     });
 }
 
 void HyprExtras::refreshDevices() {
-    if (!m_devicesRefresh.isNull()) {
-        m_devicesRefresh->close();
-    }
-
-    m_devicesRefresh = makeRequestJson(u"devices"_s, [this](bool success, const QJsonDocument& response) {
-        m_devicesRefresh.reset();
-        if (success) {
+    makeSingleRequestJson(m_devicesRefresh, u"devices"_s, [this](bool success, const QJsonDocument& response) {
+        if (success)
             m_devices->updateLastIpcObject(response.object());
-        }
     });
 }
 
 void HyprExtras::socketError(QLocalSocket::LocalSocketError error) const {
-    if (!m_socketValid) {
+    if (!m_socketValid)
         qCWarning(lcHypr) << "socketError: unable to connect to Hyprland event socket:" << error;
-    } else {
+    else
         qCWarning(lcHypr) << "socketError: Hyprland event socket error:" << error;
-    }
 }
 
 void HyprExtras::socketStateChanged(QLocalSocket::LocalSocketState state) {
-    if (state == QLocalSocket::UnconnectedState && m_socketValid) {
+    if (state == QLocalSocket::UnconnectedState && m_socketValid)
         qCWarning(lcHypr) << "socketStateChanged: Hyprland event socket disconnected.";
-    }
 
     m_socketValid = state == QLocalSocket::ConnectedState;
 }
@@ -171,25 +179,39 @@ void HyprExtras::socketStateChanged(QLocalSocket::LocalSocketState state) {
 void HyprExtras::readEvent() {
     while (true) {
         auto rawEvent = m_socket->readLine();
-        if (rawEvent.isEmpty()) {
+        if (rawEvent.isEmpty())
             break;
-        }
+
         rawEvent.truncate(rawEvent.length() - 1); // Remove trailing \n
         const auto sep = rawEvent.indexOf(">>");
         if (sep < 0) {
             qCWarning(lcHypr) << "readEvent: malformed event (no >> separator):" << rawEvent;
             continue;
         }
+
         handleEvent(QString::fromUtf8(QByteArrayView(rawEvent.data(), sep)));
     }
 }
 
 void HyprExtras::handleEvent(const QString& event) {
-    if (event == u"configreloaded"_s) {
+    if (event == u"configreloaded")
         refreshOptions();
-    } else if (event == u"activelayout"_s) {
+    else if (event == u"activelayout")
         refreshDevices();
-    }
+}
+
+void HyprExtras::makeSingleRequestJson(
+    SocketState& state, const QString& request, const std::function<void(bool, QJsonDocument)>& callback) {
+    if (state.socket)
+        state.socket->deleteLater();
+
+    ++state.generation;
+    const auto generation = state.generation;
+
+    state.socket = makeRequestJson(request, [&state, generation, callback](bool success, const QJsonDocument& res) {
+        if (generation == state.generation)
+            callback(success, res);
+    });
 }
 
 HyprExtras::SocketPtr HyprExtras::makeRequestJson(
@@ -203,27 +225,31 @@ HyprExtras::SocketPtr HyprExtras::makeRequestJson(
 
 HyprExtras::SocketPtr HyprExtras::makeRequest(
     const QString& request, const std::function<void(bool, QByteArray)>& callback) {
-    if (m_requestSocket.isEmpty()) {
+    if (m_requestSocket.isEmpty())
         return {};
-    }
 
-    auto socket = SocketPtr::create(this);
+    auto* const socket = new QLocalSocket(this);
+    const auto buffer = QSharedPointer<QByteArray>::create();
 
-    QObject::connect(socket.data(), &QLocalSocket::connected, this, [=, this] {
-        QObject::connect(socket.data(), &QLocalSocket::readyRead, this, [socket, callback] {
-            auto response = socket->readAll();
-            callback(true, std::move(response));
-            socket->close();
-        });
-
+    QObject::connect(socket, &QLocalSocket::connected, this, [socket, request] {
         socket->write(request.toUtf8());
         socket->flush();
     });
 
-    QObject::connect(socket.data(), &QLocalSocket::errorOccurred, this, [=](QLocalSocket::LocalSocketError err) {
-        qCWarning(lcHypr) << "makeRequest: error making request:" << err << "| request:" << request;
-        callback(false, {});
-        socket->close();
+    QObject::connect(socket, &QLocalSocket::readyRead, this, [socket, buffer] {
+        buffer->append(socket->readAll());
+    });
+
+    // Hyprland closes the socket once the full response is written
+    QObject::connect(socket, &QLocalSocket::errorOccurred, this, [=](QLocalSocket::LocalSocketError err) {
+        if (err == QLocalSocket::PeerClosedError) {
+            buffer->append(socket->readAll());
+            callback(true, std::move(*buffer));
+        } else {
+            qCWarning(lcHypr) << "makeRequest: error making request:" << err << "| request:" << request;
+            callback(false, {});
+        }
+        socket->deleteLater();
     });
 
     socket->connectToServer(m_requestSocket);
