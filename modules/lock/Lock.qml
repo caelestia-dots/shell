@@ -4,10 +4,10 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Caelestia.Services
 import qs.components.misc
 
 Scope {
-    property alias lock: lock
 
     WlSessionLock {
         id: lock
@@ -24,6 +24,24 @@ Scope {
         id: pam
 
         lock: lock
+    }
+
+    Binding {
+        target: SessionManager
+        property: "locked"
+        value: lock.locked
+    }
+
+    Connections {
+        function onLockRequested(): void {
+            lock.locked = true;
+        }
+
+        function onUnlockRequested(): void {
+            lock.unlock();
+        }
+
+        target: SessionManager
     }
 
     Loader {

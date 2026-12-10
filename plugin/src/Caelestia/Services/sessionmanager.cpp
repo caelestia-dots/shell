@@ -60,6 +60,18 @@ SessionManager::SessionManager(QObject* parent)
         qCWarning(lcSessionManager) << "Failed to connect to Unlock signal:" << bus->lastError().message();
 }
 
+bool SessionManager::locked() const {
+    return m_locked;
+}
+
+void SessionManager::setLocked(bool locked) {
+    if (m_locked == locked)
+        return;
+
+    m_locked = locked;
+    emit lockedChanged();
+}
+
 bool SessionManager::exec(const QStringList& command) {
     if (command.isEmpty()) {
         return false;
