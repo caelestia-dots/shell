@@ -21,6 +21,8 @@ Scope {
 
         signal unlock
 
+        onSecureChanged: SessionManager.locked = secure
+
         LockSurface {
             lock: lock
             pam: pam
@@ -36,10 +38,12 @@ Scope {
     Connections {
         function onLockRequested(): void {
             lock.locked = true;
+            Qt.callLater(() => SessionManager.locked = lock.locked);
         }
 
         function onUnlockRequested(): void {
-            lock.unlock();
+            if (lock.locked)
+                lock.unlock();
         }
 
         target: SessionManager

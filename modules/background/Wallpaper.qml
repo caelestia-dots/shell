@@ -89,6 +89,12 @@ Item {
         id: impl
 
         anchors.fill: parent
-        playing: !SessionManager.locked && !Hypr.hasFullscreenWindow(Hypr.monitorFor(root.screen))
+        playing: {
+            if (SessionManager.locked)
+                return false;
+
+            const mon = Hypr.monitorFor(root.screen);
+            return !Hypr.hasFullscreenWindowOnWs(mon?.activeWorkspace) && !Hypr.hasFullscreenWindowOnWs(Hypr.specialWorkspaceFor(mon));
+        }
     }
 }
