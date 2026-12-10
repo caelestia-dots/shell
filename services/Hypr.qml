@@ -56,6 +56,15 @@ Singleton {
         return workspaceByAddress(mon?.lastIpcObject.specialWorkspace?.address ?? "");
     }
 
+    function hasFullscreenWindowOnWs(ws: HyprlandWorkspace): bool {
+        return ws?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false;
+    }
+
+    function hasFullscreenWindow(mon: HyprlandMonitor): bool {
+        const special = specialWorkspaceFor(mon);
+        return special ? hasFullscreenWindowOnWs(special) : hasFullscreenWindowOnWs(mon?.activeWorkspace);
+    }
+
     // Defensive escaping since Hyprland doesn't perform sanitization
     function luaString(value: string): string {
         return '"' + value.replace(/[\x00-\x1f\\"]/g, c => "\\" + c.charCodeAt(0).toString().padStart(3, "0")) + '"';
