@@ -3,8 +3,10 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Caelestia.Config
 import qs.components
 import qs.components.containers
+import qs.components.effects
 import qs.services
 
 LazyLoader {
@@ -75,6 +77,11 @@ LazyLoader {
                     open: root.open
                     contentOpacity: root.contentOpacity
                     onSelected: region => root.selected(region)
+                }
+
+                InvertedCorners {
+                    anchors.fill: parent
+                    radius: Config.border.screenRounding * (ShellState.componentsFor(win.modelData)?.rootWindow?.roundingScale ?? 0)
                 }
             }
         }
