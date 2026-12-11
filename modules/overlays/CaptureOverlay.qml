@@ -8,6 +8,7 @@ import Caelestia.Config
 import Caelestia.Scheme
 import qs.components
 import qs.components.containers
+import qs.components.effects
 import qs.services
 
 LazyLoader {
@@ -93,6 +94,11 @@ LazyLoader {
                     screen: win.modelData
                     session: captureSession
                     contentOpacity: root.contentOpacity
+                }
+
+                InvertedCorners {
+                    anchors.fill: parent
+                    radius: Config.border.screenRounding * (ShellState.componentsFor(win.modelData)?.rootWindow?.roundingScale ?? 0)
                 }
             }
         }
