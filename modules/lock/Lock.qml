@@ -4,15 +4,24 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Caelestia.Services
 import qs.components.misc
+import qs.services
 
 Scope {
-    property alias lock: lock
+    Component.onCompleted: Hypr.extras.batchRequest(["j/locked"], ({
+            locked
+        }) => {
+        if (locked)
+            SessionManager.lockRequested();
+    })
 
     WlSessionLock {
         id: lock
 
         signal unlock
+
+        onSecureChanged: SessionManager.locked = secure
 
         LockSurface {
             lock: lock
@@ -24,6 +33,20 @@ Scope {
         id: pam
 
         lock: lock
+    }
+
+    Connections {
+        function onLockRequested(): void {
+            lock.locked = true;
+            Qt.callLater(() => SessionManager.locked = lock.locked);
+        }
+
+        function onUnlockRequested(): void {
+            if (lock.locked)
+                lock.unlock();
+        }
+
+        target: SessionManager
     }
 
     Loader {
@@ -45,7 +68,7 @@ Scope {
         // qmllint enable unresolved-type
         name: "lock"
         description: "Lock the current session"
-        onPressed: lock.locked = true
+        onPressed: SessionManager.lockRequested()
     }
 
     // qmllint disable unresolved-type
@@ -53,20 +76,20 @@ Scope {
         // qmllint enable unresolved-type
         name: "unlock"
         description: "Unlock the current session"
-        onPressed: lock.unlock()
+        onPressed: SessionManager.unlockRequested()
     }
 
     IpcHandler {
         function lock(): void {
-            lock.locked = true;
+            SessionManager.lockRequested();
         }
 
         function unlock(): void {
-            lock.unlock();
+            SessionManager.unlockRequested();
         }
 
         function isLocked(): bool {
-            return lock.locked;
+            return SessionManager.locked;
         }
 
         target: "lock"

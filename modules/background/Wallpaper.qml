@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Services
 import qs.components
 import qs.components.filedialog
 import qs.components.widgets
@@ -13,6 +14,7 @@ import qs.utils
 Item {
     id: root
 
+    required property ShellScreen screen
     property bool completed
 
     Component.onCompleted: completed = true
@@ -87,6 +89,13 @@ Item {
         id: impl
 
         anchors.fill: parent
-        source: Wallpapers.forScreen((QsWindow.window as QsWindow)?.screen)
+        source: Wallpapers.forScreen(root.screen)
+        playing: {
+            if (SessionManager.locked)
+                return false;
+
+            const mon = Hypr.monitorFor(root.screen);
+            return !Hypr.hasFullscreenWindowOnWs(mon?.activeWorkspace) && !Hypr.hasFullscreenWindowOnWs(Hypr.specialWorkspaceFor(mon));
+        }
     }
 }

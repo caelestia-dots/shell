@@ -33,6 +33,13 @@ const QString k_sessionIface = u"org.freedesktop.login1.Session"_s;
 
 SessionManager::SessionManager(QObject* parent)
     : QObject(parent) {
+    QObject::connect(this, &SessionManager::lockRequested, this, [this] {
+        setLocked(true);
+    });
+    QObject::connect(this, &SessionManager::unlockRequested, this, [this] {
+        setLocked(false);
+    });
+
     auto bus = getSystemBus();
     if (!bus)
         return;
@@ -58,6 +65,18 @@ SessionManager::SessionManager(QObject* parent)
     ok = bus->connect(k_loginService, m_sessionPath, k_sessionIface, u"Unlock"_s, this, SLOT(handleUnlockRequested()));
     if (!ok)
         qCWarning(lcSessionManager) << "Failed to connect to Unlock signal:" << bus->lastError().message();
+}
+
+bool SessionManager::locked() const {
+    return m_locked;
+}
+
+void SessionManager::setLocked(bool locked) {
+    if (m_locked == locked)
+        return;
+
+    m_locked = locked;
+    emit lockedChanged();
 }
 
 bool SessionManager::exec(const QStringList& command) {
