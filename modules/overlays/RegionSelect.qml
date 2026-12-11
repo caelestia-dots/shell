@@ -33,7 +33,7 @@ MouseArea {
     cursorShape: Qt.CrossCursor
     acceptedButtons: Qt.LeftButton | Qt.RightButton
 
-    Component.onCompleted: Hypr.extras.cursorPosition(pos => hoveredRect = clients.rectAt(pos.x - screen.x, pos.y - screen.y))
+    Component.onCompleted: Hypr.extras.batchRequest(["j/cursorpos"], pos => hoveredRect = clients.rectAt(pos.x - screen.x, pos.y - screen.y))
 
     onPressed: event => {
         if (resizeMode) {
