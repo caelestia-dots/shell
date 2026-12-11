@@ -127,6 +127,14 @@ PageBase {
         }
 
         ToggleRow {
+            text: Tr.tr("Live wallpaper")
+            subtext: Tr.tr("Play or pause the live wallpaper")
+            disabled: !Config.utilities.cards.quickToggles
+            checked: root.isToggleOn("wallpaperPlaying")
+            onToggled: root.setToggleOn("wallpaperPlaying", checked)
+        }
+
+        ToggleRow {
             text: Tr.tr("Do not disturb")
             subtext: Tr.tr("Silence notifications")
             disabled: !Config.utilities.cards.quickToggles
