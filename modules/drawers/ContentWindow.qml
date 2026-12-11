@@ -11,6 +11,7 @@ import Caelestia.Scheme
 import Caelestia.State
 import qs.components
 import qs.components.containers
+import qs.components.effects
 import qs.services
 import qs.modules.bar
 
@@ -228,14 +229,9 @@ StyledWindow {
         }
     }
 
-    Loader {
+    InvertedCorners {
         anchors.fill: parent
-        asynchronous: true
-        active: Config.border.screenRounding * root.roundingScale > 0
-
-        sourceComponent: ScreenCorners {
-            radius: Config.border.screenRounding * root.roundingScale
-        }
+        radius: Config.border.screenRounding * root.roundingScale
     }
 
     ShellState.ComponentRef {
