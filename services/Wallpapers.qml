@@ -124,9 +124,9 @@ Searcher {
         }
 
         function clearWorkspace(name: string): void {
-            if (!PersistentState.workspaceWallpapers.hasOwnProperty(name))
-                return;
             const walls = Object.assign({}, PersistentState.workspaceWallpapers);
+            if (!(name in walls))
+                return;
             delete walls[name];
             PersistentState.workspaceWallpapers = walls;
         }
