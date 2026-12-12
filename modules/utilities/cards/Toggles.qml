@@ -63,6 +63,43 @@ StyledRect {
             visible: root.needExtraRow
             model: root.needExtraRow ? root.quickToggles.slice(root.splitIndex) : []
         }
+
+        StyledText {
+            visible: Displays.hasMultiple
+            Layout.topMargin: Tokens.spacing.small
+            text: Tr.tr("Display: %1").arg(Displays.modeLabel)
+            font: Tokens.font.body.medium
+        }
+
+        ButtonRow {
+            visible: Displays.hasMultiple
+            Layout.fillWidth: true
+            spacing: Tokens.spacing.small
+
+            Toggle {
+                icon: Displays.primaryIsLaptop ? "laptop_mac" : "desktop_windows"
+                checked: Displays.currentMode === "primary"
+                onClicked: Displays.setMode("primary")
+            }
+
+            Toggle {
+                icon: "monitor"
+                checked: Displays.currentMode === "extend"
+                onClicked: Displays.setMode("extend")
+            }
+
+            Toggle {
+                icon: "filter_none"
+                checked: Displays.currentMode === "mirror"
+                onClicked: Displays.setMode("mirror")
+            }
+
+            Toggle {
+                icon: "desktop_windows"
+                checked: Displays.currentMode === "secondary"
+                onClicked: Displays.setMode("secondary")
+            }
+        }
     }
 
     component QuickToggleRow: ButtonRow {
