@@ -13,7 +13,11 @@ Singleton {
     id: root
 
     readonly property list<MprisPlayer> list: Mpris.players.values
-    readonly property MprisPlayer active: props.manualActive ?? list.find(p => getIdentity(p) === GlobalConfig.services.defaultPlayer) ?? list[0] ?? null
+    // Prefer the player that is playing, then the last one that played (so
+    // pausing it keeps the controls there), then the default player.
+    readonly property MprisPlayer playing: list.find(p => p.isPlaying) ?? null
+    property MprisPlayer lastPlaying: null
+    readonly property MprisPlayer active: props.manualActive ?? playing ?? (list.some(p => p === lastPlaying) ? lastPlaying : null) ?? list.find(p => getIdentity(p) === GlobalConfig.services.defaultPlayer) ?? list[0] ?? null
     property alias manualActive: props.manualActive
 
     // Dedup key for progressive metadata (e.g. mpv-mpris/yt-dlp player fills title then artist later).
@@ -65,6 +69,10 @@ Singleton {
         Toaster.toast(Tr.tr("Now playing"), Tr.trCtx("%1 - %2", "track artist and title").arg(artist).arg(title), "music_note");
     }
 
+    onPlayingChanged: {
+        if (playing)
+            lastPlaying = playing;
+    }
     onActiveChanged: lastNowPlayingKey = ""
 
     Connections {
