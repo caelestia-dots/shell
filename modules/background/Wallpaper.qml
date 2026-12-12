@@ -89,6 +89,7 @@ Item {
         id: impl
 
         anchors.fill: parent
+        source: Wallpapers.forScreen(root.screen)
         playing: {
             if (SessionManager.locked)
                 return false;
