@@ -83,10 +83,18 @@ QtObject {
             mask: Region {}
 
             Image {
+                id: dummyImage
+
+                // A DPR change right after the first Ready reloads the image, and a grab rendered during the reload
+                // is blank, so grabs run one at a time and are retaken if one overlapped a reload
+                property int loadGeneration
+                property bool saving
+
                 function tryCache(): void {
-                    if (status !== Image.Ready || width != TokenConfig.sizes.notifs.image || height != TokenConfig.sizes.notifs.image)
+                    if (saving || status !== Image.Ready || width != TokenConfig.sizes.notifs.image || height != TokenConfig.sizes.notifs.image)
                         return;
 
+                    const generation = loadGeneration;
                     const cacheKey = notif.appName + notif.summary + notif.notificationId + notif.image;
                     let h1 = 0xdeadbeef, h2 = 0x41c6ce57, ch;
                     for (let i = 0; i < cacheKey.length; i++) {
@@ -101,9 +109,19 @@ QtObject {
                     const hash = (h2 >>> 0).toString(16).padStart(8, 0) + (h1 >>> 0).toString(16).padStart(8, 0);
 
                     const cache = `${Paths.notifimagecache}/${hash}.png`;
+                    saving = true;
                     CUtils.saveItem(this, Qt.resolvedUrl(cache), () => {
+                        dummyImage.saving = false;
+                        if (generation !== dummyImage.loadGeneration) {
+                            dummyImage.tryCache();
+                            return;
+                        }
                         notif.image = cache;
                         notif.dummyImageLoader.active = false;
+                    }, () => {
+                        dummyImage.saving = false;
+                        if (generation !== dummyImage.loadGeneration)
+                            dummyImage.tryCache();
                     });
                 }
 
@@ -114,7 +132,10 @@ QtObject {
                 asynchronous: true
                 opacity: 0
 
-                onStatusChanged: tryCache()
+                onStatusChanged: {
+                    loadGeneration++;
+                    tryCache();
+                }
                 onWidthChanged: tryCache()
                 onHeightChanged: tryCache()
             }
