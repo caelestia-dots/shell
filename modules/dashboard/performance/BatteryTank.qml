@@ -23,6 +23,10 @@ ClipRect {
         Anim {}
     }
 
+    ServiceRef {
+        service: ChargeThreshold
+    }
+
     Contents {
         id: layout
 
@@ -57,6 +61,16 @@ ClipRect {
         }
     }
 
+    StyledRect {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        y: parent.height * (1 - ChargeThreshold.limit)
+        implicitHeight: 2
+
+        visible: ChargeThreshold.isLimited
+        color: Colours.palette.m3tertiary
+    }
+
     component Contents: ColumnLayout {
         id: contents
 
@@ -88,13 +102,19 @@ ClipRect {
         StyledText {
             Layout.alignment: Qt.AlignRight
             text: {
-                if (UPower.displayDevice.state === UPowerDeviceState.FullyCharged)
-                    return Tr.trCtx("Full", "battery state");
+                const dev = UPower.displayDevice;
 
-                if (contents.charging)
+                if (contents.charging) {
+                    if (ChargeThreshold.isLimited && Math.round(dev.percentage * 100) >= ChargeThreshold.threshold)
+                        return Tr.trCtx("Limit reached", "battery state");
+                    if (dev.state === UPowerDeviceState.FullyCharged)
+                        return Tr.trCtx("Full", "battery state");
+                    if (dev.state === UPowerDeviceState.PendingCharge)
+                        return Tr.trCtx("Not charging", "battery state");
                     return Tr.trCtx("Charging", "battery state");
+                }
 
-                const s = UPower.displayDevice.timeToEmpty;
+                const s = dev.timeToEmpty;
                 if (s === 0)
                     return "...";
 
