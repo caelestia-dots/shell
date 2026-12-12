@@ -49,6 +49,7 @@ ShellRoot {
     // Daemons
     Shortcuts {}
     BatteryMonitor {}
+    MouseBatteryMonitor {}
     GameMode {}
     IdleInhibit {}
     IdleMonitors {}

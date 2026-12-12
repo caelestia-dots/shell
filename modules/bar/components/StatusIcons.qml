@@ -37,6 +37,8 @@ StyledRect {
     function collapsed(entry: var): bool {
         if (entry.id === "lockStatus")
             return !Hypr.capsLock && !Hypr.numLock;
+        if (entry.id === "mouseBattery")
+            return !MouseBattery.known;
         return false;
     }
 
@@ -123,6 +125,14 @@ StyledRect {
                             animate: true
                             text: Nmcli.activeEthernet ? "cable" : Nmcli.active ? Icons.getNetworkIcon(Nmcli.active.strength ?? 0) : "wifi_off"
                             color: root.colour
+                        }
+                    }
+                }
+                DelegateChoice {
+                    roleValue: "mouseBattery"
+                    delegate: EntryWrapper {
+                        MouseBatteryStatus {
+                            colour: root.colour
                         }
                     }
                 }

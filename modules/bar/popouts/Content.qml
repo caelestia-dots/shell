@@ -108,6 +108,11 @@ Item {
         }
 
         Popout {
+            name: "mousebattery"
+            sourceComponent: MouseBatteryPopout {}
+        }
+
+        Popout {
             name: "audio"
             sourceComponent: AudioPopout {
                 popouts: root.popouts
