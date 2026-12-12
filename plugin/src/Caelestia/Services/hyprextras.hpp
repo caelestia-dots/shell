@@ -16,19 +16,19 @@ class HyprExtras : public QObject {
     QML_ELEMENT
     Q_MOC_INCLUDE("hyprdevices.hpp")
 
-    Q_PROPERTY(QVariantHash options READ options NOTIFY optionsChanged)
+    Q_PROPERTY(QVariantMap options READ options NOTIFY optionsChanged)
     Q_PROPERTY(caelestia::shell::services::hypr::HyprDevices* devices READ devices CONSTANT)
 
 public:
     explicit HyprExtras(QObject* parent = nullptr);
 
-    [[nodiscard]] QVariantHash options() const;
+    [[nodiscard]] QVariantMap options() const;
     [[nodiscard]] HyprDevices* devices() const;
 
     Q_INVOKABLE void message(const QString& message);
     Q_INVOKABLE void batchMessage(const QStringList& messages);
     Q_INVOKABLE void batchRequest(const QStringList& requests, const QJSValue& callback);
-    Q_INVOKABLE void applyOptions(const QVariantHash& options);
+    Q_INVOKABLE void applyOptions(const QVariantMap& options);
     Q_INVOKABLE void registerLayerRule(const QVariantMap& rule);
 
     Q_INVOKABLE void refreshOptions();
@@ -50,7 +50,7 @@ private:
     QLocalSocket* m_socket;
     bool m_socketValid;
 
-    QVariantHash m_options;
+    QVariantMap m_options;
     QStringList m_layerRules;
     HyprDevices* const m_devices;
 

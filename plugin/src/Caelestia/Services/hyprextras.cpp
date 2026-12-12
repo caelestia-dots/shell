@@ -10,17 +10,18 @@
 
 #include "hyprdevices.hpp"
 
-using Qt::StringLiterals::operator""_s;
-
 namespace {
 
 Q_LOGGING_CATEGORY(lcHypr, "caelestia.services.hypr", QtInfoMsg)
+
+using Qt::StringLiterals::operator""_s;
 
 QString toLua(const QVariant& value) {
     switch (value.typeId()) {
     case QMetaType::Bool:
         return value.toBool() ? u"true"_s : u"false"_s;
     case QMetaType::Int:
+    case QMetaType::LongLong:
     case QMetaType::Double:
         return value.toString();
     case QMetaType::QVariantMap: {
@@ -78,7 +79,7 @@ HyprExtras::HyprExtras(QObject* parent)
     m_socket->connectToServer(m_eventSocket, QLocalSocket::ReadOnly);
 }
 
-QVariantHash HyprExtras::options() const {
+QVariantMap HyprExtras::options() const {
     return m_options;
 }
 
@@ -133,7 +134,7 @@ void HyprExtras::batchRequest(const QStringList& requests, const QJSValue& callb
     });
 }
 
-void HyprExtras::applyOptions(const QVariantHash& options) {
+void HyprExtras::applyOptions(const QVariantMap& options) {
     if (options.isEmpty())
         return;
 
@@ -142,7 +143,7 @@ void HyprExtras::applyOptions(const QVariantHash& options) {
     request += u"[[BATCH]]"_s;
     for (auto it = options.constBegin(); it != options.constEnd(); ++it) {
         const auto parts = it.key().split(u':');
-        request += u"eval hl.config({ "_s + parts.join(u" = { "_s) + u" = "_s + it.value().toString() +
+        request += u"eval hl.config({ "_s + parts.join(u" = { "_s) + u" = "_s + toLua(it.value()) +
                    u" }"_s.repeated(parts.size() - 1) + u" });"_s;
     }
 
