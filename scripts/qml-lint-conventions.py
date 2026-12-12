@@ -378,7 +378,7 @@ def fix_section_separators(lines: list[str]) -> list[str]:
     func_skip_depth = 0
     prev_blank: dict[str, bool] = {}
 
-    for i, line in enumerate(mask_template_literals(lines)):
+    for i, line in enumerate(mask_string_literals(lines)):
         stripped = line.strip()
         indent = get_indent(lines[i])
 
@@ -497,7 +497,7 @@ BEHAVIOR_ON_RE = re.compile(r"^[A-Z]\w+\s+on\s+\w[\w.]*\s*\{")
 ATTACHED_HANDLER_RE = re.compile(r"^[A-Z]\w+\.on[A-Z]\w*\s*:")
 
 SCRIPT_TOKEN_RE = re.compile(
-    r"""//[^\n]*|/\*[\s\S]*?(?:\*/|\Z)|"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*'|"""
+    r"""//[^\n]*|/\*[\s\S]*?(?:\*/|\Z)|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|"""
     r"[\w$]+|=>|\+\+|--|\S"
 )
 TEMPLATE_TOKEN_RE = re.compile(r"\\[\s\S]|\$\{|`")
@@ -507,16 +507,25 @@ REGEX_PREFIXES = frozenset(
 ) | frozenset("([{=,:;?!~&|+-*/%^<>")
 
 
-def mask_template_literals(lines: list[str]) -> list[str]:
-    """Replace each template with a marker on each line it occupies."""
+def mask_string_literals(lines: list[str]) -> list[str]:
+    """Mask templates and multiline quoted strings while preserving line count."""
     source = "\n".join(lines)
-    if "`" not in source:
+    quote_delimiters = ('"', "'")
+    if not any(delimiter in source for delimiter in (*quote_delimiters, "`")):
         return lines
 
     masked: list[str] = []
     template_depths: list[int] = []  # zero in template text, brace depth inside interpolation
     template_start = cursor = copied_until = 0
     previous_token = ""
+
+    def mask_literal(start: int, end: int) -> None:
+        nonlocal copied_until
+        delimiter = source[start]
+        masked.append(source[copied_until:start])
+        masked.append(delimiter + ("\n" + delimiter) * source.count("\n", start, end))
+        copied_until = end
+
     while cursor < len(source):
         in_template_text = bool(template_depths) and template_depths[-1] == 0
         tokens = TEMPLATE_TOKEN_RE if in_template_text else SCRIPT_TOKEN_RE
@@ -534,9 +543,7 @@ def mask_template_literals(lines: list[str]) -> list[str]:
                 template_depths.pop()
                 previous_token = token
                 if not template_depths:
-                    masked.append(source[copied_until:template_start])
-                    masked.append("`" + "\n`" * source.count("\n", template_start, cursor))
-                    copied_until = cursor
+                    mask_literal(template_start, cursor)
             continue
 
         if token.startswith(("//", "/*")):
@@ -557,11 +564,12 @@ def mask_template_literals(lines: list[str]) -> list[str]:
                 template_depths[-1] += 1
             elif token == "}":
                 template_depths[-1] -= 1
+        elif token[0] in quote_delimiters and "\n" in token:
+            mask_literal(match.start(), cursor)
         previous_token = token
 
     if template_depths:
-        masked.append(source[copied_until:template_start])
-        masked.append("`" + "\n`" * source.count("\n", template_start))
+        mask_literal(template_start, len(source))
     else:
         masked.append(source[copied_until:])
     return "".join(masked).split("\n")
@@ -648,7 +656,7 @@ def check_lines(lines: list[str], rel: str) -> list[Violation]:
     func_skip_depth = 0  # brace depth for skipping function bodies only
     prev_blank: dict[str, bool] = {}  # indent -> was previous relevant line a blank?
 
-    masked_lines = mask_template_literals(lines)
+    masked_lines = mask_string_literals(lines)
     for i, line in enumerate(masked_lines):
         lineno = i + 1
         stripped = line.strip()
