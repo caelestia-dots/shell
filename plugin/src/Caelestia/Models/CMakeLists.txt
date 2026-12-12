@@ -1,6 +1,7 @@
 qml_module(caelestia-models
     URI Caelestia.Models
     SOURCES
+        fileshelfmodel.cpp
         filesystemmodel.cpp
         appdb.cpp
     LIBRARIES

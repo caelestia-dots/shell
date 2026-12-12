@@ -11,6 +11,7 @@ import qs.modules.bar.popouts.kblayout
 Item {
     id: root
 
+    required property ShellScreen screen
     required property PopoutState popouts
     readonly property Popout currentPopout: content.children.find(c => c.shouldBeActive) ?? null
     readonly property Item current: currentPopout?.item ?? null
@@ -33,6 +34,13 @@ Item {
             name: "activewindow"
             sourceComponent: ActiveWindow {
                 popouts: root.popouts
+            }
+        }
+
+        Popout {
+            name: "fileShelf"
+            sourceComponent: FileShelf {
+                screen: root.screen
             }
         }
 
