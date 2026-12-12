@@ -9,10 +9,8 @@ import qs.components.misc
 import qs.services
 
 Scope {
-    Component.onCompleted: Hypr.extras.batchRequest(["j/locked"], ({
-            locked
-        }) => {
-        if (locked)
+    Component.onCompleted: Hypr.extras.batchRequest(["j/getoption misc:allow_session_lock_restore", "j/locked"], (allowRestore, locked) => {
+        if (allowRestore.bool && locked.locked)
             SessionManager.lockRequested();
     })
 
