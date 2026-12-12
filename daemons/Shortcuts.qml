@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -6,12 +8,29 @@ import Caelestia.Config
 import qs.components.misc
 import qs.services
 import qs.modules.nexus
+import qs.modules.shortcuts
 
 Scope {
     id: root
 
     property bool launcherInterrupted
     readonly property bool hasFullscreen: Hypr.hasFullscreenWindow(Hypr.focusedMonitor)
+
+    LazyLoader {
+        id: shortcutSheet
+
+        ShortcutSheet {
+            onDismissed: shortcutSheet.active = false
+        }
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "shortcuts"
+        description: "Toggle keyboard shortcuts"
+        onPressed: shortcutSheet.active = !shortcutSheet.active
+    }
 
     // qmllint disable unresolved-type
     CustomShortcut {
@@ -142,6 +161,14 @@ Scope {
         }
 
         target: "nexus"
+    }
+
+    IpcHandler {
+        function toggle(): void {
+            shortcutSheet.active = !shortcutSheet.active;
+        }
+
+        target: "shortcuts"
     }
 
     IpcHandler {
