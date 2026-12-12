@@ -19,10 +19,106 @@ CustomMouseArea {
     required property bool fullscreen
 
     property point dragStart
+    property var popoutInsideTrail: []
+    property point popoutConeApex
+    property bool popoutConeActive
+    property real popoutConeMaxX
     property bool dashboardShortcutActive
     property bool osdShortcutActive
     property bool utilitiesShortcutActive
     property bool sidebarShortcutActive
+
+    function resetPopoutAim(): void {
+        popoutAimTimer.stop();
+        popoutInsideTrail = [];
+        popoutConeActive = false;
+        popoutConeMaxX = 0;
+    }
+
+    function inCurrentPopoutItem(y: real): bool {
+        return popouts.hasCurrent && popouts.currentBottom > popouts.currentTop && y >= popouts.currentTop && y <= popouts.currentBottom;
+    }
+
+    function recordPopoutInside(x: real, y: real): void {
+        const now = Date.now();
+        popoutInsideTrail = popoutInsideTrail.filter(p => now - p.t <= 60);
+        popoutInsideTrail.push({
+            x: x,
+            y: y,
+            t: now
+        });
+        if (popoutInsideTrail.length > 16)
+            popoutInsideTrail.shift();
+    }
+
+    function applyBarPopout(x: real, y: real): void {
+        resetPopoutAim();
+        bar.checkPopout(y);
+        if (inCurrentPopoutItem(y))
+            recordPopoutInside(x, y);
+    }
+
+    function inPopoutCone(apex: point, x: real, y: real): bool {
+        const panelHeight = Math.max(panels.popoutsWrapper.height, popouts.nonAnimHeight);
+        if (panelHeight <= 0)
+            return false;
+
+        const targetX = bar.implicitWidth + panels.popoutsWrapper.x;
+        const apexX = Math.min(apex.x - 4, targetX - 8);
+        const spanX = targetX - apexX;
+        if (spanX <= 0)
+            return false;
+
+        const progress = (x - apexX) / spanX;
+        if (progress < 0 || progress > 1)
+            return false;
+
+        const topY = root.borderThickness + panels.popoutsWrapper.y - Config.border.rounding;
+        const bottomY = root.borderThickness + panels.popoutsWrapper.y + panelHeight + Config.border.rounding;
+        const minY = apex.y + (topY - apex.y) * progress;
+        const maxY = apex.y + (bottomY - apex.y) * progress;
+        return y >= Math.min(minY, maxY) - 4 && y <= Math.max(minY, maxY) + 4;
+    }
+
+    function checkPopoutAim(x: real, y: real): void {
+        if (!popouts.hasCurrent || popouts.isDetached) {
+            applyBarPopout(x, y);
+            return;
+        }
+
+        if (inCurrentPopoutItem(y)) {
+            popoutAimTimer.stop();
+            popoutConeActive = false;
+            recordPopoutInside(x, y);
+            return;
+        }
+
+        if (!popoutConeActive) {
+            if (popoutInsideTrail.length > 0) {
+                const last = popoutInsideTrail[popoutInsideTrail.length - 1];
+                const origin = Date.now() - last.t > 60 ? last : popoutInsideTrail[0];
+                const exitDx = x - origin.x;
+                const exitDy = Math.abs(y - origin.y);
+                const apex = Qt.point(origin.x, origin.y);
+                if (exitDx > 0.2 && exitDx >= exitDy * 0.3 && inPopoutCone(apex, x, y)) {
+                    popoutConeApex = apex;
+                    popoutConeActive = true;
+                    popoutConeMaxX = x;
+                    popoutAimTimer.restart();
+                    return;
+                }
+            }
+        } else if (!(x <= popoutConeApex.x + 2 && Math.abs(y - popoutConeApex.y) > 14) && x >= popoutConeMaxX - 2 && inPopoutCone(popoutConeApex, x, y)) {
+            if (x > popoutConeMaxX + 0.5) {
+                popoutConeMaxX = x;
+                popoutConeApex = Qt.point(popoutConeApex.x + (x - popoutConeApex.x) * 0.45, popoutConeApex.y + (y - popoutConeApex.y) * 0.45);
+                popoutAimTimer.restart();
+            }
+            return;
+        }
+
+        applyBarPopout(x, y);
+    }
 
     function withinPanelHeight(panel: Item, x: real, y: real): bool {
         const panelY = root.borderThickness + panel.y;
@@ -67,6 +163,8 @@ CustomMouseArea {
     onPressed: event => dragStart = Qt.point(event.x, event.y)
     onContainsMouseChanged: {
         if (!containsMouse) {
+            resetPopoutAim();
+
             // Only hide if not activated by shortcut
             if (!osdShortcutActive) {
                 screenState.osd = false;
@@ -93,8 +191,10 @@ CustomMouseArea {
     }
 
     onPositionChanged: event => {
-        if (popouts.isDetached)
+        if (popouts.isDetached) {
+            resetPopoutAim();
             return;
+        }
 
         const x = event.x;
         const y = event.y;
@@ -102,6 +202,7 @@ CustomMouseArea {
         const dragY = y - dragStart.y;
 
         if (fullscreen) {
+            resetPopoutAim();
             root.panels.osd.hovered = inRightPanel(panels.osdWrapper, x, y);
             return;
         }
@@ -243,11 +344,40 @@ CustomMouseArea {
 
         // Show popouts on hover
         if (x < bar.implicitWidth) {
-            bar.checkPopout(y);
-        } else if ((!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1) && !inLeftPanel(panels.popoutsWrapper, x, y)) {
-            popouts.hasCurrent = false;
-            bar.closeTray();
+            checkPopoutAim(x, y);
+        } else {
+            resetPopoutAim();
+            if ((!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1) && !inLeftPanel(panels.popoutsWrapper, x, y)) {
+                popouts.hasCurrent = false;
+                bar.closeTray();
+            }
         }
+    }
+
+    Timer {
+        id: popoutAimTimer
+
+        interval: 140
+        onTriggered: {
+            if (root.containsMouse && root.mouseX < root.bar.implicitWidth && !root.popouts.isDetached)
+                root.applyBarPopout(root.mouseX, root.mouseY);
+        }
+    }
+
+    Connections {
+        function onCurrentNameChanged(): void {
+            root.resetPopoutAim();
+        }
+
+        function onHasCurrentChanged(): void {
+            root.resetPopoutAim();
+        }
+
+        function onIsDetachedChanged(): void {
+            root.resetPopoutAim();
+        }
+
+        target: root.popouts
     }
 
     // Monitor individual visibility changes
