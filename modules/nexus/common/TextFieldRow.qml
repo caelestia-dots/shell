@@ -20,6 +20,7 @@ ConnectedRect {
     property alias validate: input.validate
     property alias validator: input.validator
     property bool smallField
+    property bool disabled
     readonly property alias field: input
 
     signal valueEdited(value: string)
@@ -35,6 +36,7 @@ ConnectedRect {
     }
 
     Layout.fillWidth: true
+    enabled: !disabled
     implicitHeight: rowLayout.implicitHeight + Tokens.padding.medium + Math.max(0, Tokens.padding.large - input.verticalPadding) * 2
 
     RowLayout {
@@ -46,6 +48,11 @@ ConnectedRect {
         anchors.leftMargin: Tokens.padding.largeIncreased
         anchors.rightMargin: Tokens.padding.largeIncreased
         spacing: Tokens.spacing.medium
+        opacity: root.enabled ? 1 : 0.5
+
+        Behavior on opacity {
+            Anim {}
+        }
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -73,6 +80,7 @@ ConnectedRect {
         StyledTextField {
             id: input
 
+            enabled: root.enabled
             Layout.preferredWidth: root.smallField ? Tokens.sizes.nexus.smallTextFieldWidth : Tokens.sizes.nexus.textFieldWidth
             Layout.maximumWidth: root.width / 2
             Layout.alignment: Qt.AlignVCenter

@@ -22,6 +22,7 @@ Item {
     property bool acceptAllowed: true
     property bool separateContent
     property int horizontalContentMargin
+    property bool disabled
 
     property real openWidth: Math.min(rootParent.width * 0.8, Tokens.sizes.nexus.maxDialogWidth)
     property real openHeight: Math.min(rootParent.height * 0.8, Tokens.sizes.nexus.maxDialogHeight)
@@ -38,7 +39,13 @@ Item {
         dialogWrapper.y = pos.y;
     }
 
+    onEnabledChanged: {
+        if (!enabled)
+            open = false;
+    }
+
     Layout.fillWidth: true
+    enabled: !disabled
     implicitHeight: openButton.implicitHeight
     z: open || dialogTransition.running ? 2 : 0
 
@@ -57,7 +64,7 @@ Item {
 
         anchors.fill: parent
         parent: root.open ? root.rootParent : root
-        enabled: false
+        enabled: root.open && root.enabled
         hoverEnabled: enabled
         onClicked: root.open = false
     }
@@ -153,6 +160,7 @@ Item {
             color: "transparent"
 
             last: true
+            disabled: !root.enabled
             icon: root.icon
             text: root.label
             onClicked: root.open = true
@@ -170,6 +178,7 @@ Item {
             opacity: 0
             active: opacity > 0
             asynchronous: true
+            enabled: root.enabled
 
             sourceComponent: MouseArea {
                 onWheel: event => event.accepted = true

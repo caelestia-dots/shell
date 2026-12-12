@@ -16,10 +16,17 @@ ConnectedRect {
     property alias fallbackText: splitButton.fallbackText
     property alias fallbackIcon: splitButton.fallbackIcon
     property alias menuOnTop: splitButton.menuOnTop
+    property bool disabled
 
     signal selected(item: MenuItem)
 
+    onEnabledChanged: {
+        if (!enabled)
+            splitButton.expanded = false;
+    }
+
     Layout.fillWidth: true
+    enabled: !disabled
     implicitHeight: rowLayout.implicitHeight + rowLayout.anchors.margins * 2
     clip: false
     z: splitButton.expanded ? 1 : 0
@@ -32,6 +39,11 @@ ConnectedRect {
         anchors.leftMargin: Tokens.padding.largeIncreased
         anchors.rightMargin: Tokens.padding.largeIncreased
         spacing: Tokens.spacing.medium
+        opacity: root.enabled ? 1 : 0.5
+
+        Behavior on opacity {
+            Anim {}
+        }
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -58,6 +70,7 @@ ConnectedRect {
         SplitButton {
             id: splitButton
 
+            disabled: !root.enabled
             type: SplitButton.Tonal
             stateLayer.onClicked: splitButton.expanded = !splitButton.expanded
             menu.onItemSelected: item => root.selected(item)
