@@ -1,7 +1,5 @@
 #include "wallpapers.hpp"
 
-#include <qdir.h>
-#include <qfileinfo.h>
 #include <qrandom.h>
 
 #include <caelestia/wallpaper/wallpaper.hpp>
@@ -22,6 +20,7 @@ QString wallpaperDir() {
 
 Wallpapers::Wallpapers(QObject* parent)
     : QObject(parent)
+    , m_watcher(wallpaper::statePath())
     , m_model(new models::FileSystemModel(this)) {
     m_model->setRecursive(true);
     m_model->setFilter(models::FileSystemModel::Filter::Images | models::FileSystemModel::Filter::Videos);
@@ -30,13 +29,7 @@ Wallpapers::Wallpapers(QObject* parent)
         m_model->setPath(wallpaperDir());
     });
 
-    connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, &Wallpapers::handleFileChanged);
-    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, &Wallpapers::handleDirectoryChanged);
-
-    const auto dir = QFileInfo(wallpaper::statePath()).path();
-    QDir().mkpath(dir);
-    m_watcher.addPath(dir);
-    watch(wallpaper::statePath());
+    connect(&m_watcher, &utils::FileWatcher::changed, this, &Wallpapers::loadState);
 
     loadState();
 }
@@ -154,28 +147,6 @@ void Wallpapers::applyState(const QString& path, bool committed) {
         m_committed = committed;
         emit committedChanged();
     }
-}
-
-void Wallpapers::watch(const QString& path) {
-    if (QFileInfo::exists(path) && !m_watcher.files().contains(path))
-        m_watcher.addPath(path);
-}
-
-void Wallpapers::handleFileChanged(const QString& path) {
-    watch(path);
-    if (path == wallpaper::statePath())
-        loadState();
-}
-
-void Wallpapers::handleDirectoryChanged() {
-    const auto path = wallpaper::statePath();
-    if (m_watcher.files().contains(path))
-        return;
-
-    watch(path);
-
-    if (m_watcher.files().contains(path))
-        handleFileChanged(path);
 }
 
 } // namespace caelestia::shell::scheme

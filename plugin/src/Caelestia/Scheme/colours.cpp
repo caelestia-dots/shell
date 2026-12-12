@@ -145,14 +145,9 @@ CAELESTIA_PALETTE_COLOURS(GETTER)
 Colours::Colours(QObject* parent)
     : QObject(parent)
     , m_palette(new ColourPalette(this))
-    , m_tPalette(new ColourPalette(this)) {
-    connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, &Colours::handleFileChanged);
-    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, &Colours::handleDirectoryChanged);
-
-    const auto dir = QFileInfo(lib::statePath()).path();
-    QDir().mkpath(dir);
-    m_watcher.addPath(dir);
-    watch(lib::statePath());
+    , m_tPalette(new ColourPalette(this))
+    , m_watcher(lib::statePath()) {
+    connect(&m_watcher, &utils::FileWatcher::changed, this, &Colours::loadState);
 
     const auto* transparency = config::ConfigSingleton::instance()->appearance()->transparency();
     connect(transparency, &config::AppearanceTransparency::enabledChanged, this, &Colours::updateLayer);
@@ -386,28 +381,6 @@ void Colours::syncTPalette() {
 #undef LAYER_COLOUR
 
     m_tPalette->setColours(colours);
-}
-
-void Colours::watch(const QString& path) {
-    if (QFileInfo::exists(path) && !m_watcher.files().contains(path))
-        m_watcher.addPath(path);
-}
-
-void Colours::handleFileChanged(const QString& path) {
-    watch(path);
-    if (path == lib::statePath())
-        loadState();
-}
-
-void Colours::handleDirectoryChanged() {
-    const auto path = lib::statePath();
-    if (m_watcher.files().contains(path))
-        return;
-
-    watch(path);
-
-    if (m_watcher.files().contains(path))
-        handleFileChanged(path);
 }
 
 } // namespace caelestia::shell::scheme

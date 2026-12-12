@@ -11,6 +11,7 @@ qml_module(caelestia-config
         fontbuilder.cpp
         tokensattached.cpp
         anim.cpp
+        libconfigwatcher.cpp
         enums.hpp
         backgroundconfig.hpp
         barconfig.hpp
@@ -30,6 +31,7 @@ qml_module(caelestia-config
     LIBRARIES
         Qt::Quick
         Qt::QuickControls2
+        caelestia::caelestia
     DEPENDENCIES
         Caelestia.Settings
 )
