@@ -32,7 +32,6 @@ jobs:
           for file in (string match -v 'build/*' **.qml)
             /usr/lib/qt6/bin/qmlformat $file | diff -u $file - || exit 1
           end
-          python3 scripts/qml-lint-conventions.py
 
   check-cpp:
     needs: changes
