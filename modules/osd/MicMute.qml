@@ -28,12 +28,6 @@ Item {
 
     readonly property bool sourceMuted: Audio.sourceMuted
 
-    // Match the OSD panel width exactly (its ColumnLayout is sliderWidth wide,
-    // padded by padding.large and shifted by the border-thickness correction).
-    implicitWidth: Tokens.sizes.osd.sliderWidth + Tokens.padding.large
-        + CUtils.clamp(Tokens.padding.large - Config.border.thickness, 0, Tokens.padding.large)
-    implicitHeight: Tokens.sizes.osd.sliderWidth + Tokens.padding.large * 2
-
     function show(): void {
         // There is one instance per screen; only the active monitor should
         // react to mute changes, and only when OSD feedback is enabled.
@@ -42,6 +36,11 @@ Item {
         shown = true;
         timer.restart();
     }
+
+    // Match the OSD panel width exactly (its ColumnLayout is sliderWidth wide,
+    // padded by padding.large and shifted by the border-thickness correction).
+    implicitWidth: Tokens.sizes.osd.sliderWidth + Tokens.padding.large + CUtils.clamp(Tokens.padding.large - Config.border.thickness, 0, Tokens.padding.large)
+    implicitHeight: Tokens.sizes.osd.sliderWidth + Tokens.padding.large * 2
 
     // The parent (Panels.qml) anchors this to the bottom-right corner.
     // Slide down/right out of the corner when hidden.
