@@ -106,7 +106,7 @@ Scope {
 
         onCompleted: res => {
             if (res === PamResult.Success)
-                return root.lock.unlock();
+                return SessionManager.unlockRequested();
 
             root.clearTransientState();
 
@@ -263,7 +263,7 @@ Scope {
                     return;
 
                 if (res === PamResult.Success)
-                    return root.lock.unlock();
+                    return SessionManager.unlockRequested();
 
                 root.clearTransientState();
 
