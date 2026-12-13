@@ -44,7 +44,11 @@ ShellRoot {
     Background {}
     Drawers {}
     AreaPicker {}
-    Lock {}
+
+    Loader {
+        active: Config.lock.enabled
+        sourceComponent: Lock {}
+    }
 
     // Daemons
     Shortcuts {}
