@@ -803,6 +803,7 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
     },
     "lock": {
         "enabled": true,
+        "hidden": false,
         "useWallpaper": false,
         "recolourLogo": true,
         "enableFprint": true,
