@@ -208,6 +208,16 @@ StyledWindow {
             implicitWidth: panels.osd.width
         }
 
+        // Drawn like the OSD/utilities panels so the mic mute icon fuses into
+        // the shell border with rounded concave corners.
+        PanelBg {
+            id: micMuteBg
+
+            panel: panels.micMute
+            deformAmount: 0.15
+            visible: panels.micMute.visible
+        }
+
         PanelBg {
             id: notifsBg
 

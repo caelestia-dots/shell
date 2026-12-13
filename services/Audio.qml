@@ -61,6 +61,11 @@ Singleton {
         setSourceVolume(sourceVolume - (amount || GlobalConfig.services.audioIncrement));
     }
 
+    function toggleSourceMuted(): void {
+        if (source?.ready && source?.audio)
+            source.audio.muted = !source.audio.muted;
+    }
+
     function setAudioSink(newSink: PwNode): void {
         Pipewire.preferredDefaultAudioSink = newSink;
     }
@@ -186,6 +191,10 @@ Singleton {
     IpcHandler {
         function cycleOutput(): void {
             root.cycleNextAudioOutput();
+        }
+
+        function micMute(): void {
+            root.toggleSourceMuted();
         }
 
         target: "audio"
