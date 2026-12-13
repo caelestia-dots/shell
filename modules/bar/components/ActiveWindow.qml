@@ -103,7 +103,7 @@ Item {
                 const popouts = root.bar.popouts;
                 if (popouts.hasCurrent) {
                     popouts.hasCurrent = false;
-                } else if (Config.bar.popouts.activeWindow && Hypr.activeToplevel) {
+                } else if (Hypr.activeToplevel) {
                     popouts.currentName = "activewindow";
                     popouts.currentCenter = root.mapToItem(root.bar, 0, root.implicitHeight / 2).y;
                     popouts.hasCurrent = true;
