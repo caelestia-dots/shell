@@ -60,6 +60,11 @@ Item {
     }
 
     PanelBg {
+        panel: root.panels.clipboardPreview
+        deformAmount: 0.1
+    }
+
+    PanelBg {
         id: sessionBg
 
         panel: root.panels.sessionWrapper

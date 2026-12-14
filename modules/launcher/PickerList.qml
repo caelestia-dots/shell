@@ -4,10 +4,10 @@ import QtQuick
 import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import qs.components
 import qs.components.containers
 import qs.components.controls
-import qs.services
 import qs.modules.launcher.items
 import "services/PickerLayout.js" as PickerLayout
 
@@ -172,7 +172,7 @@ Item {
 
         MaterialIcon {
             text: "manage_search"
-            color: Colours.palette.m3onSurfaceVariant
+            color: Colours.palette.onSurfaceVariant
             fontStyle: Tokens.font.icon.extraLarge
             anchors.verticalCenter: parent.verticalCenter
         }
@@ -182,13 +182,13 @@ Item {
 
             StyledText {
                 text: root.source.mode === "emoji" ? Tr.tr("No emojis found") : root.source.mode === "kaomoji" ? Tr.tr("No kaomoji found") : Tr.tr("No symbols found")
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
                 font: Tokens.font.body.builders.large.weight(Font.Medium).build()
             }
 
             StyledText {
                 text: Tr.tr("Try searching for something else")
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
                 font: Tokens.font.body.medium
             }
         }
@@ -395,7 +395,7 @@ Item {
 
                 visible: row.isHeader
                 text: row.modelData.title ?? ""
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
                 font: Tokens.font.label.large
             }
 
@@ -443,7 +443,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
 
         opacity: shown ? 1 : 0
-        color: Colours.palette.m3onSurfaceVariant
+        color: Colours.palette.onSurfaceVariant
         font: Tokens.font.label.small
 
         Behavior on opacity {
@@ -465,7 +465,7 @@ Item {
         implicitHeight: copyHint.implicitHeight
 
         radius: Tokens.rounding.full
-        color: Colours.palette.m3surfaceContainerHigh
+        color: Colours.palette.surfaceContainerHigh
 
         StateLayer {
             id: layer
@@ -478,7 +478,7 @@ Item {
             anchors.centerIn: parent
 
             text: arrow.icon
-            color: Colours.palette.m3onSurfaceVariant
+            color: Colours.palette.onSurfaceVariant
             fontStyle: Tokens.font.icon.small
         }
     }

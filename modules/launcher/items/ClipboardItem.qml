@@ -4,9 +4,9 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
-import qs.services
 import qs.modules.launcher.services
 
 // Ported from Caelestia PR #1298's items/ClipboardItem.qml: a pin slot, the
@@ -46,7 +46,7 @@ Item {
         radius: Tokens.rounding.medium
         color: {
             if (root.isHovered || root.isCurrent)
-                return Qt.alpha(Colours.palette.m3onSurface, 0.08);
+                return Qt.alpha(Colours.palette.onSurface, 0.08);
             return "transparent";
         }
 
@@ -84,7 +84,7 @@ Item {
                         return "image";
                     return "description";
                 }
-                color: root.modelData.isPinned ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                color: root.modelData.isPinned ? Colours.palette.primary : Colours.palette.onSurfaceVariant
                 fontStyle: Tokens.font.icon.large
             }
 
@@ -98,7 +98,7 @@ Item {
                     // Image rows carry cliphist's "[[ binary data ... ]]"
                     // marker as their content; show a friendly label instead.
                     text: root.modelData.isImage ? Tr.tr("Image · %1").arg(root.modelData.mime.replace("image/", "")) : root.modelData.content
-                    color: root.isCurrent ? Colours.palette.m3onSurface : Colours.palette.m3onSurfaceVariant
+                    color: root.isCurrent ? Colours.palette.onSurface : Colours.palette.onSurfaceVariant
                     font: Tokens.font.body.medium
                     elide: Text.ElideRight
                 }
@@ -112,7 +112,7 @@ Item {
                         const chars = content.length;
                         return Tr.tr("%1 characters, %2 words").arg(chars).arg(words);
                     }
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                     font: Tokens.font.body.small
                 }
             }

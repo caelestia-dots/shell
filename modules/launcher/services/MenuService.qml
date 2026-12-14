@@ -6,10 +6,10 @@ import Quickshell.Io
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import Caelestia.Services
 import Caelestia.State
 import qs.components
-import qs.services
 import qs.utils
 import qs.modules.nexus
 import qs.modules.launcher.services
@@ -44,6 +44,12 @@ Singleton {
     property var conds: ({})
     property bool _condsQueued: false
 
+    signal conditionsReady(bool success)
+
+    function canRequestRoute(route: string): bool {
+        return !bundledSource.ready || !userSource.ready || !!MenuModel.buildMenu(tree, null, options)[route];
+    }
+
     function updateMenuSource(file: FileView, optional: bool, readError = null): void {
         const current = optional ? root.userSource : root.bundledSource;
         let tree = current.tree;
@@ -61,6 +67,7 @@ Singleton {
         }
 
         const next = {
+            ready: true,
             tree,
             error: message ? `${file.path}\n${message}` : ""
         };
@@ -68,7 +75,7 @@ Singleton {
             root.userSource = next;
         else
             root.bundledSource = next;
-        if (tree !== current.tree)
+        if (!current.ready || tree !== current.tree)
             root.evalConds();
         if (next.error && next.error !== current.error) {
             console.warn(next.error);
@@ -100,7 +107,7 @@ Singleton {
             screenState.navigation.openSubmenu(row.id);
             return;
         case "internal":
-            if (["variant", "scheme", "wallpaper", "clipboard", "emoji", "kaomoji", "symbol"].includes(row.internal)) {
+            if (["scheme", "wallpaper", "clipboard", "emoji", "kaomoji", "symbol"].includes(row.internal)) {
                 screenState.navigation.openAction(row.internal);
                 return;
             }
@@ -143,13 +150,13 @@ Singleton {
             PersistentState.doNotDisturb = !PersistentState.doNotDisturb;
             break;
         case "mode-light":
-            Colours.setMode("light");
+            Colours.setMode(ColoursImpl.Light);
             break;
         case "mode-dark":
-            Colours.setMode("dark");
+            Colours.setMode(ColoursImpl.Dark);
             break;
         case "wallpaper-random":
-            Quickshell.execDetached(["caelestia", "wallpaper", "-r"]);
+            Wallpapers.setRandom();
             break;
         case "lock":
             Quickshell.execDetached(["loginctl", "lock-session"]);
@@ -165,15 +172,19 @@ Singleton {
     }
 
     function evalConds(): void {
-        const conds = MenuModel.conditions(Object.values(root.tree));
-        if (conds.length === 0)
+        if (!root.bundledSource.ready || !root.userSource.ready)
             return;
-
         if (condProc.running) {
             root._condsQueued = true;
             return;
         }
         root._condsQueued = false;
+        const conds = MenuModel.conditions(Object.values(root.tree));
+        if (conds.length === 0) {
+            root.conds = {};
+            root.conditionsReady(true);
+            return;
+        }
 
         const pathExport = `export PATH=${MenuModel.shellQuote(`${root.userBinDir}:${root.bundledBinDir}`)}:"$PATH"`;
         const script = `${pathExport}\n${conds.map((c, i) => `if ( ${c} ) >/dev/null 2>&1; then printf '%s\\t%s\\n' "${i}" true; else printf '%s\\t%s\\n' "${i}" false; fi`).join("\n")}`;
@@ -225,9 +236,12 @@ Singleton {
         }
 
         onExited: (exitCode, exitStatus) => {
+            if (root._condsQueued) {
+                root.evalConds();
+                return;
+            }
             if (exitCode !== 0 || exitStatus !== 0) {
-                if (root._condsQueued)
-                    root.evalConds();
+                root.conditionsReady(false);
                 return;
             }
             const map = {};
@@ -240,8 +254,7 @@ Singleton {
             }
             root.conds = map;
             condProc.collected = "";
-            if (root._condsQueued)
-                root.evalConds();
+            root.conditionsReady(true);
         }
     }
 }

@@ -121,6 +121,7 @@ function allowed(name, options) {
 }
 
 // Build the visible tree when definitions or guards change, independently of the query.
+// A null guard map checks only static availability before a fresh guard pass.
 function buildMenu(tree, guards, options) {
     const children = Object.create(null);
     for (const id of Object.keys(tree)) {
@@ -134,10 +135,10 @@ function buildMenu(tree, guards, options) {
     const routes = Object.create(null);
     function visit(id, path) {
         const node = tree[id];
-        if (node.enabled === false || (node.when && !guards[node.when]) || !allowed(node.internal, options))
+        if (node.enabled === false || (guards && node.when && !guards[node.when]) || !allowed(node.internal, options))
             return null;
-        const disabled = !!node.disabled && guards[node.disabled] === true;
-        let checked = !!node.checked && guards[node.checked] === true;
+        const disabled = !!node.disabled && guards?.[node.disabled] === true;
+        let checked = !!node.checked && guards?.[node.checked] === true;
         if (node.internal === "toggle-idle")
             checked = options.idle;
         if (node.internal === "toggle-dnd")

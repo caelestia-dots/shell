@@ -7,9 +7,9 @@ import Quickshell.Io
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
-import qs.services
 import qs.modules.launcher.services
 
 // Ported from Caelestia PR #1298's ClipboardPreview.qml: the selected image
@@ -104,7 +104,8 @@ Item {
 
         onExited: (exitCode, exitStatus) => { // qmllint disable signal-handler-parameters
             if (exitCode === 0) {
-                Toaster.toast(Tr.tr("Image copied"), Tr.tr("Copied image to clipboard"), "image");
+                if (GlobalConfig.utilities.toasts.launcherCopy)
+                    Toaster.toast(Tr.tr("Image copied"), Tr.tr("Copied image to clipboard"), "image");
                 Clipboard.refresh();
             } else {
                 Toaster.toast(Tr.tr("Copy failed"), Tr.tr("Failed to copy image"), "error");
@@ -227,7 +228,7 @@ Item {
                 anchors.centerIn: parent
                 text: source.loading ? Tr.tr("Loading...") : ""
                 horizontalAlignment: Text.AlignHCenter
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
                 font: Tokens.font.body.medium
                 opacity: text !== "" ? 1 : 0
                 visible: opacity > 0

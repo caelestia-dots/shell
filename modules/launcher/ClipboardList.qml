@@ -5,10 +5,10 @@ import QtQuick.Layouts
 import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import qs.components
 import qs.components.containers
 import qs.components.controls
-import qs.services
 import qs.modules.launcher.items
 import qs.modules.launcher.services
 import "services/ClipboardModel.js" as ClipboardModel
@@ -121,7 +121,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
 
-        color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
+        color: Colours.layer(Colours.palette.surfaceContainer, 2)
         radius: Tokens.rounding.medium
         implicitHeight: toolbar.implicitHeight + Tokens.padding.small * 2
 
@@ -153,7 +153,7 @@ Item {
                     }
 
                     visible: activeTab !== null
-                    color: Colours.palette.m3primary
+                    color: Colours.palette.primary
                     radius: Tokens.rounding.small
 
                     x: activeTab ? activeTab.x : 0
@@ -214,14 +214,14 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: categoryTab.modelData.icon
                                     fontStyle: Tokens.font.icon.small
-                                    color: categoryTab.isActive ? Colours.palette.m3surface : Colours.palette.m3onSurfaceVariant
+                                    color: categoryTab.isActive ? Colours.palette.surface : Colours.palette.onSurfaceVariant
                                 }
 
                                 StyledText {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: categoryTab.modelData.name
                                     font: Tokens.font.body.small
-                                    color: categoryTab.isActive ? Colours.palette.m3surface : Colours.palette.m3onSurfaceVariant
+                                    color: categoryTab.isActive ? Colours.palette.surface : Colours.palette.onSurfaceVariant
                                 }
                             }
                         }
@@ -239,7 +239,7 @@ Item {
                     anchors.centerIn: parent
                     text: Tr.trN("%n item", "%n items", listView.count)
                     font: Tokens.font.body.small
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                     opacity: listView.count > 0 ? 1 : 0
 
                     Behavior on opacity {
@@ -281,7 +281,7 @@ Item {
 
         MaterialIcon {
             text: "content_paste"
-            color: Colours.palette.m3onSurfaceVariant
+            color: Colours.palette.onSurfaceVariant
             fontStyle: Tokens.font.icon.extraLarge
             anchors.verticalCenter: parent.verticalCenter
         }
@@ -291,13 +291,13 @@ Item {
 
             StyledText {
                 text: Clipboard.history.length === 0 ? Tr.tr("No clipboard history") : Tr.tr("No results")
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
                 font: Tokens.font.body.builders.large.weight(Font.Medium).build()
             }
 
             StyledText {
                 text: Clipboard.history.length === 0 ? Tr.tr("Copy something to populate clipboard history") : Tr.tr("Try searching for something else")
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
                 font: Tokens.font.body.medium
             }
         }
@@ -368,7 +368,7 @@ Item {
 
         highlight: StyledRect {
             radius: Tokens.rounding.medium
-            color: Colours.palette.m3onSurface
+            color: Colours.palette.onSurface
             opacity: 0.08
 
             y: listView.currentItem?.y ?? 0
@@ -492,7 +492,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: Qt.alpha(Colours.palette.m3scrim, 0.5)
+        color: Qt.alpha("black", 0.5)
         visible: root.showClearConfirmation
         z: 1000
 
@@ -523,7 +523,7 @@ Item {
             anchors.centerIn: parent
             width: Math.min(400, parent.width - Tokens.padding.large * 2)
             height: confirmContent.implicitHeight + Tokens.padding.large * 2
-            color: Colours.palette.m3surfaceContainer
+            color: Colours.palette.surfaceContainer
             radius: Tokens.rounding.large
 
             opacity: root.showClearConfirmation ? 1 : 0
@@ -569,7 +569,7 @@ Item {
                     Layout.fillWidth: true
 
                     text: Tr.tr("Non-pinned items in this category will be deleted. Pinned items are preserved.")
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                     font: Tokens.font.body.medium
                     wrapMode: Text.WordWrap
                     horizontalAlignment: Text.AlignHCenter
