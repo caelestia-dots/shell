@@ -1,5 +1,6 @@
 #pragma once
 
+#include <qbytearray.h>
 #include <qfont.h>
 #include <qlist.h>
 #include <qobject.h>
@@ -34,6 +35,7 @@ public:
     Q_INVOKABLE static bool copyFile(const QUrl& source, const QUrl& target, bool overwrite = true);
     Q_INVOKABLE static bool deleteFile(const QUrl& path);
     Q_INVOKABLE static QString toLocalFile(const QUrl& url);
+    Q_INVOKABLE static QString toBase64(const QByteArray& bytes);
 
     Q_INVOKABLE static qreal clamp(qreal value, qreal min, qreal max);
 
