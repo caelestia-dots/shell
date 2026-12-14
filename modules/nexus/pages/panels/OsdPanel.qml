@@ -1,4 +1,3 @@
-
 pragma ComponentBehavior: Bound
 
 import QtQuick.Layouts
@@ -30,7 +29,7 @@ PageBase {
             searchIcon: "toggle_on"
             text: Tr.trCtx("Enabled", "toggle label")
             subtext: Tr.tr("Show the on-screen display panel")
-            checked: Config.osd.enabled
+            checked: GlobalConfig.osd.enabled
             onToggled: GlobalConfig.osd.enabled = checked
         }
 
@@ -39,7 +38,7 @@ PageBase {
             searchIcon: "mouse"
             text: Tr.tr("Show on hover")
             subtext: Tr.tr("Reveal when the cursor reaches the screen edge")
-            checked: Config.osd.showOnHover
+            checked: GlobalConfig.osd.showOnHover
             onToggled: GlobalConfig.osd.showOnHover = checked
         }
 
@@ -49,7 +48,7 @@ PageBase {
             searchIcon: "timer"
             label: Tr.tr("Hide delay")
             subtext: Tr.tr("Time before the OSD closes (ms)")
-            value: Config.osd.hideDelay
+            value: GlobalConfig.osd.hideDelay
             from: 500
             to: 5000
             stepSize: 100
@@ -67,7 +66,7 @@ PageBase {
             searchIcon: "brightness_6"
             text: Tr.tr("Brightness")
             subtext: Tr.tr("Show the screen brightness slider")
-            checked: Config.osd.enableBrightness
+            checked: GlobalConfig.osd.enableBrightness
             onToggled: GlobalConfig.osd.enableBrightness = checked
         }
 
@@ -77,7 +76,7 @@ PageBase {
             searchIcon: "mic"
             text: Tr.tr("Microphone")
             subtext: Tr.tr("Show the microphone input slider")
-            checked: Config.osd.enableMicrophone
+            checked: GlobalConfig.osd.enableMicrophone
             onToggled: GlobalConfig.osd.enableMicrophone = checked
         }
     }

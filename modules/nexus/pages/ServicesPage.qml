@@ -79,7 +79,7 @@ PageBase {
             settingAnchor: "services-notifications"
             text: Tr.tr("Notifications")
             subtext: Tr.tr("Notifications, toasts, timeouts")
-            onClicked: root.nState.openSubPage(1)
+            onClicked: root.openSubPage(1)
         }
 
         // Polling

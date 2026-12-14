@@ -156,7 +156,12 @@ QString CUtils::readTextFile(const QString& path) {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
         return {};
-    return QString::fromUtf8(file.readAll());
+    const auto data = file.readAll();
+    if (file.error() != QFileDevice::NoError) {
+        qCWarning(lcCUtils) << "Failed to read" << path << ":" << file.errorString();
+        return {};
+    }
+    return QString::fromUtf8(data);
 }
 
 bool CUtils::writeTextFile(const QString& path, const QString& text) {
@@ -164,14 +169,21 @@ bool CUtils::writeTextFile(const QString& path, const QString& text) {
         qCWarning(lcCUtils) << "Failed to create directory for" << path;
         return false;
     }
-
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        qCWarning(lcCUtils) << "Failed to open" << path << "for writing";
+        qCWarning(lcCUtils) << "Failed to open" << path << "for writing:" << file.errorString();
         return false;
     }
-    if (file.write(text.toUtf8()) < 0 || !file.commit()) {
-        qCWarning(lcCUtils) << "Failed to write" << path;
+    const auto data = text.toUtf8();
+    const auto written = file.write(data);
+    if (written != data.size()) {
+        qCWarning(lcCUtils) << "Failed to write" << path << "- expected" << data.size() << "bytes, wrote" << written
+                            << "-" << file.errorString();
+        file.cancelWriting();
+        return false;
+    }
+    if (!file.commit()) {
+        qCWarning(lcCUtils) << "Failed to commit" << path << ":" << file.errorString();
         return false;
     }
     return true;
@@ -187,16 +199,30 @@ QStringList CUtils::listFiles(const QString& dir, const QString& suffix) {
 }
 
 QString CUtils::fileFingerprint(const QStringList& paths) {
-    // Listing order isn't stable
+    if (paths.isEmpty())
+        return {};
     auto sorted = paths;
     sorted.sort();
 
-    QCryptographicHash hash(QCryptographicHash::Sha1);
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+
     for (const auto& path : std::as_const(sorted)) {
-        const QFileInfo info(path);
-        hash.addData(path.toUtf8());
-        hash.addData(QByteArray::number(info.exists() ? info.size() : -1));
-        hash.addData(QByteArray::number(info.exists() ? info.lastModified().toMSecsSinceEpoch() : 0));
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) {
+            qCWarning(lcCUtils) << "Failed to open" << path << "for fingerprinting";
+            return {};
+        }
+        QCryptographicHash contentHash(QCryptographicHash::Sha256);
+        if (!contentHash.addData(&file) || file.error() != QFileDevice::NoError) {
+            qCWarning(lcCUtils) << "Failed to read" << path << "for fingerprinting";
+            return {};
+        }
+        const auto encodedPath = path.toUtf8();
+
+        hash.addData(QByteArray::number(encodedPath.size()));
+        hash.addData(QByteArrayLiteral(":"));
+        hash.addData(encodedPath);
+        hash.addData(contentHash.result());
     }
     return QString::fromLatin1(hash.result().toHex());
 }

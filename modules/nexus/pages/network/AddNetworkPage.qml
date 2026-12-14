@@ -40,7 +40,7 @@ PageBase {
             root.connecting = false;
             if (result && result.success) {
                 root.success = true;
-                root.nState.closeSubPage();
+                root.closeSubPage();
             } else {
                 root.failed = true;
                 if (root.secured)
@@ -61,8 +61,8 @@ PageBase {
         spacing: Tokens.spacing.large
 
         Connections {
-            function onSubPageClosed(): void {
-                if (root.success)
+            function onSubPageClosed(item: Item): void {
+                if (item !== root || root.success)
                     return;
 
                 const ssid = ssidField.text.trim();
@@ -201,7 +201,7 @@ PageBase {
                 horizontalPadding: Tokens.padding.extraLarge
                 type: TextButton.Tonal
                 text: Tr.trCtx("Cancel", "button")
-                onClicked: root.nState.closeSubPage()
+                onClicked: root.closeSubPage()
             }
 
             // Connect button — swaps to a loading spinner while connecting,

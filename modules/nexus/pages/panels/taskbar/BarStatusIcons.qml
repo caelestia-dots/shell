@@ -48,7 +48,7 @@ PageBase {
 
             z: 1
             first: true
-            values: Config.bar.statusIcons.values
+            values: GlobalConfig.bar.statusIcons.values
             onItemMoved: (from, to) => GlobalConfig.bar.statusIcons.move(from, to)
             onItemRemoved: index => GlobalConfig.bar.statusIcons.remove(index)
             onItemToggled: (index, checked) => GlobalConfig.bar.statusIcons.at(index).enabled = checked
@@ -94,7 +94,7 @@ PageBase {
             searchIcon: "open_in_new"
             text: Tr.tr("Popout on hover")
             subtext: Tr.tr("Show a details popout when hovering the status icons")
-            checked: Config.bar.popouts.statusIcons
+            checked: GlobalConfig.bar.popouts.statusIcons
             onToggled: GlobalConfig.bar.popouts.statusIcons = checked
         }
     }

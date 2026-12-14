@@ -49,7 +49,7 @@ PageBase {
                     filters: Images.validImageExtensions
                     onAccepted: path => {
                         Wallpapers.setWallpaper(path);
-                        root.nState.closeSubPage();
+                        root.closeSubPage();
                     }
                 }
             }
@@ -65,7 +65,7 @@ PageBase {
                 type: IconTextButton.Tonal
                 onClicked: {
                     Wallpapers.setRandom();
-                    root.nState.closeSubPage();
+                    root.closeSubPage();
                 }
             }
         }
@@ -78,7 +78,7 @@ PageBase {
             fillLabel: false
             onClicked: {
                 Wallpapers.setWallpaper(Quickshell.shellPath("assets/wallpaper.webp"));
-                root.nState.closeSubPage();
+                root.closeSubPage();
             }
         }
 
@@ -140,11 +140,13 @@ PageBase {
                     }
                     onClicked: {
                         if (modelData.parentDir !== Paths.wallsdir) {
+                            if (!root.ownsNavigation)
+                                return;
                             root.nState.selectedWallpaperCategory = Wallpapers.getCategoryFor(modelData);
-                            root.nState.openSubPage(2); // Category page
+                            root.openSubPage(2); // Category page
                         } else {
                             Wallpapers.setWallpaper(modelData.path);
-                            root.nState.closeSubPage();
+                            root.closeSubPage();
                         }
                     }
                 }

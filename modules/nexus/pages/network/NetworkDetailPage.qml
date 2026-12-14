@@ -84,14 +84,21 @@ PageBase {
 
     // Close if the network is no longer active (e.g. disconnected elsewhere).
     // ...But not when the page was opened from saved networks
+    onOwnsNavigationChanged: {
+        if (ownsNavigation && !nState.networkDetailsFromSaved && root.ipLoaded && !root.ap)
+            Qt.callLater(() => {
+                if (root.ownsNavigation && !root.nState.networkDetailsFromSaved && root.ipLoaded && !root.ap)
+                    root.closeSubPage();
+            });
+    }
+
     onApChanged: {
         if (!nState.networkDetailsFromSaved && root.ipLoaded && !root.ap)
-            nState.closeSubPage();
+            root.closeSubPage();
     }
 
     title: root.ssid || Tr.tr("Network")
     isSubPage: true
-    searchable: false
 
     Component.onCompleted: {
         Nmcli.getWirelessDeviceDetails("", () => {});
@@ -125,7 +132,7 @@ PageBase {
 
                 onClicked: {
                     Nmcli.forgetNetwork(root.ssid);
-                    root.nState.closeSubPage();
+                    root.closeSubPage();
                 }
 
                 ColumnLayout {
@@ -164,7 +171,7 @@ PageBase {
 
                 onClicked: {
                     Nmcli.disconnectFromNetwork();
-                    root.nState.closeSubPage();
+                    root.closeSubPage();
                 }
 
                 ColumnLayout {

@@ -34,7 +34,6 @@ PageBase {
 
         ToggleRow {
             text: Tr.trCtx("Muted", "audio output muted")
-            searchable: false
             checked: Audio.muted
             onToggled: Audio.setStreamMuted(Audio.sink, checked)
         }
@@ -64,7 +63,6 @@ PageBase {
 
         ToggleRow {
             text: Tr.trCtx("Muted", "audio input muted")
-            searchable: false
             checked: Audio.sourceMuted
             onToggled: Audio.setStreamMuted(Audio.source, checked)
         }
@@ -88,7 +86,7 @@ PageBase {
             settingAnchor: "audio-app-volumes"
             text: Tr.tr("App volumes")
             subtext: Audio.streams.length === 0 ? Tr.tr("No apps playing audio") : Tr.trN("%n app playing audio", "%n apps playing audio", Audio.streams.length)
-            onClicked: root.nState.openSubPage(1)
+            onClicked: root.openSubPage(1)
         }
     }
 }

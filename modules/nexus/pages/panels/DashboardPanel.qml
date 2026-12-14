@@ -29,7 +29,7 @@ PageBase {
             settingAnchor: "dash-enabled"
             searchIcon: "toggle_on"
             text: Tr.trCtx("Enabled", "toggle label")
-            checked: Config.dashboard.enabled
+            checked: GlobalConfig.dashboard.enabled
             onToggled: GlobalConfig.dashboard.enabled = checked
         }
 
@@ -38,7 +38,7 @@ PageBase {
             searchIcon: "mouse"
             text: Tr.tr("Show on hover")
             subtext: Tr.tr("Reveal when the cursor reaches the screen edge")
-            checked: Config.dashboard.showOnHover
+            checked: GlobalConfig.dashboard.showOnHover
             onToggled: GlobalConfig.dashboard.showOnHover = checked
         }
 
@@ -48,7 +48,7 @@ PageBase {
             searchIcon: "timer"
             text: Tr.tr("Show clock seconds")
             subtext: Tr.tr("Display seconds for the clock in the main panel")
-            checked: Config.dashboard.showClockSeconds
+            checked: GlobalConfig.dashboard.showClockSeconds
             onToggled: GlobalConfig.dashboard.showClockSeconds = checked
         }
 
@@ -62,7 +62,7 @@ PageBase {
             settingAnchor: "dash-dashboard"
             searchIcon: "tab"
             text: Tr.tr("Dashboard")
-            checked: Config.dashboard.showDashboard
+            checked: GlobalConfig.dashboard.showDashboard
             onToggled: GlobalConfig.dashboard.showDashboard = checked
         }
 
@@ -70,7 +70,7 @@ PageBase {
             settingAnchor: "dash-media"
             searchIcon: "play_circle"
             text: Tr.tr("Media")
-            checked: Config.dashboard.showMedia
+            checked: GlobalConfig.dashboard.showMedia
             onToggled: GlobalConfig.dashboard.showMedia = checked
         }
 
@@ -78,7 +78,7 @@ PageBase {
             settingAnchor: "dash-performance"
             searchIcon: "speed"
             text: Tr.tr("Performance")
-            checked: Config.dashboard.showPerformance
+            checked: GlobalConfig.dashboard.showPerformance
             onToggled: GlobalConfig.dashboard.showPerformance = checked
         }
 
@@ -87,7 +87,7 @@ PageBase {
             settingAnchor: "dash-weather"
             searchIcon: "partly_cloudy_day"
             text: Tr.tr("Weather")
-            checked: Config.dashboard.showWeather
+            checked: GlobalConfig.dashboard.showWeather
             onToggled: GlobalConfig.dashboard.showWeather = checked
         }
 
@@ -101,7 +101,7 @@ PageBase {
             settingAnchor: "dash-battery"
             searchIcon: "battery_full"
             text: Tr.tr("Battery")
-            checked: Config.dashboard.performance.showBattery
+            checked: GlobalConfig.dashboard.performance.showBattery
             onToggled: GlobalConfig.dashboard.performance.showBattery = checked
         }
 
@@ -109,7 +109,7 @@ PageBase {
             settingAnchor: "dash-gpu"
             searchIcon: "developer_board"
             text: Tr.tr("GPU")
-            checked: Config.dashboard.performance.showGpu
+            checked: GlobalConfig.dashboard.performance.showGpu
             onToggled: GlobalConfig.dashboard.performance.showGpu = checked
         }
 
@@ -117,7 +117,7 @@ PageBase {
             settingAnchor: "dash-cpu"
             searchIcon: "memory"
             text: Tr.tr("CPU")
-            checked: Config.dashboard.performance.showCpu
+            checked: GlobalConfig.dashboard.performance.showCpu
             onToggled: GlobalConfig.dashboard.performance.showCpu = checked
         }
 
@@ -125,7 +125,7 @@ PageBase {
             settingAnchor: "dash-memory"
             searchIcon: "memory_alt"
             text: Tr.tr("Memory")
-            checked: Config.dashboard.performance.showMemory
+            checked: GlobalConfig.dashboard.performance.showMemory
             onToggled: GlobalConfig.dashboard.performance.showMemory = checked
         }
 
@@ -133,7 +133,7 @@ PageBase {
             settingAnchor: "dash-storage"
             searchIcon: "hard_drive"
             text: Tr.tr("Storage")
-            checked: Config.dashboard.performance.showStorage
+            checked: GlobalConfig.dashboard.performance.showStorage
             onToggled: GlobalConfig.dashboard.performance.showStorage = checked
         }
 
@@ -142,7 +142,7 @@ PageBase {
             settingAnchor: "dash-network"
             searchIcon: "network_check"
             text: Tr.tr("Network")
-            checked: Config.dashboard.performance.showNetwork
+            checked: GlobalConfig.dashboard.performance.showNetwork
             onToggled: GlobalConfig.dashboard.performance.showNetwork = checked
         }
 
@@ -158,7 +158,7 @@ PageBase {
             searchIcon: "drag_pan"
             label: Tr.tr("Drag threshold")
             subtext: Tr.tr("Pixels dragged before the dashboard opens")
-            value: Config.dashboard.dragThreshold
+            value: GlobalConfig.dashboard.dragThreshold
             from: 0
             to: 200
             stepSize: 5

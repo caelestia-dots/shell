@@ -29,7 +29,7 @@ PageBase {
             settingAnchor: "launcher-enabled"
             searchIcon: "toggle_on"
             text: Tr.trCtx("Enabled", "toggle label")
-            checked: Config.launcher.enabled
+            checked: GlobalConfig.launcher.enabled
             onToggled: GlobalConfig.launcher.enabled = checked
         }
 
@@ -38,7 +38,7 @@ PageBase {
             searchIcon: "mouse"
             text: Tr.tr("Show on hover")
             subtext: Tr.tr("Reveal when the cursor reaches the screen edge")
-            checked: Config.launcher.showOnHover
+            checked: GlobalConfig.launcher.showOnHover
             onToggled: GlobalConfig.launcher.showOnHover = checked
         }
 
@@ -76,7 +76,7 @@ PageBase {
             settingAnchor: "launcher-max-items-shown"
             searchIcon: "format_list_numbered"
             label: Tr.tr("Max items shown")
-            value: Config.launcher.maxShown
+            value: GlobalConfig.launcher.maxShown
             from: 1
             to: 20
             stepSize: 1
@@ -87,7 +87,7 @@ PageBase {
             settingAnchor: "launcher-max-wallpapers"
             searchIcon: "photo_library"
             label: Tr.tr("Max wallpapers")
-            value: Config.launcher.maxWallpapers
+            value: GlobalConfig.launcher.maxWallpapers
             from: 1
             to: 30
             stepSize: 1
@@ -100,7 +100,7 @@ PageBase {
             searchIcon: "drag_pan"
             label: Tr.tr("Drag threshold")
             subtext: Tr.tr("Pixels dragged before the launcher opens")
-            value: Config.launcher.dragThreshold
+            value: GlobalConfig.launcher.dragThreshold
             from: 0
             to: 200
             stepSize: 5

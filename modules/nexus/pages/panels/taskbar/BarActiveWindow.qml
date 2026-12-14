@@ -22,7 +22,7 @@ PageBase {
             settingAnchor: "bar-aw-compact"
             searchIcon: "compress"
             text: Tr.trCtx("Compact", "taskbar active window layout")
-            checked: Config.bar.activeWindow.compact
+            checked: GlobalConfig.bar.activeWindow.compact
             onToggled: GlobalConfig.bar.activeWindow.compact = checked
         }
 
@@ -30,7 +30,7 @@ PageBase {
             settingAnchor: "bar-aw-inverted"
             searchIcon: "invert_colors"
             text: Tr.trCtx("Inverted", "taskbar active window: swap the title and class order")
-            checked: Config.bar.activeWindow.inverted
+            checked: GlobalConfig.bar.activeWindow.inverted
             onToggled: GlobalConfig.bar.activeWindow.inverted = checked
         }
 
@@ -39,7 +39,7 @@ PageBase {
             searchIcon: "mouse"
             text: Tr.tr("Show on hover")
             subtext: Tr.tr("Only show the active window title while hovering")
-            checked: Config.bar.activeWindow.showOnHover
+            checked: GlobalConfig.bar.activeWindow.showOnHover
             onToggled: GlobalConfig.bar.activeWindow.showOnHover = checked
         }
 
@@ -49,7 +49,7 @@ PageBase {
             searchIcon: "open_in_new"
             text: Tr.tr("Popout on hover")
             subtext: Tr.tr("Show a window details popout when hovering")
-            checked: Config.bar.popouts.activeWindow
+            checked: GlobalConfig.bar.popouts.activeWindow
             onToggled: GlobalConfig.bar.popouts.activeWindow = checked
         }
     }

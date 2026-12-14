@@ -28,7 +28,7 @@ PageBase {
             settingAnchor: "sidebar-enabled"
             searchIcon: "toggle_on"
             text: Tr.trCtx("Enabled", "toggle label")
-            checked: Config.sidebar.enabled
+            checked: GlobalConfig.sidebar.enabled
             onToggled: GlobalConfig.sidebar.enabled = checked
         }
 
@@ -37,7 +37,7 @@ PageBase {
             searchIcon: "mouse"
             text: Tr.tr("Show on hover")
             subtext: Tr.tr("Reveal when the cursor reaches the screen edge")
-            checked: Config.sidebar.showOnHover
+            checked: GlobalConfig.sidebar.showOnHover
             onToggled: GlobalConfig.sidebar.showOnHover = checked
         }
 
@@ -47,7 +47,7 @@ PageBase {
             searchIcon: "drag_pan"
             label: Tr.tr("Drag threshold")
             subtext: Tr.tr("Pixels dragged before the sidebar opens")
-            value: Config.sidebar.dragThreshold
+            value: GlobalConfig.sidebar.dragThreshold
             from: 0
             to: 200
             stepSize: 5

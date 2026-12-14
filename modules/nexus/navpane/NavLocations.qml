@@ -20,14 +20,14 @@ VerticalFadeFlickable {
     // Only set for key presses, after a new query the rows still report their old positions
     property bool followSelection
 
-    readonly property var screenConfig: Config.screen ? GlobalConfig.forScreen(Config.screen) : GlobalConfig
+    readonly property int maxNetworksShown: Config.screen ? Config.nexus.maxNetworksShown : GlobalConfig.nexus.maxNetworksShown
 
     readonly property string search: nState.searchText
     readonly property bool searching: search.length > 0
     readonly property var results: {
         if (!searching)
             return [];
-        return SettingsSearcher.query(search);
+        return SettingsSearcher.query(search, maxNetworksShown);
     }
     readonly property var groups: {
         const out = [];
@@ -58,25 +58,19 @@ VerticalFadeFlickable {
     readonly property var navigable: groups.reduce((all, g) => all.concat(g.entries), [])
     readonly property string currentAnchor: navigable.some(e => e.anchor === selectedAnchor) ? selectedAnchor : navigable[0]?.anchor ?? ""
 
-    // Global-only options must be read from GlobalConfig, reading them from a screen's layer logs a warning
-    function configValue(path: string, global: bool): bool {
-        let obj = global ? GlobalConfig : screenConfig;
-        for (const part of path.split(".")) {
-            if (obj === undefined || obj === null)
-                return false;
-            obj = obj[part];
-        }
-        return obj ?? false;
-    }
-
     function openEntry(entry: var): void {
+        if (!entry || !SettingsSearcher.isAvailable(entry.anchor, maxNetworksShown))
+            return;
+
         // The ethernet detail page shows the selected interface, which a deep link doesn't set
         if (entry.anchor.startsWith("ethernet-")) {
             const active = Nmcli.activeEthernet ?? Nmcli.ethernetDevices[0] ?? null;
-            if (active)
-                nState.selectedEthernetInterface = active.iface;
+            if (!active)
+                return;
+            nState.selectedEthernetInterface = active.iface;
         }
-        nState.jumpToSetting(entry.pageIdx, entry.subPath, entry.anchor);
+        if (!nState.jumpToSetting(entry.pageIdx, entry.subPath, entry.anchor))
+            console.warn("Nexus: rejected search navigation", entry.anchor, "page", entry.pageIdx, "page count", nState.pageCount, "path", JSON.stringify(entry.subPath));
     }
 
     function moveSelection(delta: int): void {
@@ -191,7 +185,7 @@ VerticalFadeFlickable {
                     bottomLeftRadius: parent.bottomLeftRadius
                     bottomRightRadius: parent.bottomRightRadius
 
-                    onClicked: root.nState.currentPageIdx = item.index
+                    onClicked: root.nState.selectPage(item.index)
                 }
 
                 RowLayout {
@@ -411,21 +405,23 @@ VerticalFadeFlickable {
                                         }
 
                                         StyledText {
+                                            readonly property var highlighted: SettingsSearcher.highlight(result.modelData.title, root.search, Colours.palette.m3primary)
+
                                             Layout.fillWidth: true
-                                            text: SettingsSearcher.highlight(result.modelData.title, root.search, Colours.palette.m3primary)
-                                            // Must stay PlainText without a highlight, unhighlighted text isn't escaped
-                                            textFormat: text.includes("<font") ? Text.StyledText : Text.PlainText
+                                            text: highlighted.text
+                                            textFormat: highlighted.matched ? Text.StyledText : Text.PlainText
                                             color: result.isCurrent ? Colours.palette.m3primary : Colours.palette.m3onSurface
                                             font: Tokens.font.body.medium
                                             elide: Text.ElideRight
                                         }
 
                                         StyledText {
+                                            readonly property var highlighted: SettingsSearcher.highlight(result.modelData.subtext, root.search, Colours.palette.m3primary)
+
                                             Layout.fillWidth: true
                                             visible: result.modelData.subtext.length > 0
-                                            text: SettingsSearcher.highlight(result.modelData.subtext, root.search, Colours.palette.m3primary)
-                                            // Must stay PlainText without a highlight, unhighlighted text isn't escaped
-                                            textFormat: text.includes("<font") ? Text.StyledText : Text.PlainText
+                                            text: highlighted.text
+                                            textFormat: highlighted.matched ? Text.StyledText : Text.PlainText
                                             color: Colours.palette.m3outline
                                             font: Tokens.font.label.small
                                             elide: Text.ElideRight
@@ -475,12 +471,15 @@ VerticalFadeFlickable {
                                     visible: active
 
                                     sourceComponent: StyledSwitch {
-                                        checked: root.configValue(result.modelData.togglePath, result.modelData.toggleGlobal)
+                                        checked: result.modelData.toggleValue === true
                                         cLayer: 3
                                         scale: 0.85
                                         transformOrigin: Item.Right
 
-                                        onToggled: result.modelData.setToggle(checked)
+                                        onToggled: {
+                                            if (!result.modelData.setToggle(checked))
+                                                checked = Qt.binding(() => result.modelData.toggleValue === true);
+                                        }
                                     }
                                 }
                             }

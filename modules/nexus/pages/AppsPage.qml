@@ -76,7 +76,7 @@ PageBase {
             settingAnchor: "apps-all-apps"
             text: Tr.tr("All apps")
             subtext: Tr.tr("Browse installed apps, set favourites and hidden")
-            onClicked: root.nState.openSubPage(1)
+            onClicked: root.openSubPage(1)
         }
     }
 

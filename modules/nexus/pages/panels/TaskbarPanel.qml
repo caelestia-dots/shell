@@ -29,7 +29,7 @@ PageBase {
             searchIcon: "push_pin"
             text: Tr.tr("Persistent")
             subtext: Tr.tr("Keep the bar visible at all times")
-            checked: Config.bar.persistent
+            checked: GlobalConfig.bar.persistent
             onToggled: GlobalConfig.bar.persistent = checked
         }
 
@@ -38,7 +38,7 @@ PageBase {
             searchIcon: "mouse"
             text: Tr.tr("Show on hover")
             subtext: Tr.tr("Reveal the bar when the cursor reaches the screen edge")
-            checked: Config.bar.showOnHover
+            checked: GlobalConfig.bar.showOnHover
             onToggled: GlobalConfig.bar.showOnHover = checked
         }
 
@@ -48,7 +48,7 @@ PageBase {
             searchIcon: "drag_pan"
             label: Tr.tr("Drag threshold")
             subtext: Tr.tr("Pixels dragged before the bar reveals")
-            value: Config.bar.dragThreshold
+            value: GlobalConfig.bar.dragThreshold
             from: 0
             to: 200
             stepSize: 5
@@ -66,7 +66,7 @@ PageBase {
             settingAnchor: "taskbar-workspaces"
             text: Tr.tr("Workspaces")
             subtext: Tr.tr("Indicators, window icons")
-            onClicked: root.nState.openSubPage(7)
+            onClicked: root.openSubPage(7)
         }
 
         NavRow {
@@ -74,7 +74,7 @@ PageBase {
             settingAnchor: "taskbar-active-window"
             text: Tr.tr("Active window")
             subtext: Tr.tr("Title display, popout")
-            onClicked: root.nState.openSubPage(8)
+            onClicked: root.openSubPage(8)
         }
 
         NavRow {
@@ -82,7 +82,7 @@ PageBase {
             settingAnchor: "taskbar-tray"
             text: Tr.tr("Tray")
             subtext: Tr.tr("System tray icons")
-            onClicked: root.nState.openSubPage(9)
+            onClicked: root.openSubPage(9)
         }
 
         NavRow {
@@ -90,7 +90,7 @@ PageBase {
             settingAnchor: "taskbar-status-icons"
             text: Tr.tr("Status icons")
             subtext: Tr.tr("Visible indicators")
-            onClicked: root.nState.openSubPage(10)
+            onClicked: root.openSubPage(10)
         }
 
         NavRow {
@@ -99,7 +99,7 @@ PageBase {
             settingAnchor: "taskbar-clock"
             text: Tr.tr("Clock")
             subtext: Tr.tr("Date, icon, background")
-            onClicked: root.nState.openSubPage(11)
+            onClicked: root.openSubPage(11)
         }
 
         // Scroll actions
@@ -113,7 +113,7 @@ PageBase {
             searchIcon: "swipe"
             text: Tr.tr("Workspaces")
             subtext: Tr.tr("Scroll over the workspace indicator to switch workspaces")
-            checked: Config.bar.scrollActions.workspaces
+            checked: GlobalConfig.bar.scrollActions.workspaces
             onToggled: GlobalConfig.bar.scrollActions.workspaces = checked
         }
 
@@ -122,7 +122,7 @@ PageBase {
             searchIcon: "volume_up"
             text: Tr.tr("Volume")
             subtext: Tr.tr("Scroll on the top half of the bar to adjust volume")
-            checked: Config.bar.scrollActions.volume
+            checked: GlobalConfig.bar.scrollActions.volume
             onToggled: GlobalConfig.bar.scrollActions.volume = checked
         }
 
@@ -132,7 +132,7 @@ PageBase {
             searchIcon: "brightness_6"
             text: Tr.tr("Brightness")
             subtext: Tr.tr("Scroll on the bottom half of the bar to adjust brightness")
-            checked: Config.bar.scrollActions.brightness
+            checked: GlobalConfig.bar.scrollActions.brightness
             onToggled: GlobalConfig.bar.scrollActions.brightness = checked
         }
     }

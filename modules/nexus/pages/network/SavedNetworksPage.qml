@@ -56,9 +56,11 @@ PageBase {
                 anchors.fill: undefined
 
                 onClicked: {
+                    if (!root.ownsNavigation)
+                        return;
                     root.nState.selectedNetworkSsid = saved.modelData;
                     root.nState.networkDetailsFromSaved = true;
-                    root.nState.openSubPage(3); // Shared network detail/edit sub-page
+                    root.openSubPage(3); // Shared network detail/edit sub-page
                 }
 
                 RowLayout {

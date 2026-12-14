@@ -166,8 +166,10 @@ PageBase {
                                     label.fill: 0
 
                                     onClicked: {
+                                        if (!root.ownsNavigation)
+                                            return;
                                         root.nState.selectedBtDevice = device.modelData;
-                                        root.nState.openSubPage(1); // Per device info page
+                                        root.openSubPage(1); // Per device info page
                                     }
                                 }
                             }
@@ -191,7 +193,7 @@ PageBase {
             settingAnchor: "bluetooth-pair-device"
             text: Tr.tr("Pair new device")
             disabled: !root.btEnabled
-            onClicked: root.nState.openSubPage(2)
+            onClicked: root.openSubPage(2)
         }
 
         ToggleRow {

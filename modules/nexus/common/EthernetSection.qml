@@ -103,8 +103,10 @@ ColumnLayout {
             // Tap opens the detail page for this interface.
             StateLayer {
                 onClicked: {
+                    if (!root.nState.ownsSource(root))
+                        return;
                     root.nState.selectedEthernetInterface = ethRow.modelData.iface;
-                    root.nState.openSubPage(1);
+                    root.nState.openSubPage(1, root);
                 }
             }
 

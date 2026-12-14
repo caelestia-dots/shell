@@ -67,9 +67,11 @@ ItemList {
                 root.networkSelected(modelData);
             } else {
                 // Active network: open its detail/settings sub-page.
+                if (!root.nState.ownsSource(root))
+                    return;
                 root.nState.selectedNetworkSsid = modelData.ssid;
                 root.nState.networkDetailsFromSaved = false;
-                root.nState.openSubPage(3);
+                root.nState.openSubPage(3, root);
             }
         }
 

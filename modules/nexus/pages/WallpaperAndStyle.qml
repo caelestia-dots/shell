@@ -95,7 +95,7 @@ PageBase {
                 horizontalPadding: Tokens.padding.extraLarge
                 verticalPadding: Tokens.padding.medium
                 disabled: !Config.background.wallpaperEnabled
-                onClicked: root.nState.openSubPage(1) // Wallpaper page
+                onClicked: root.openSubPage(1) // Wallpaper page
             }
 
             IconTextButton {
@@ -107,7 +107,7 @@ PageBase {
                 type: IconTextButton.Tonal
                 horizontalPadding: Tokens.padding.extraLarge
                 verticalPadding: Tokens.padding.medium
-                onClicked: root.nState.openSubPage(3) // Colours page
+                onClicked: root.openSubPage(3) // Colours page
             }
         }
 
@@ -116,7 +116,7 @@ PageBase {
             settingAnchor: "style-display-wallpaper"
             searchIcon: "wallpaper"
             text: Tr.tr("Display wallpaper")
-            checked: Config.background.wallpaperEnabled
+            checked: GlobalConfig.background.wallpaperEnabled
             onToggled: GlobalConfig.background.wallpaperEnabled = checked
         }
 

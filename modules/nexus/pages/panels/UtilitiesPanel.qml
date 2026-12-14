@@ -9,7 +9,7 @@ PageBase {
     id: root
 
     function isToggleOn(id: string): bool {
-        const item = Config.utilities.quickToggles.values.find(t => t.id === id);
+        const item = GlobalConfig.utilities.quickToggles.values.find(t => t.id === id);
         return item?.enabled ?? false;
     }
 
@@ -50,7 +50,7 @@ PageBase {
             searchIcon: "toggle_on"
             text: Tr.trCtx("Enabled", "toggle label")
             subtext: Tr.tr("Show the utilities panel")
-            checked: Config.utilities.enabled
+            checked: GlobalConfig.utilities.enabled
             onToggled: GlobalConfig.utilities.enabled = checked
         }
 
@@ -60,7 +60,7 @@ PageBase {
             searchIcon: "mouse"
             text: Tr.tr("Show on hover")
             subtext: Tr.tr("Reveal when the cursor reaches the screen edge")
-            checked: Config.utilities.showOnHover
+            checked: GlobalConfig.utilities.showOnHover
             onToggled: GlobalConfig.utilities.showOnHover = checked
         }
 
@@ -75,7 +75,7 @@ PageBase {
             searchIcon: "coffee"
             text: Tr.tr("Keep awake")
             subtext: Tr.tr("Show the idle inhibitor card")
-            checked: Config.utilities.cards.keepAwake
+            checked: GlobalConfig.utilities.cards.keepAwake
             onToggled: GlobalConfig.utilities.cards.keepAwake = checked
         }
 
@@ -84,7 +84,7 @@ PageBase {
             searchIcon: "screen_record"
             text: Tr.tr("Screen recorder")
             subtext: Tr.tr("Show the screen recorder card")
-            checked: Config.utilities.cards.recorder
+            checked: GlobalConfig.utilities.cards.recorder
             onToggled: GlobalConfig.utilities.cards.recorder = checked
         }
 
@@ -94,7 +94,7 @@ PageBase {
             searchIcon: "tune"
             text: Tr.tr("Quick toggles")
             subtext: Tr.tr("Show the quick toggles card")
-            checked: Config.utilities.cards.quickToggles
+            checked: GlobalConfig.utilities.cards.quickToggles
             onToggled: GlobalConfig.utilities.cards.quickToggles = checked
         }
 
@@ -109,7 +109,7 @@ PageBase {
             searchIcon: "wifi"
             text: Tr.tr("Wi-Fi")
             subtext: Tr.tr("Toggle wireless networking")
-            disabled: !Config.utilities.cards.quickToggles
+            disabled: !GlobalConfig.utilities.cards.quickToggles
             checked: root.isToggleOn("wifi")
             onToggled: root.setToggleOn("wifi", checked)
         }
@@ -119,7 +119,7 @@ PageBase {
             searchIcon: "bluetooth"
             text: Tr.tr("Bluetooth")
             subtext: Tr.tr("Toggle the Bluetooth adapter")
-            disabled: !Config.utilities.cards.quickToggles
+            disabled: !GlobalConfig.utilities.cards.quickToggles
             checked: root.isToggleOn("bluetooth")
             onToggled: root.setToggleOn("bluetooth", checked)
         }
@@ -129,7 +129,7 @@ PageBase {
             searchIcon: "mic"
             text: Tr.tr("Microphone")
             subtext: Tr.tr("Mute or unmute the default source")
-            disabled: !Config.utilities.cards.quickToggles
+            disabled: !GlobalConfig.utilities.cards.quickToggles
             checked: root.isToggleOn("mic")
             onToggled: root.setToggleOn("mic", checked)
         }
@@ -139,7 +139,7 @@ PageBase {
             searchIcon: "settings"
             text: Tr.tr("Settings")
             subtext: Tr.tr("Open the settings window")
-            disabled: !Config.utilities.cards.quickToggles
+            disabled: !GlobalConfig.utilities.cards.quickToggles
             checked: root.isToggleOn("settings")
             onToggled: root.setToggleOn("settings", checked)
         }
@@ -149,7 +149,7 @@ PageBase {
             searchIcon: "sports_esports"
             text: Tr.tr("Game mode")
             subtext: Tr.tr("Toggle game mode")
-            disabled: !Config.utilities.cards.quickToggles
+            disabled: !GlobalConfig.utilities.cards.quickToggles
             checked: root.isToggleOn("gameMode")
             onToggled: root.setToggleOn("gameMode", checked)
         }
@@ -159,7 +159,7 @@ PageBase {
             searchIcon: "wallpaper"
             text: Tr.tr("Live wallpaper")
             subtext: Tr.tr("Play or pause the live wallpaper")
-            disabled: !Config.utilities.cards.quickToggles
+            disabled: !GlobalConfig.utilities.cards.quickToggles
             checked: root.isToggleOn("wallpaperPlaying")
             onToggled: root.setToggleOn("wallpaperPlaying", checked)
         }
@@ -169,7 +169,7 @@ PageBase {
             searchIcon: "do_not_disturb_on"
             text: Tr.tr("Do not disturb")
             subtext: Tr.tr("Silence notifications")
-            disabled: !Config.utilities.cards.quickToggles
+            disabled: !GlobalConfig.utilities.cards.quickToggles
             checked: root.isToggleOn("dnd")
             onToggled: root.setToggleOn("dnd", checked)
         }
@@ -180,7 +180,7 @@ PageBase {
             searchIcon: "vpn_key"
             text: Tr.tr("VPN")
             subtext: Tr.tr("Connect or disconnect the VPN")
-            disabled: !Config.utilities.cards.quickToggles
+            disabled: !GlobalConfig.utilities.cards.quickToggles
             checked: root.isToggleOn("vpn")
             onToggled: root.setToggleOn("vpn", checked)
         }

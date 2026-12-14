@@ -24,7 +24,7 @@ PageBase {
             // TRANSLATORS: the number of workspaces shown on the bar
             label: Tr.trCtx("Shown", "bar workspaces")
             subtext: Tr.tr("Number of workspaces displayed")
-            value: Config.bar.workspaces.shown
+            value: GlobalConfig.bar.workspaces.shown
             from: 1
             to: 20
             stepSize: 1
@@ -35,7 +35,7 @@ PageBase {
             settingAnchor: "bar-ws-active-indicator"
             searchIcon: "radio_button_checked"
             text: Tr.trCtx("Active indicator", "bar workspaces")
-            checked: Config.bar.workspaces.activeIndicator
+            checked: GlobalConfig.bar.workspaces.activeIndicator
             onToggled: GlobalConfig.bar.workspaces.activeIndicator = checked
         }
 
@@ -43,7 +43,7 @@ PageBase {
             settingAnchor: "bar-ws-active-trail"
             searchIcon: "gesture"
             text: Tr.trCtx("Active trail", "bar workspaces")
-            checked: Config.bar.workspaces.activeTrail
+            checked: GlobalConfig.bar.workspaces.activeTrail
             onToggled: GlobalConfig.bar.workspaces.activeTrail = checked
         }
 
@@ -51,7 +51,7 @@ PageBase {
             settingAnchor: "bar-ws-occupied-background"
             searchIcon: "layers"
             text: Tr.trCtx("Occupied background", "bar workspaces")
-            checked: Config.bar.workspaces.occupiedBg
+            checked: GlobalConfig.bar.workspaces.occupiedBg
             onToggled: GlobalConfig.bar.workspaces.occupiedBg = checked
         }
 
@@ -60,7 +60,7 @@ PageBase {
             searchIcon: "check_box_outline_blank"
             text: Tr.trCtx("Show unoccupied", "bar workspaces")
             subtext: Tr.tr("Show workspaces that are inactive and empty")
-            checked: Config.bar.workspaces.showUnoccupied
+            checked: GlobalConfig.bar.workspaces.showUnoccupied
             onToggled: GlobalConfig.bar.workspaces.showUnoccupied = checked
         }
 
@@ -69,7 +69,7 @@ PageBase {
             searchIcon: "desktop_windows"
             text: Tr.trCtx("Per monitor", "bar workspaces")
             subtext: Tr.tr("Hide workspaces not on the current monitor")
-            checked: Config.bar.workspaces.perMonitor
+            checked: GlobalConfig.bar.workspaces.perMonitor
             onToggled: GlobalConfig.bar.workspaces.perMonitor = checked
         }
 
@@ -78,7 +78,7 @@ PageBase {
             searchIcon: "grid_view"
             text: Tr.trCtx("Show windows", "bar workspaces")
             subtext: Tr.tr("Show icons of open windows on each workspace")
-            checked: Config.bar.workspaces.showWindows
+            checked: GlobalConfig.bar.workspaces.showWindows
             onToggled: GlobalConfig.bar.workspaces.showWindows = checked
         }
 
@@ -86,7 +86,7 @@ PageBase {
             settingAnchor: "bar-ws-windows-on-special-workspaces"
             searchIcon: "star"
             text: Tr.trCtx("Windows on special workspaces", "bar workspaces")
-            checked: Config.bar.workspaces.showWindowsOnSpecialWorkspaces
+            checked: GlobalConfig.bar.workspaces.showWindowsOnSpecialWorkspaces
             onToggled: GlobalConfig.bar.workspaces.showWindowsOnSpecialWorkspaces = checked
         }
 
@@ -96,7 +96,7 @@ PageBase {
             searchIcon: "filter_9_plus"
             // TRANSLATORS: maximum number of window icons shown per workspace
             label: Tr.trCtx("Max window icons", "bar workspaces")
-            value: Config.bar.workspaces.maxWindowIcons
+            value: GlobalConfig.bar.workspaces.maxWindowIcons
             from: 0
             to: 20
             stepSize: 1

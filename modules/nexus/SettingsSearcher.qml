@@ -1,6 +1,8 @@
 pragma Singleton
 
 import "../../utils/scripts/fzf.js" as Fzf
+import "../../utils/scripts/nexus-config.js" as ConfigAccess
+import "../../utils/scripts/nexus-navigation.js" as Navigation
 import "../../utils/scripts/settings-indexer.js" as SettingsIndexer
 import QtQuick
 import Quickshell
@@ -15,223 +17,200 @@ Singleton {
     id: root
 
     property var indexEntries: []
-    property var inverted: ({})
-    property var ranking: ({})
-    readonly property var tokenKeys: Object.keys(inverted).sort()
-    readonly property var highlightCache: ({
+    // Normal search, fuzzy search and translated ranking titles are published together.
+    property var searchData: null
+    property var highlightCache: ({
             "search": "",
+            "keepStopwords": false,
             "tokens": []
         })
-    readonly property var foldCache: ({})
-    property var fzfFinder: null
+    property var foldCache: Object.create(null)
     // Bump when the cached data's shape changes
-    readonly property int cacheVersion: 7
+    readonly property int cacheVersion: 8
     // Keep as a property: qmllint ignores identifiers in template literals and would flag qs.utils as unused
     readonly property string cachePath: Paths.cache + "/settings-index.json"
     property string cacheKey
     readonly property int maxResults: Math.max(1, GlobalConfig.nexus.maxSearchResults)
 
-    function query(search: string): list<QtObject> {
-        const tokens = SettingsIndexer.splitWords(search);
-        if (tokens.length === 0)
+    function query(search: string, maxNetworksShown: int): list<QtObject> {
+        const data = root.searchData;
+        if (!data)
+            return [];
+        const prepared = SettingsIndexer.prepareQuery(search, data.keepStopwords);
+        if (prepared.tokens.length === 0)
             return [];
 
-        const scores = ({});
-        const hitCounts = ({});
-        for (const token of tokens) {
-            const matches = root.lookup(token);
-            for (const id in matches) {
-                scores[id] = (scores[id] ?? 0) + matches[id];
-                hitCounts[id] = (hitCounts[id] ?? 0) + 1;
-            }
-        }
-
-        const ranked = Object.keys(scores).filter(id => hitCounts[id] === tokens.length).sort((a, b) => scores[b] - scores[a] || (parseInt(a) - parseInt(b)));
-
         const all = entries.instances;
-        const usable = e => e !== undefined && root.isAvailable(e.anchor);
-        const out = [];
-        for (const id of ranked) {
-            const entry = all[parseInt(id)];
-            if (usable(entry))
-                out.push(entry);
-            if (out.length >= root.maxResults)
-                break;
-        }
 
-        if (out.length < 5 && root.fzfFinder) {
-            const seen = ({});
-            for (const id of ranked)
-                seen[id] = true;
-            const fuzzy = root.fzfFinder.find(SettingsIndexer.fold(search));
-            for (const r of fuzzy) {
-                const idx = r.item.idx;
-                if (seen[idx])
-                    continue;
-                seen[idx] = true;
-                const entry = all[idx];
-                if (usable(entry))
-                    out.push(entry);
-                if (out.length >= root.maxResults)
-                    break;
-            }
-        }
+        const ranked = SettingsIndexer.rankSnapshot(prepared, data);
 
-        return out;
+        const usable = e => e !== undefined && root.isAvailable(e.anchor, maxNetworksShown);
+        const findFuzzy = () => data.finder.find(prepared.phrase).sort(SettingsIndexer.compareFuzzyResults);
+
+        return SettingsIndexer.selectResults(ranked, all, root.maxResults, usable, findFuzzy);
     }
 
-    function isAvailable(anchor: string): bool {
+    function isAvailable(anchor: string, maxNetworksShown: int): bool {
         if (anchor.startsWith("ethernet-"))
             return Nmcli.hasAvailableEthernet;
         if (anchor === "network-add-network" || anchor.startsWith("add-network-"))
             return Nmcli.wifiEnabled;
         if (anchor === "network-all-networks")
-            return Nmcli.wifiEnabled && Nmcli.networks.length > GlobalConfig.nexus.maxNetworksShown;
+            return ConfigAccess.hasMoreNetworks(Nmcli.wifiEnabled, Nmcli.networks.length, maxNetworksShown);
         if (anchor === "bluetooth-pair-device")
             return Bluetooth.defaultAdapter?.enabled ?? false;
         return true;
     }
 
-    function lookup(token: string): var {
-        const result = ({});
-        const keys = root.tokenKeys;
-        let lo = 0;
-        let hi = keys.length;
-        while (lo < hi) {
-            const mid = (lo + hi) >> 1;
-            if (keys[mid] < token)
-                lo = mid + 1;
-            else
-                hi = mid;
-        }
-        for (let k = lo; k < keys.length && keys[k].startsWith(token); k++) {
-            const key = keys[k];
-            const factor = key === token ? 1 : 0.8;
-            const rank = root.ranking[key] ?? ({});
-            for (const id of root.inverted[key]) {
-                const w = (rank[id] ?? 0.1) * factor;
-                if (result[id] === undefined || w > result[id])
-                    result[id] = w;
-            }
-        }
-
-        return result;
-    }
-
-    function highlight(text: string, search: string, colour: color): string {
-        const escape = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
+    function highlight(text: string, search: string, colour: color): var {
+        const keepStopwords = root.searchData?.keepStopwords ?? false;
         const cache = root.highlightCache;
-        if (search !== cache.search) {
+        if (search !== cache.search || keepStopwords !== cache.keepStopwords) {
             cache.search = search;
-            cache.tokens = SettingsIndexer.splitWords(search);
+            cache.keepStopwords = keepStopwords;
+            cache.tokens = SettingsIndexer.splitWords(search, keepStopwords);
         }
 
-        // Unmatched text is returned unescaped on purpose, the caller shows it as PlainText
-        const tokens = cache.tokens;
-        if (tokens.length === 0)
-            return text;
+        if (cache.tokens.length === 0)
+            return {
+                text,
+                matched: false
+            };
 
         let info = root.foldCache[text];
         if (info === undefined) {
-            const folded = SettingsIndexer.foldAligned(text);
-            const starts = [];
-            for (let i = 0; i < folded.length; i++) {
-                if (i === 0 || SettingsIndexer.isSeparator(folded[i - 1]))
-                    starts.push(i);
-            }
-            info = {
-                "folded": folded,
-                "starts": starts
-            };
+            info = SettingsIndexer.foldWithOffsets(text);
             root.foldCache[text] = info;
         }
-
-        const folded = info.folded;
-        let out = "";
-        let last = 0;
-        for (const i of info.starts) {
-            if (i < last)
-                continue;
-            const len = tokens.reduce((max, t) => folded.startsWith(t, i) ? Math.max(max, t.length) : max, 0);
-            if (len === 0)
-                continue;
-            out += `${escape(text.slice(last, i))}<font color="${colour}">${escape(text.slice(i, i + len))}</font>`;
-            last = i + len;
-        }
-
-        return last === 0 ? text : out + escape(text.slice(last));
+        return SettingsIndexer.highlight(text, cache.tokens, String(colour), info);
     }
 
     function loadIndex(): var {
         const nexusDir = `${Quickshell.shellDir}/modules/nexus`;
-        const sources = CUtils.listFiles(nexusDir, ".qml").concat([`${Quickshell.shellDir}/utils/scripts/settings-indexer.js`]);
-        root.cacheKey = `${CUtils.gitRevision}:${CUtils.fileFingerprint(sources)}`;
-        const cached = CUtils.readTextFile(root.cachePath);
+        const indexerPaths = [`${Quickshell.shellDir}/utils/scripts/settings-indexer.js`, `${Quickshell.shellDir}/utils/scripts/nexus-config.js`];
+
+        const qmlSources = CUtils.listFiles(nexusDir, ".qml");
+        const sources = qmlSources.concat(indexerPaths);
+
+        const fingerprint = CUtils.fileFingerprint(sources);
+
+        root.cacheKey = fingerprint ? `${CUtils.gitRevision}:${fingerprint}` : "";
+
+        const cached = root.cacheKey ? CUtils.readTextFile(root.cachePath) : "";
+
         if (cached) {
             try {
                 const parsed = JSON.parse(cached);
-                if (parsed.version === root.cacheVersion && parsed.key === root.cacheKey)
-                    return parsed;
-            } catch (e) {}
+
+                if (SettingsIndexer.isValidCache(parsed, root.cacheVersion, root.cacheKey)) {
+                    const routeIssues = new Set();
+                    const groups = SettingsIndexer.parsePageComps(nexusDir, p => CUtils.readTextFile(p), routeIssues);
+                    if (routeIssues.size === 0 && parsed.entries.every(entry => Navigation.validEntryRoute(entry, groups)))
+                        return parsed;
+                    console.warn("SettingsSearcher: cached navigation route is invalid; rebuilding index");
+                }
+            } catch (e) {
+                console.warn("SettingsSearcher: failed to parse cache:", e);
+            }
         }
-        const data = SettingsIndexer.buildIndex(nexusDir, p => CUtils.readTextFile(p), (d, s) => CUtils.listFiles(d, s));
+
+        const data = SettingsIndexer.buildIndex(nexusDir, p => CUtils.readTextFile(p), (dir, suffix) => qmlSources.filter(path => path.startsWith(dir + "/") && path.endsWith(suffix)));
+
+        if (!data.complete) {
+            root.cacheKey = "";
+
+            if (data.failedSources.length > 0)
+                console.warn(`SettingsSearcher: failed sources: ${data.failedSources.join(", ")}`);
+
+            if (data.missingComponents.length > 0)
+                console.warn(`SettingsSearcher: missing page components: ${data.missingComponents.join(", ")}`);
+
+            if (data.registryIssues.length > 0)
+                console.warn(`SettingsSearcher: ${data.registryIssues.join("; ")}`);
+        }
+
+        // Use the same registry snapshot that produced these entries.
+        const usableEntries = data.entries.filter(entry => Navigation.validEntryRoute(entry, data.pageGroups));
+        if (usableEntries.length !== data.entries.length) {
+            root.cacheKey = "";
+            console.warn("SettingsSearcher: ignoring invalid navigation routes");
+            data.entries = usableEntries;
+        }
+
+        // Do not persist an index if its sources changed during construction.
+        if (root.cacheKey) {
+            const currentSources = CUtils.listFiles(nexusDir, ".qml").concat(indexerPaths);
+            const currentFingerprint = CUtils.fileFingerprint(currentSources);
+
+            if (!SettingsIndexer.isStableFingerprint(fingerprint, currentFingerprint)) {
+                root.cacheKey = "";
+                console.warn("SettingsSearcher: sources changed during indexing; skipping cache persistence");
+            }
+        }
+
         if (data.entries.length === 0)
             console.warn(`SettingsSearcher: no settings found in ${nexusDir}`);
         else
             console.log(`SettingsSearcher: indexed ${data.entries.length} settings (revision ${CUtils.gitRevision || "unknown"})`);
+
+        root.persistIndex(data.entries);
+
         return data;
     }
 
+    function persistIndex(sourceEntries: var): void {
+        // Never persist an empty or incomplete index.
+        if (!root.cacheKey || sourceEntries.length === 0)
+            return;
+
+        const cache = {
+            version: root.cacheVersion,
+            key: root.cacheKey,
+            entries: sourceEntries
+        };
+
+        if (!SettingsIndexer.isValidCache(cache, root.cacheVersion, root.cacheKey)) {
+            console.warn("SettingsSearcher: refusing to persist an invalid settings index");
+            return;
+        }
+
+        const written = CUtils.writeTextFile(root.cachePath, JSON.stringify(cache));
+
+        if (!written)
+            console.warn(`SettingsSearcher: failed to persist settings index to ${root.cachePath}`);
+    }
+
     function buildSearch(): void {
-        const search = SettingsIndexer.buildSearch(root.indexEntries, text => Tr.trMarked(text));
-        root.inverted = search.inverted;
-        root.ranking = search.ranking;
-        // Never cache an empty index (unreadable sources), it would keep search empty until they change
-        if (root.indexEntries.length > 0)
-            CUtils.writeTextFile(root.cachePath, JSON.stringify({
-                version: root.cacheVersion,
-                key: root.cacheKey,
-                language: Tr.language,
-                entries: root.indexEntries,
-                inverted: search.inverted,
-                ranking: search.ranking
-            }));
-        root.buildFinder();
+        try {
+            const data = SettingsIndexer.buildSearchSnapshot(root.indexEntries, text => Tr.trMarked(text), Tr.language);
+            data.finder = new Fzf.Finder(data.documents, {
+                selector: d => d.text
+            });
+            root.foldCache = Object.create(null);
+            root.highlightCache = {
+                search: "",
+                keepStopwords: false,
+                tokens: []
+            };
+            root.searchData = data;
+        } catch (error) {
+            // Do not mix the old language's postings with the new language's titles.
+            root.searchData = null;
+            console.warn("SettingsSearcher: failed to rebuild localized search:", error);
+        }
     }
 
-    function buildFinder(): void {
-        const docs = root.indexEntries.map((e, i) => ({
-                    idx: i,
-                    text: SettingsIndexer.fold(SettingsIndexer.cleanLabel(Tr.trMarked(e.title)))
-                }));
-        root.fzfFinder = new Fzf.Finder(docs, {
-            selector: d => d.text,
-            limit: root.maxResults
-        });
-    }
-
-    onMaxResultsChanged: {
-        if (root.fzfFinder)
-            root.buildFinder();
-    }
     Component.onCompleted: {
         try {
             const data = root.loadIndex();
+
             root.indexEntries = data.entries;
-            if (data.inverted && data.language === Tr.language) {
-                root.inverted = data.inverted;
-                root.ranking = data.ranking;
-                root.buildFinder();
-            } else {
-                root.buildSearch();
-            }
+            root.buildSearch();
         } catch (e) {
             console.warn("SettingsSearcher: failed to build settings index:", e);
+
             root.indexEntries = [];
-            root.inverted = {};
-            root.ranking = {};
-            root.fzfFinder = null;
+            root.searchData = null;
         }
     }
 
@@ -265,22 +244,15 @@ Singleton {
         readonly property string icon: modelData.icon ?? ""
 
         readonly property string togglePath: modelData.togglePath ?? ""
-        readonly property bool toggleGlobal: modelData.toggleGlobal ?? false
-        readonly property bool isToggle: togglePath.length > 0
+        // Nexus edits the global configuration; monitor overrides remain independent.
+        readonly property var toggleValue: modelData.toggleGlobal === true ? ConfigAccess.readToggle(GlobalConfig, togglePath) : undefined
+        readonly property bool isToggle: typeof toggleValue === "boolean"
 
-        // Always written to GlobalConfig, even for options read per screen, same as the pages' switches
-        function setToggle(value: bool): void {
-            if (!isToggle)
-                return;
-            const parts = togglePath.split(".");
-            let obj = GlobalConfig;
-            for (let k = 0; k < parts.length - 1; k++) {
-                if (obj === undefined || obj === null)
-                    return;
-                obj = obj[parts[k]];
-            }
-            if (obj !== undefined && obj !== null)
-                obj[parts[parts.length - 1]] = value;
+        function setToggle(value: bool): bool {
+            if (isToggle && ConfigAccess.writeToggle(GlobalConfig, togglePath, value))
+                return true;
+            console.warn("SettingsSearcher: could not update setting", anchor, togglePath);
+            return false;
         }
     }
 }

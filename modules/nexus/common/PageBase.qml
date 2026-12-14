@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import "../../../utils/scripts/nexus-navigation.js" as Navigation
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -16,37 +17,32 @@ ColumnLayout {
     required property string title
     required property NexusState nState
     property bool isSubPage
-    // Only read by scripts/settings-index-check.py
-    property bool searchable: true
     readonly property int cappedWidth: Math.min(Tokens.sizes.nexus.maxContentWidth, width)
     readonly property alias flickable: flickable
     readonly property int stackStatus: StackView.view ? StackView.status : StackView.Active
 
     default property Item contentChild
 
-    function scrollToAnchor(anchor: string): bool {
-        if (!anchor || !contentChild)
-            return false;
-        const row = findAnchor(contentChild, anchor);
-        if (!row)
-            return false;
-        scrollAnim.to = scrollTarget(row);
-        scrollAnim.restart();
-        if (row.flashHighlight !== undefined) // qmllint disable missing-property
-            row.flashHighlight(); // qmllint disable missing-property
-        return true;
+    readonly property bool ownsNavigation: nState.ownsPage(root)
+    property bool initialized
+    property string lastResolvedAnchor
+
+    function openSubPage(idx: int): void {
+        nState.openSubPage(idx, root);
+    }
+
+    function closeSubPage(): void {
+        nState.closeSubPages(root, 1);
     }
 
     function scrollTarget(row: Item): real {
         const pos = row.mapToItem(flickable.contentItem, 0, 0);
         const inset = flickable.height * flickable.fadeAmount + Tokens.padding.large;
-        const minY = -flickable.topMargin;
-        const maxY = Math.max(minY, flickable.contentHeight + flickable.bottomMargin - flickable.height);
-        return Math.max(minY, Math.min(pos.y - inset, maxY));
+        return Navigation.scrollPosition(pos.y, inset, flickable.originY, flickable.topMargin, flickable.contentHeight, flickable.bottomMargin, flickable.height);
     }
 
     function findAnchor(item: Item, anchor: string): Item {
-        if (!item)
+        if (!item || !item.visible)
             return null;
         if (item.settingAnchor !== undefined && item.settingAnchor === anchor) // qmllint disable missing-property
             return item;
@@ -60,34 +56,67 @@ ColumnLayout {
     }
 
     function applySearchAnchor(): void {
-        if (!nState.searchAnchor)
+        if (!initialized)
             return;
+        scrollRetry.stop();
+        scrollAnim.stop();
+        if (!ownsNavigation || !nState.searchAnchor)
+            return;
+
+        scrollRetry.revision = nState.navigationRevision;
+        scrollRetry.anchor = nState.searchAnchor;
         scrollRetry.tries = 0;
-        scrollRetry.lastHeight = -1;
         scrollRetry.stableFrames = 0;
-        scrollRetry.settledFrames = 0;
-        scrollRetry.row = null;
+        scrollRetry.lastHeight = -1;
+        scrollRetry.lastTarget = NaN;
+        scrollRetry.lastRowHeight = -1;
         scrollRetry.restart();
     }
 
-    function highlightAnchor(anchor: string): void {
+    function finishReveal(adjustPosition: bool): void {
+        const revision = scrollRetry.revision;
+        const anchor = scrollRetry.anchor;
+        if (!nState.matchesAnchor(root, revision, anchor))
+            return;
         const row = findAnchor(contentChild, anchor);
-        if (!row)
+        if (!row || row.height <= 0) {
+            console.warn("Nexus: setting anchor disappeared", anchor);
+            nState.finishAnchor(root, revision, anchor);
+            return;
+        }
+        if (adjustPosition) {
+            const target = scrollTarget(row);
+            if (Number.isFinite(target))
+                flickable.contentY = target;
+        }
+        if (nState.finishAnchor(root, revision, anchor)) {
+            lastResolvedAnchor = anchor;
+            if (row.flashHighlight !== undefined) // qmllint disable missing-property
+                row.flashHighlight(); // qmllint disable missing-property
+        }
+    }
+
+    function revealAnchor(row: Item, target: real): void {
+        if (!nState.matchesAnchor(root, scrollRetry.revision, scrollRetry.anchor))
             return;
         const pos = row.mapToItem(flickable, 0, 0);
-        if (pos.y < 0 || pos.y + row.height > flickable.height)
-            scrollToAnchor(anchor);
-        else if (row.flashHighlight !== undefined) // qmllint disable missing-property
-            row.flashHighlight(); // qmllint disable missing-property
+        const alreadyVisible = pos.y >= 0 && pos.y + row.height <= flickable.height;
+        if ((lastResolvedAnchor === scrollRetry.anchor && alreadyVisible) || Math.abs(target - flickable.contentY) < 1) {
+            finishReveal(false);
+        } else {
+            flickable.cancelFlick();
+            scrollAnim.to = target;
+            scrollAnim.restart();
+        }
     }
 
     spacing: Tokens.spacing.extraLargeIncreased
 
-    Component.onCompleted: applySearchAnchor()
-    StackView.onActivated: {
-        if (!scrollRetry.running)
-            applySearchAnchor();
+    Component.onCompleted: {
+        initialized = true;
+        applySearchAnchor();
     }
+    onOwnsNavigationChanged: applySearchAnchor()
 
     Anim {
         id: scrollAnim
@@ -95,73 +124,63 @@ ColumnLayout {
         target: flickable
         property: "contentY"
         type: Anim.DefaultSpatial
+        onFinished: root.finishReveal(true)
     }
 
     Timer {
         id: scrollRetry
 
-        property int tries: 0
+        property int revision: -1
+        property string anchor
+        property int tries
+        property int stableFrames
         property real lastHeight: -1
-        property int stableFrames: 0
-        property int settledFrames: 0
-        property Item row
-
-        function flashIfInPlace(): bool {
-            if (!row)
-                row = root.findAnchor(root.contentChild, root.nState.searchAnchor);
-            if (!row || row.height <= 0 || flickable.contentHeight <= 0)
-                return false;
-            if (Math.abs(root.scrollTarget(row) - flickable.contentY) >= 1)
-                return false;
-            if (row.flashHighlight !== undefined) // qmllint disable missing-property
-                row.flashHighlight(); // qmllint disable missing-property
-            return true;
-        }
+        property real lastTarget: NaN
+        property real lastRowHeight: -1
+        readonly property int maxTries: 180
 
         interval: 16
         repeat: true
         onTriggered: {
-            // A popped page lives until its exit transition ends, leave the anchor to the incoming copy
-            if (root.stackStatus === StackView.Deactivating) {
+            if (!root.nState.matchesAnchor(root, revision, anchor)) {
                 stop();
                 return;
             }
 
-            // Async content (e.g. ethernet details) keeps growing the layout, wait for it to hold steady
-            const h = flickable.contentHeight;
-            const unchanged = h === lastHeight && h > 0;
-            stableFrames = unchanged && h > flickable.height ? stableFrames + 1 : 0;
-            settledFrames = unchanged ? settledFrames + 1 : 0;
-            lastHeight = h;
-
-            // A page shorter than the view never counts as stable above, so flash it once settled
-            if (settledFrames >= 3 && root.stackStatus === StackView.Active && flashIfInPlace()) {
-                root.nState.searchAnchor = "";
-                stop();
-                return;
-            }
-
-            // A page still being pushed keeps waiting, one covered by another page gives up
-            const ready = stableFrames >= 3 || tries >= 30;
-            if (ready && root.stackStatus === StackView.Active) {
-                if (root.scrollToAnchor(root.nState.searchAnchor))
-                    root.nState.searchAnchor = "";
-                stop();
-            } else if (ready && root.stackStatus === StackView.Inactive) {
-                stop();
-            }
             tries++;
+            // Only the destination page may resolve an anchor. Wait for its
+            // transition and async layout, not just a stable content height.
+            const row = root.stackStatus === StackView.Active ? root.findAnchor(root.contentChild, anchor) : null;
+            if (row && row.height > 0 && flickable.height > 0 && flickable.contentHeight > 0) {
+                const target = root.scrollTarget(row);
+                const h = flickable.contentHeight;
+                if (Number.isFinite(target)) {
+                    const unchanged = Math.abs(h - lastHeight) < 0.5 && Math.abs(target - lastTarget) < 0.5 && Math.abs(row.height - lastRowHeight) < 0.5;
+                    stableFrames = unchanged ? stableFrames + 1 : 0;
+                    lastHeight = h;
+                    lastTarget = target;
+                    lastRowHeight = row.height;
+                    if (stableFrames >= 3 || tries >= maxTries) {
+                        stop();
+                        root.revealAnchor(row, target);
+                        return;
+                    }
+                }
+            } else {
+                stableFrames = 0;
+            }
+
+            if (tries >= maxTries) {
+                stop();
+                console.warn("Nexus: setting anchor not found", anchor);
+                root.nState.finishAnchor(root, revision, anchor);
+            }
         }
     }
 
     Connections {
-        function onSearchAnchorChanged(): void {
+        function onNavigationRevisionChanged(): void {
             root.applySearchAnchor();
-        }
-
-        function onHighlightSetting(anchor: string): void {
-            if (root.stackStatus === StackView.Active)
-                root.highlightAnchor(anchor);
         }
 
         target: root.nState
@@ -190,7 +209,7 @@ ColumnLayout {
                     isRound: true
                     inactiveColour: Colours.tPalette.m3surfaceContainerHigh
                     inactiveOnColour: Colours.palette.m3onSurfaceVariant
-                    onClicked: root.nState.closeSubPage()
+                    onClicked: root.closeSubPage()
                 }
             }
 

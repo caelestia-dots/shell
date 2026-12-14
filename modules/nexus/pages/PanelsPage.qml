@@ -8,6 +8,7 @@ PageBase {
 
     title: Tr.tr("Panels")
 
+    // These summaries describe the global layer edited by the panel settings pages.
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
@@ -19,40 +20,40 @@ PageBase {
             icon: "dashboard"
             settingAnchor: "panels-dashboard"
             text: Tr.tr("Dashboard")
-            subtext: Config.dashboard.enabled ? Tr.trCtx("Enabled", "panel status") : Tr.trCtx("Disabled", "panel status")
-            onClicked: root.nState.openSubPage(1)
+            subtext: GlobalConfig.dashboard.enabled ? Tr.trCtx("Enabled", "panel status") : Tr.trCtx("Disabled", "panel status")
+            onClicked: root.openSubPage(1)
         }
 
         NavRow {
             icon: "dock_to_bottom"
             settingAnchor: "panels-taskbar"
             text: Tr.tr("Taskbar")
-            subtext: Config.bar.persistent ? Tr.tr("Always visible") : Config.bar.showOnHover ? Tr.tr("Reveal on hover") : Tr.tr("Reveal on drag")
-            onClicked: root.nState.openSubPage(2)
+            subtext: GlobalConfig.bar.persistent ? Tr.tr("Always visible") : GlobalConfig.bar.showOnHover ? Tr.tr("Reveal on hover") : Tr.tr("Reveal on drag")
+            onClicked: root.openSubPage(2)
         }
 
         NavRow {
             icon: "apps"
             settingAnchor: "panels-launcher"
             text: Tr.tr("Launcher")
-            subtext: Config.launcher.enabled ? Tr.trCtx("Enabled", "panel status") : Tr.trCtx("Disabled", "panel status")
-            onClicked: root.nState.openSubPage(3)
+            subtext: GlobalConfig.launcher.enabled ? Tr.trCtx("Enabled", "panel status") : Tr.trCtx("Disabled", "panel status")
+            onClicked: root.openSubPage(3)
         }
 
         NavRow {
             icon: "dock_to_right"
             settingAnchor: "panels-sidebar"
             text: Tr.tr("Sidebar")
-            subtext: Config.sidebar.enabled ? Tr.trCtx("Enabled", "panel status") : Tr.trCtx("Disabled", "panel status")
-            onClicked: root.nState.openSubPage(4)
+            subtext: GlobalConfig.sidebar.enabled ? Tr.trCtx("Enabled", "panel status") : Tr.trCtx("Disabled", "panel status")
+            onClicked: root.openSubPage(4)
         }
 
         NavRow {
             icon: "construction"
             settingAnchor: "panels-utilities"
             text: Tr.tr("Utilities")
-            subtext: Config.utilities.enabled ? Tr.trCtx("Enabled", "panel status") : Tr.trCtx("Disabled", "panel status")
-            onClicked: root.nState.openSubPage(5)
+            subtext: GlobalConfig.utilities.enabled ? Tr.trCtx("Enabled", "panel status") : Tr.trCtx("Disabled", "panel status")
+            onClicked: root.openSubPage(5)
         }
 
         NavRow {
@@ -60,8 +61,8 @@ PageBase {
             icon: "tune"
             settingAnchor: "panels-osd"
             text: Tr.tr("OSD")
-            subtext: Config.osd.enabled ? Tr.trCtx("Enabled", "panel status") : Tr.trCtx("Disabled", "panel status")
-            onClicked: root.nState.openSubPage(6)
+            subtext: GlobalConfig.osd.enabled ? Tr.trCtx("Enabled", "panel status") : Tr.trCtx("Disabled", "panel status")
+            onClicked: root.openSubPage(6)
         }
     }
 }
