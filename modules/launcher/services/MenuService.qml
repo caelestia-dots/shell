@@ -6,10 +6,10 @@ import Quickshell.Io
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import Caelestia.Services
 import Caelestia.State
 import qs.components
-import qs.services
 import qs.utils
 import qs.modules.nexus
 import qs.modules.launcher.services
@@ -100,7 +100,7 @@ Singleton {
             screenState.navigation.openSubmenu(row.id);
             return;
         case "internal":
-            if (["variant", "scheme", "wallpaper", "clipboard", "emoji", "kaomoji", "symbol"].includes(row.internal)) {
+            if (["scheme", "wallpaper", "clipboard", "emoji", "kaomoji", "symbol"].includes(row.internal)) {
                 screenState.navigation.openAction(row.internal);
                 return;
             }
@@ -143,13 +143,13 @@ Singleton {
             PersistentState.doNotDisturb = !PersistentState.doNotDisturb;
             break;
         case "mode-light":
-            Colours.setMode("light");
+            Colours.setMode(ColoursImpl.Light);
             break;
         case "mode-dark":
-            Colours.setMode("dark");
+            Colours.setMode(ColoursImpl.Dark);
             break;
         case "wallpaper-random":
-            Quickshell.execDetached(["caelestia", "wallpaper", "-r"]);
+            Wallpapers.setRandom();
             break;
         case "lock":
             Quickshell.execDetached(["loginctl", "lock-session"]);

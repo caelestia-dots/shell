@@ -2,8 +2,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Widgets
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
-import qs.services
 
 Item {
     id: root
@@ -35,7 +35,7 @@ Item {
         anchors.margins: Tokens.padding.medium
         anchors.verticalCenter: parent.verticalCenter
         implicitHeight: 1
-        color: Colours.palette.m3outline
+        color: Colours.palette.outline
         opacity: 0.5
     }
 
@@ -65,7 +65,7 @@ Item {
             MaterialIcon {
                 visible: root.modelData?.type !== "app" && root.isMaterialIcon
                 text: root.iconValue
-                color: root.modelData?.checked ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                color: root.modelData?.checked ? Colours.palette.primary : Colours.palette.onSurfaceVariant
                 fontStyle: Tokens.font.icon.builders.large.scale(1.15).build()
                 anchors.centerIn: parent
             }
@@ -73,7 +73,7 @@ Item {
             StyledText {
                 visible: root.modelData?.type !== "app" && !root.isMaterialIcon && root.iconValue !== ""
                 text: root.iconValue
-                color: root.modelData?.checked ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                color: root.modelData?.checked ? Colours.palette.primary : Colours.palette.onSurfaceVariant
                 font: Tokens.font.mono.builders.large.scale(1.7).build()
                 anchors.centerIn: parent
             }
@@ -92,7 +92,7 @@ Item {
 
                 text: root.modelData?.label ?? ""
                 font: Tokens.font.body.medium
-                color: root.modelData?.checked ? Colours.palette.m3primary : Colours.palette.m3onSurface
+                color: root.modelData?.checked ? Colours.palette.primary : Colours.palette.onSurface
 
                 width: parent.width
                 elide: Text.ElideRight
@@ -104,7 +104,7 @@ Item {
                 text: root.modelData?.desc ?? ""
                 visible: text.length > 0
                 font: Tokens.font.body.small
-                color: Colours.palette.m3outline
+                color: Colours.palette.outline
 
                 width: parent.width
                 elide: Text.ElideRight
@@ -122,7 +122,7 @@ Item {
                     return "check";
                 return root.modelData?.checked ? "check_box" : "check_box_outline_blank";
             }
-            color: root.modelData?.checked && root.modelData?.type !== "submenu" ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+            color: root.modelData?.checked && root.modelData?.type !== "submenu" ? Colours.palette.primary : Colours.palette.onSurfaceVariant
             fontStyle: Tokens.font.icon.medium
 
             anchors.right: parent.right

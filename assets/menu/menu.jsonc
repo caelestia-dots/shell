@@ -59,7 +59,6 @@
   // Style
   "style.theme": { "icon": "palette", "label": "Theme", "aliases": ["scheme", "schemes", "themes"], "internal": "scheme" },
   "style.background": { "icon": "", "label": "Background", "aliases": ["wallpaper", "wallpapers"], "internal": "wallpaper" },
-  "style.variant": { "icon": "colors", "label": "Scheme Variant", "aliases": ["variant"], "internal": "variant" },
   "style.random": { "icon": "casino", "label": "Random Wallpaper", "when": "command -v caelestia", "internal": "wallpaper-random" },
   "style.light": { "icon": "light_mode", "label": "Light Mode", "internal": "mode-light" },
   "style.dark": { "icon": "dark_mode", "label": "Dark Mode", "internal": "mode-dark" },

@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import Caelestia
+import Caelestia.Config
 import Caelestia.I18n
 import qs.components
 import "ClipboardModel.js" as ClipboardModel
@@ -53,7 +54,7 @@ Singleton {
 
     function restore(item: var, paste: bool): bool {
         const id = String(item.id);
-        if (!/^[0-9]+$/.test(id) || copyProcess.running || pasteProcess.running || root.pasteAddress)
+        if (!/^[0-9]+$/.test(id) || copyProcess.running || root.pasteAddress)
             return false;
 
         const mime = item.mime === "image/jpg" ? "image/jpeg" : item.mime;
@@ -104,7 +105,8 @@ Singleton {
         focusDeadline.stop();
         if (root.pasteRestored) {
             root.clearPaste();
-            pasteProcess.running = true;
+            // Dispatch directly so holding Alt for Alt+Enter cannot trigger a Ctrl+Alt+V binding.
+            Hyprland.dispatch('hl.dsp.send_shortcut({ mods = "CTRL", key = "V" })');
         }
     }
 
@@ -196,21 +198,12 @@ Singleton {
                     root.clearPaste();
                 Toaster.toast(Tr.tr("Copy failed"), Tr.tr("Could not restore the clipboard entry"), "error");
             } else if (!copyProcess.paste) {
-                Toaster.toast(Tr.tr("Copied to clipboard"), copyProcess.preview, "content_paste");
+                if (GlobalConfig.utilities.toasts.launcherCopy)
+                    Toaster.toast(Tr.tr("Copied to clipboard"), copyProcess.preview, "content_paste");
             } else if (root.pasteAddress) {
                 root.pasteRestored = true;
                 root.finishPasteWhenReady();
             }
-        }
-    }
-
-    Process {
-        id: pasteProcess
-
-        command: ["ydotool", "key", "29:1", "47:1", "47:0", "29:0"]
-        onExited: exitCode => { // qmllint disable signal-handler-parameters
-            if (exitCode !== 0)
-                Toaster.toast(Tr.tr("Paste failed"), Tr.tr("Could not send the paste shortcut"), "error");
         }
     }
 
