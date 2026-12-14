@@ -1,0 +1,29 @@
+#!/bin/bash
+# Private image files for external viewers and Qt's grabToImage.
+set -euo pipefail
+umask 077
+dir="${XDG_RUNTIME_DIR:?}/caelestia-clipboard"
+mkdir -p -- "$dir"
+[[ -O $dir && ! -L $dir ]]
+chmod 700 "$dir"
+find "$dir" -maxdepth 1 -type f -name 'image.*' -mmin +60 -delete
+case "$1" in
+  open)
+    [[ $2 =~ ^[0-9]+$ && $3 =~ ^(png|gif|webp|jpe?g|bmp)$ ]]
+    file=$(mktemp "$dir/image.XXXXXXXX.$3")
+    trap 'rm -f -- "$file"' EXIT
+    cliphist decode "$2" > "$file"
+    [[ -s $file ]]
+    xdg-open "$file"
+    # Viewers can return before reading the file. Sweep on next use as a fallback.
+    systemd-run --user --quiet --collect --on-active=1h /usr/bin/rm -f -- "$file" 2>/dev/null || true
+    trap - EXIT
+    ;;
+  create) mktemp "$dir/image.XXXXXXXX.png" ;;
+  copy)
+    [[ $2 == "$dir"/image.????????.png && -f $2 && ! -L $2 ]]
+    trap 'rm -f -- "$2"' EXIT
+    wl-copy --type image/png < "$2"
+    ;;
+  *) exit 2 ;;
+esac
