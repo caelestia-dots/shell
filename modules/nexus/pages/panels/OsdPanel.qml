@@ -1,3 +1,4 @@
+
 pragma ComponentBehavior: Bound
 
 import QtQuick.Layouts
@@ -25,6 +26,8 @@ PageBase {
 
         ToggleRow {
             first: true
+            settingAnchor: "osd-enabled"
+            searchIcon: "toggle_on"
             text: Tr.trCtx("Enabled", "toggle label")
             subtext: Tr.tr("Show the on-screen display panel")
             checked: Config.osd.enabled
@@ -32,6 +35,8 @@ PageBase {
         }
 
         ToggleRow {
+            settingAnchor: "osd-show-on-hover"
+            searchIcon: "mouse"
             text: Tr.tr("Show on hover")
             subtext: Tr.tr("Reveal when the cursor reaches the screen edge")
             checked: Config.osd.showOnHover
@@ -40,6 +45,8 @@ PageBase {
 
         StepperRow {
             last: true
+            settingAnchor: "osd-hide-delay"
+            searchIcon: "timer"
             label: Tr.tr("Hide delay")
             subtext: Tr.tr("Time before the OSD closes (ms)")
             value: Config.osd.hideDelay
@@ -56,6 +63,8 @@ PageBase {
 
         ToggleRow {
             first: true
+            settingAnchor: "osd-brightness"
+            searchIcon: "brightness_6"
             text: Tr.tr("Brightness")
             subtext: Tr.tr("Show the screen brightness slider")
             checked: Config.osd.enableBrightness
@@ -64,6 +73,8 @@ PageBase {
 
         ToggleRow {
             last: true
+            settingAnchor: "osd-microphone"
+            searchIcon: "mic"
             text: Tr.tr("Microphone")
             subtext: Tr.tr("Show the microphone input slider")
             checked: Config.osd.enableMicrophone

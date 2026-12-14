@@ -56,6 +56,8 @@ PageBase {
 
         ToggleRow {
             last: true
+            settingAnchor: "utilities-show-on-hover"
+            searchIcon: "mouse"
             text: Tr.tr("Show on hover")
             subtext: Tr.tr("Reveal when the cursor reaches the screen edge")
             checked: Config.utilities.showOnHover
@@ -153,7 +155,8 @@ PageBase {
         }
 
         ToggleRow {
-            // TODO: add settingAnchor
+            settingAnchor: "utilities-live-wallpaper"
+            searchIcon: "wallpaper"
             text: Tr.tr("Live wallpaper")
             subtext: Tr.tr("Play or pause the live wallpaper")
             disabled: !Config.utilities.cards.quickToggles
