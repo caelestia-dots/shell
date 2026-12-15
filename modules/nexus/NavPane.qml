@@ -179,7 +179,7 @@ ColumnLayout {
         required property string label
         readonly property real naturalWidth: keycap.implicitWidth + spacing + hintLabel.implicitWidth
 
-        width: Math.max(0, Math.min(availableWidth, naturalWidth))
+        implicitWidth: Math.max(0, Math.min(availableWidth, naturalWidth))
         spacing: Tokens.spacing.extraSmall
 
         Rectangle {
