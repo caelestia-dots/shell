@@ -171,16 +171,17 @@ ColumnLayout {
         }
     }
 
-    component KeyHint: Row {
+    component KeyHint: Item {
         id: hint
 
         required property real availableWidth
         required property string keyText
         required property string label
+        readonly property real spacing: Tokens.spacing.extraSmall
         readonly property real naturalWidth: keycap.implicitWidth + spacing + hintLabel.implicitWidth
 
         implicitWidth: Math.max(0, Math.min(availableWidth, naturalWidth))
-        spacing: Tokens.spacing.extraSmall
+        implicitHeight: Math.max(keycap.height, hintLabel.implicitHeight)
 
         Rectangle {
             id: keycap
@@ -208,6 +209,8 @@ ColumnLayout {
         StyledText {
             id: hintLabel
 
+            anchors.left: keycap.right
+            anchors.leftMargin: hint.spacing
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(0, hint.width - keycap.width - hint.spacing)
             text: hint.label
