@@ -16,9 +16,11 @@ import qs.utils
 Singleton {
     id: root
 
+    property bool initializing: true
     property var indexEntries: []
     // Normal search, fuzzy search and translated ranking titles are published together.
     property var searchData: null
+    readonly property bool ready: !initializing && searchData !== null && indexEntries.length > 0
     property var highlightCache: ({
             "search": "",
             "keepStopwords": false,
@@ -32,22 +34,49 @@ Singleton {
     property string cacheKey
     readonly property int maxResults: Math.max(1, GlobalConfig.nexus.maxSearchResults)
 
-    function query(search: string, maxNetworksShown: int): list<QtObject> {
+    function query(search: string, maxNetworksShown: int): var {
         const data = root.searchData;
+        const empty = {
+            "entries": [],
+            "bestMatchAnchor": ""
+        };
         if (!data)
-            return [];
+            return empty;
         const prepared = SettingsIndexer.prepareQuery(search, data.keepStopwords);
         if (prepared.tokens.length === 0)
-            return [];
+            return empty;
 
         const all = entries.instances;
-
         const ranked = SettingsIndexer.rankSnapshot(prepared, data);
-
         const usable = e => e !== undefined && root.isAvailable(e.anchor, maxNetworksShown);
         const findFuzzy = () => data.finder.find(prepared.phrase).sort(SettingsIndexer.compareFuzzyResults);
+        const results = SettingsIndexer.selectResults(ranked, all, root.maxResults, usable, findFuzzy);
 
-        return SettingsIndexer.selectResults(ranked, all, root.maxResults, usable, findFuzzy);
+        // Only promote a unique exact or strong prefix title match, never a fuzzy result.
+        // Check ranked candidates before the result limit so a hidden tie cannot be promoted.
+        let bestMatchAnchor = "";
+        let bestTier = 0;
+        for (const id of ranked) {
+            const tier = SettingsIndexer.normalizedTitleMatchTier(data.normalizedTitles[Number(id)], prepared.phrase);
+            if (tier < 2 || (tier === 2 && prepared.phrase.length < 3))
+                break;
+            const entry = all[Number(id)];
+            if (!usable(entry))
+                continue;
+            if (bestTier === 0) {
+                bestTier = tier;
+                bestMatchAnchor = entry.anchor;
+            } else {
+                if (tier === bestTier)
+                    bestMatchAnchor = "";
+                break;
+            }
+        }
+
+        return {
+            "entries": results,
+            "bestMatchAnchor": results[0]?.anchor === bestMatchAnchor ? bestMatchAnchor : ""
+        };
     }
 
     function isAvailable(anchor: string, maxNetworksShown: int): bool {
@@ -211,6 +240,8 @@ Singleton {
 
             root.indexEntries = [];
             root.searchData = null;
+        } finally {
+            root.initializing = false;
         }
     }
 

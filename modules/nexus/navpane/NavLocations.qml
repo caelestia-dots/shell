@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
@@ -24,15 +25,23 @@ VerticalFadeFlickable {
 
     readonly property string search: nState.searchText
     readonly property bool searching: search.length > 0
-    readonly property var results: {
-        if (!searching)
-            return [];
-        return SettingsSearcher.query(search, maxNetworksShown);
-    }
+    readonly property var searchResult: searching ? SettingsSearcher.query(search, maxNetworksShown) : ({
+            "entries": [],
+            "bestMatchAnchor": ""
+        })
+    readonly property var results: searchResult.entries
     readonly property var groups: {
         const out = [];
         const byPage = ({});
         for (const e of results) {
+            if (e.anchor === searchResult.bestMatchAnchor) {
+                out.push({
+                    "pageIdx": -1,
+                    "page": Tr.tr("Best match"),
+                    "entries": [e]
+                });
+                continue;
+            }
             const key = e.pageIdx;
             if (byPage[key] === undefined) {
                 byPage[key] = {
@@ -57,6 +66,8 @@ VerticalFadeFlickable {
     }
     readonly property var navigable: groups.reduce((all, g) => all.concat(g.entries), [])
     readonly property string currentAnchor: navigable.some(e => e.anchor === selectedAnchor) ? selectedAnchor : navigable[0]?.anchor ?? ""
+    readonly property var currentEntry: navigable.find(e => e.anchor === currentAnchor)
+    readonly property bool canToggleSelection: currentEntry?.isToggle === true && SettingsSearcher.isAvailable(currentEntry.anchor, maxNetworksShown)
 
     function openEntry(entry: var): void {
         if (!entry || !SettingsSearcher.isAvailable(entry.anchor, maxNetworksShown))
@@ -84,9 +95,15 @@ VerticalFadeFlickable {
     }
 
     function openSelection(): void {
-        const entry = navigable.find(e => e.anchor === currentAnchor);
-        if (entry)
-            openEntry(entry);
+        if (currentEntry)
+            openEntry(currentEntry);
+    }
+
+    function toggleSelection(): void {
+        const entry = currentEntry;
+        if (entry?.isToggle !== true || !SettingsSearcher.isAvailable(entry.anchor, maxNetworksShown))
+            return;
+        entry.setToggle(!entry.toggleValue);
     }
 
     function scrollToTop(): void {
@@ -111,6 +128,7 @@ VerticalFadeFlickable {
 
     topMargin: Tokens.padding.large
     bottomMargin: Tokens.padding.large
+    contentWidth: width
     contentHeight: content.implicitHeight
 
     onSearchChanged: {
@@ -278,6 +296,7 @@ VerticalFadeFlickable {
                     required property int modelData
                     required property int index
 
+                    readonly property bool isBestMatch: modelData === -1
                     // Gone from groupsByPage while the group is being removed
                     readonly property var info: root.groupsByPage[modelData] ?? ({
                             "page": "",
@@ -287,13 +306,25 @@ VerticalFadeFlickable {
                     width: resultList.width
                     spacing: Tokens.spacing.small
 
-                    StyledText {
+                    RowLayout {
                         Layout.fillWidth: true
                         Layout.leftMargin: Tokens.padding.medium
-                        text: group.info.page
-                        color: Colours.palette.m3secondary
-                        font: Tokens.font.label.large
-                        elide: Text.ElideRight
+                        spacing: Tokens.spacing.extraSmall
+
+                        MaterialIcon {
+                            visible: group.isBestMatch
+                            text: "auto_awesome"
+                            color: Colours.palette.m3secondary
+                            fontStyle: Tokens.font.icon.small
+                        }
+
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: group.info.page
+                            color: Colours.palette.m3secondary
+                            font: Tokens.font.label.large
+                            elide: Text.ElideRight
+                        }
                     }
 
                     Column {
@@ -393,7 +424,7 @@ VerticalFadeFlickable {
                                         StyledText {
                                             Layout.fillWidth: true
                                             text: {
-                                                const labels = result.modelData.crumbLabels.slice(1);
+                                                const labels = result.modelData.crumbLabels.slice(group.isBestMatch ? 0 : 1);
                                                 const section = result.modelData.section;
                                                 const parts = section && section !== labels[labels.length - 1] ? labels.concat(section) : labels;
                                                 return parts.join("  \u203a  ");
@@ -489,15 +520,100 @@ VerticalFadeFlickable {
             }
         }
 
-        StyledText {
-            Layout.fillWidth: true
-            Layout.topMargin: Tokens.padding.large
-            visible: root.searching && root.results.length === 0
+        Item {
+            id: emptyState
 
-            text: Tr.tr("No matching settings")
-            color: Colours.palette.m3onSurfaceVariant
-            font: Tokens.font.body.medium
-            horizontalAlignment: Text.AlignHCenter
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 0
+            Layout.maximumWidth: root.width
+            visible: root.searching && root.results.length === 0
+            implicitHeight: Math.max(emptyContent.implicitHeight + Tokens.padding.medium * 2, root.height - root.topMargin - root.bottomMargin - content.spacing)
+
+            Column {
+                id: emptyContent
+
+                anchors.centerIn: parent
+                width: Math.max(0, Math.min(parent.width - Tokens.padding.medium * 2, 260))
+                spacing: Tokens.spacing.medium
+
+                Item {
+                    id: illustration
+
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.min(parent.width, Tokens.padding.extraExtraLarge + Tokens.padding.extraLarge)
+                    height: width
+
+                    Shape {
+                        anchors.centerIn: parent
+                        width: 76
+                        height: 76
+                        scale: Math.min(illustration.width / width, illustration.height / height)
+                        visible: !SettingsSearcher.initializing && SettingsSearcher.ready
+                        preferredRendererType: Shape.CurveRenderer
+
+                        ShapePath {
+                            fillColor: "transparent"
+                            strokeColor: Colours.palette.m3primary
+                            strokeWidth: 9
+                            capStyle: ShapePath.RoundCap
+
+                            PathSvg {
+                                path: "M 49 49 L 69 69"
+                            }
+                        }
+
+                        ShapePath {
+                            fillColor: Qt.alpha(Colours.palette.m3primary, 0.1)
+                            strokeColor: Colours.palette.m3primary
+                            strokeWidth: 2
+
+                            PathSvg {
+                                path: "M 57 30 A 27 27 0 1 0 3 30 A 27 27 0 1 0 57 30 Z"
+                            }
+                        }
+
+                        ShapePath {
+                            fillColor: "transparent"
+                            strokeColor: Qt.alpha(Colours.palette.m3primary, 0.55)
+                            strokeWidth: 1.5
+                            strokeStyle: ShapePath.DashLine
+                            dashPattern: [2, 3]
+
+                            PathSvg {
+                                path: "M 49 30 A 19 19 0 1 0 11 30 A 19 19 0 1 0 49 30 Z"
+                            }
+                        }
+
+                        ShapePath {
+                            fillColor: "transparent"
+                            strokeColor: Colours.palette.m3primary
+                            strokeWidth: 2
+                            capStyle: ShapePath.RoundCap
+
+                            PathSvg {
+                                path: "M 25 25 L 35 35 M 35 25 L 25 35"
+                            }
+                        }
+                    }
+
+                    MaterialIcon {
+                        anchors.centerIn: parent
+                        visible: SettingsSearcher.initializing || !SettingsSearcher.ready
+                        text: SettingsSearcher.initializing ? "hourglass_empty" : "error_outline"
+                        color: Colours.palette.m3primary
+                        fontStyle: Tokens.font.icon.extraLarge
+                    }
+                }
+
+                StyledText {
+                    width: parent.width
+                    text: SettingsSearcher.initializing ? Tr.tr("Preparing settings search") : SettingsSearcher.ready ? Tr.tr("No matching settings") : Tr.tr("Settings search unavailable")
+                    font: Tokens.font.title.medium
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                }
+            }
         }
     }
 

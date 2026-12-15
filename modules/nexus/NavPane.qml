@@ -13,7 +13,28 @@ ColumnLayout {
 
     required property NexusState nState
 
+    function focusSearch(): void {
+        searchField.forceActiveFocus(Qt.ShortcutFocusReason);
+        searchField.selectAll();
+    }
+
+    function clearSearch(): bool {
+        if (!searchField.text.length || searchField.inputMethodComposing)
+            return false;
+        searchField.clear();
+        searchField.forceActiveFocus();
+        return true;
+    }
+
     spacing: Tokens.spacing.large
+
+    Shortcut {
+        sequence: "Ctrl+F"
+        context: Qt.WindowShortcut
+        enabled: root.visible && !root.nState.animatingContainer
+        autoRepeat: false
+        onActivated: root.focusSearch()
+    }
 
     SearchBar {
         id: searchField
@@ -37,11 +58,20 @@ ColumnLayout {
 
         Keys.onUpPressed: locations.moveSelection(-1)
         Keys.onDownPressed: locations.moveSelection(1)
+        Keys.onEscapePressed: event => {
+            // A held Escape must not clear the query and immediately close Nexus.
+            event.accepted = event.isAutoRepeat || root.clearSearch();
+        }
         Keys.onPressed: event => {
-            if (!(event.modifiers & Qt.ControlModifier) || !root.nState.searchOpen)
+            if (!(event.modifiers & Qt.ControlModifier) || !root.nState.searchOpen || inputMethodComposing)
                 return;
 
-            if (event.key === Qt.Key_J) {
+            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & (Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                // Consume even for a non-toggle result, so Ctrl+Enter never opens it.
+                event.accepted = true;
+                if (!event.isAutoRepeat)
+                    locations.toggleSelection();
+            } else if (event.key === Qt.Key_J) {
                 locations.moveSelection(1);
                 event.accepted = true;
             } else if (event.key === Qt.Key_K) {
@@ -78,23 +108,112 @@ ColumnLayout {
         keyboardActive: searchField.activeFocus
     }
 
-    StyledText {
-        z: 1
+    Item {
+        id: footer
 
         Layout.fillWidth: true
+        implicitHeight: hints.implicitHeight
         visible: locations.resultCount > 0
+        z: 1
 
-        text: {
-            const parts = [Tr.trN("%n result found", "%n results found", locations.resultCount)];
-            if (searchField.activeFocus) {
-                // TRANSLATORS: ↑↓ are the up and down arrow keys
-                parts.push(Tr.tr("Use ↑↓ to navigate"), Tr.tr("Press Enter to select"));
+        Flow {
+            id: hints
+
+            readonly property real singleLineWidth: {
+                const items = [resultCount, navigateHint, openHint, toggleHint].filter(item => item.visible);
+                return items.reduce((total, item) => total + item.naturalWidth, 0) + Math.max(0, items.length - 1) * spacing;
             }
-            return parts.join("  ·  ");
+
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.max(0, Math.min(footer.width, singleLineWidth))
+            spacing: Tokens.spacing.small
+
+            StyledText {
+                id: resultCount
+
+                readonly property real naturalWidth: implicitWidth
+
+                width: Math.min(footer.width, naturalWidth)
+                height: Math.max(implicitHeight, navigateHint.implicitHeight)
+                text: Tr.trN("%n result", "%n results", locations.resultCount)
+                color: Colours.palette.m3onSurfaceVariant
+                font: Tokens.font.label.small
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+            }
+
+            KeyHint {
+                id: navigateHint
+
+                visible: searchField.activeFocus
+                availableWidth: footer.width
+                keyText: "↑↓"
+                label: Tr.tr("Navigate")
+            }
+
+            KeyHint {
+                id: openHint
+
+                visible: searchField.activeFocus
+                availableWidth: footer.width
+                keyText: "↵"
+                label: Tr.tr("Open")
+            }
+
+            KeyHint {
+                id: toggleHint
+
+                visible: searchField.activeFocus && locations.canToggleSelection
+                availableWidth: footer.width
+                keyText: "Ctrl ↵"
+                label: Tr.tr("Toggle")
+            }
         }
-        color: Colours.palette.m3outline
-        font: Tokens.font.label.small
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.WordWrap
+    }
+
+    component KeyHint: Row {
+        id: hint
+
+        required property real availableWidth
+        required property string keyText
+        required property string label
+        readonly property real naturalWidth: keycap.implicitWidth + spacing + hintLabel.implicitWidth
+
+        width: Math.max(0, Math.min(availableWidth, naturalWidth))
+        spacing: Tokens.spacing.extraSmall
+
+        Rectangle {
+            id: keycap
+
+            anchors.verticalCenter: parent.verticalCenter
+            implicitWidth: keyLabel.implicitWidth + Tokens.padding.extraSmall * 2
+            width: Math.min(hint.width, implicitWidth)
+            height: keyLabel.implicitHeight + Tokens.padding.extraSmall
+            radius: Tokens.rounding.extraSmall
+            color: Colours.tPalette.m3surfaceContainerHigh
+
+            StyledText {
+                id: keyLabel
+
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, keycap.width)
+                text: hint.keyText
+                color: Colours.palette.m3onSurfaceVariant
+                font: Tokens.font.label.small
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+            }
+        }
+
+        StyledText {
+            id: hintLabel
+
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(0, hint.width - keycap.width - hint.spacing)
+            text: hint.label
+            color: Colours.palette.m3onSurfaceVariant
+            font: Tokens.font.label.small
+            elide: Text.ElideRight
+        }
     }
 }
