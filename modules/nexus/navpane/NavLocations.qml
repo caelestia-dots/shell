@@ -25,23 +25,11 @@ VerticalFadeFlickable {
 
     readonly property string search: nState.searchText
     readonly property bool searching: search.length > 0
-    readonly property var searchResult: searching ? SettingsSearcher.query(search, maxNetworksShown) : ({
-            "entries": [],
-            "bestMatchAnchor": ""
-        })
-    readonly property var results: searchResult.entries
+    readonly property var results: searching ? SettingsSearcher.query(search, maxNetworksShown) : []
     readonly property var groups: {
         const out = [];
         const byPage = ({});
         for (const e of results) {
-            if (e.anchor === searchResult.bestMatchAnchor) {
-                out.push({
-                    "pageIdx": -1,
-                    "page": Tr.tr("Best match"),
-                    "entries": [e]
-                });
-                continue;
-            }
             const key = e.pageIdx;
             if (byPage[key] === undefined) {
                 byPage[key] = {
@@ -296,7 +284,6 @@ VerticalFadeFlickable {
                     required property int modelData
                     required property int index
 
-                    readonly property bool isBestMatch: modelData === -1
                     // Gone from groupsByPage while the group is being removed
                     readonly property var info: root.groupsByPage[modelData] ?? ({
                             "page": "",
@@ -306,25 +293,13 @@ VerticalFadeFlickable {
                     width: resultList.width
                     spacing: Tokens.spacing.small
 
-                    RowLayout {
+                    StyledText {
                         Layout.fillWidth: true
                         Layout.leftMargin: Tokens.padding.medium
-                        spacing: Tokens.spacing.extraSmall
-
-                        MaterialIcon {
-                            visible: group.isBestMatch
-                            text: "auto_awesome"
-                            color: Colours.palette.m3secondary
-                            fontStyle: Tokens.font.icon.small
-                        }
-
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: group.info.page
-                            color: Colours.palette.m3secondary
-                            font: Tokens.font.label.large
-                            elide: Text.ElideRight
-                        }
+                        text: group.info.page
+                        color: Colours.palette.m3secondary
+                        font: Tokens.font.label.large
+                        elide: Text.ElideRight
                     }
 
                     Column {
@@ -424,7 +399,7 @@ VerticalFadeFlickable {
                                         StyledText {
                                             Layout.fillWidth: true
                                             text: {
-                                                const labels = result.modelData.crumbLabels.slice(group.isBestMatch ? 0 : 1);
+                                                const labels = result.modelData.crumbLabels.slice(1);
                                                 const section = result.modelData.section;
                                                 const parts = section && section !== labels[labels.length - 1] ? labels.concat(section) : labels;
                                                 return parts.join("  \u203a  ");
