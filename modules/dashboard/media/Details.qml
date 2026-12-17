@@ -192,4 +192,30 @@ ColumnLayout {
             implicitWidth: Math.round(implicitHeight * 0.9)
         }
     }
+
+    RowLayout {
+        Layout.topMargin: Tokens.spacing.small
+        Layout.fillWidth: true
+        spacing: Tokens.spacing.small
+        visible: (Players.active?.volumeSupported ?? false) && (Players.active?.canControl ?? false)
+
+        MaterialIcon {
+            text: {
+                const volume = Players.active?.volume ?? 0;
+                return volume <= 0 ? "volume_off" : volume < 0.5 ? "volume_down" : "volume_up";
+            }
+            color: Colours.palette.m3onSurfaceVariant
+        }
+
+        StyledSlider {
+            Layout.fillWidth: true
+            value: Players.active?.volume ?? 0
+            interactionOnMove: false
+            onInteraction: value => {
+                const active = Players.active;
+                if (active?.volumeSupported && active?.canControl)
+                    active.volume = value;
+            }
+        }
+    }
 }
