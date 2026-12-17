@@ -1,12 +1,12 @@
 pragma Singleton
 
 import QtQuick
+import QtMultimedia
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 import Caelestia
 import Caelestia.Config
-import Caelestia.I18n
 import Caelestia.Services
 
 Singleton {
@@ -99,11 +99,112 @@ Singleton {
         return !!stream?.audio?.muted;
     }
 
+    // Ported from OP alongside its audio popout, which needs a per-stream icon. Services
+    // merge rather than dual-implement (D5), so this lands here rather than in the popout.
+    function getStreamIcon(stream: PwNode): string {
+        if (!stream)
+            return "";
+
+        const props = stream.properties || {};
+        const nodeName = props["node.name"] || stream.name || "";
+        const appName = props["application.name"] || "";
+        const appBinary = props["application.process.binary"] || "";
+
+        if (nodeName === "quickshell" || appName === "quickshell" || appBinary === "quickshell" || appBinary.endsWith("/quickshell") || stream.name === "quickshell") {
+            const role = (props["media.role"] || "").toLowerCase();
+            if (role === "notification") {
+                const notifIcon = Quickshell.iconPath("preferences-desktop-notification", "") || Quickshell.iconPath("notifications", "") || Quickshell.iconPath("notification", "") || Quickshell.iconPath("audio-volume-high", "");
+                if (notifIcon)
+                    return notifIcon;
+            } else {
+                const soundIcon = Quickshell.iconPath("preferences-desktop-sound", "") || Quickshell.iconPath("audio-volume-high", "");
+                if (soundIcon)
+                    return soundIcon;
+            }
+        }
+
+        const iconName = props["application.icon-name"] || props["media.icon-name"] || "";
+        if (iconName) {
+            const path = Quickshell.iconPath(iconName, "");
+            if (path)
+                return path;
+        }
+
+        const lookupName = appName || appBinary || stream.name || "";
+        if (lookupName) {
+            const icon = DesktopEntries.heuristicLookup(lookupName)?.icon;
+            if (icon) {
+                const path = Quickshell.iconPath(icon, "");
+                if (path)
+                    return path;
+            }
+        }
+
+        return "";
+    }
+
     function getStreamName(stream: PwNode): string {
         if (!stream)
-            return Tr.trCtx("Unknown", "unknown audio stream");
+            return qsTr("Unknown");
+
+        const props = stream.properties || {};
+        const nodeName = props["node.name"] || stream.name || "";
+        const appName = props["application.name"] || "";
+        const appBinary = props["application.process.binary"] || "";
+
+        if (nodeName === "quickshell" || appName === "quickshell" || appBinary === "quickshell" || appBinary.endsWith("/quickshell") || stream.name === "quickshell") {
+            const role = (props["media.role"] || "").toLowerCase();
+            if (role === "notification")
+                return qsTr("System Notifications");
+            return qsTr("System Sounds");
+        }
+
         // Try application name first, then description, then name
-        return stream.properties["application.name"] || stream.description || stream.name || Tr.trCtx("Unknown application", "unknown application audio stream");
+        return props["application.name"] || stream.description || stream.name || qsTr("Unknown Application");
+    }
+
+    function playSound(sfx: SoundEffect, setting: bool): void {
+        if (!GlobalConfig.audio.sounds.enabled || !setting)
+            return;
+        sfx.play();
+    }
+
+    function playNotification(): void {
+        if (GlobalConfig.audio.sounds.enabled) {
+            notificationSound.play();
+        }
+    }
+
+    function playCameraClick(): void {
+        playSound(sfxCameraClick, GlobalConfig.audio.sounds.cameraClick);
+    }
+
+    function playChargingStarted(): void {
+        playSound(sfxChargingStarted, GlobalConfig.audio.sounds.chargingStarted);
+    }
+
+    function playEffectTick(): void {
+        playSound(sfxEffectTick, GlobalConfig.audio.sounds.effectTick);
+    }
+
+    function playLock(): void {
+        playSound(sfxLock, GlobalConfig.audio.sounds.lock);
+    }
+
+    function playUnlock(): void {
+        playSound(sfxUnlock, GlobalConfig.audio.sounds.unlock);
+    }
+
+    function playLowBattery(): void {
+        playSound(sfxLowBattery, GlobalConfig.audio.sounds.lowBattery);
+    }
+
+    function playVideoRecord(): void {
+        playSound(sfxVideoRecord, GlobalConfig.audio.sounds.screenRecord);
+    }
+
+    function playVideoStop(): void {
+        playSound(sfxVideoStop, GlobalConfig.audio.sounds.screenRecord);
     }
 
     function refreshNodes(): void {
@@ -131,10 +232,10 @@ Singleton {
         if (!sink?.ready)
             return;
 
-        const newSinkName = sink.description || sink.name || Tr.trCtx("Unknown device", "unknown audio device");
+        const newSinkName = sink.description || sink.name || qsTr("Unknown Device");
 
         if (previousSinkName && previousSinkName !== newSinkName && GlobalConfig.utilities.toasts.audioOutputChanged)
-            Toaster.toast(Tr.tr("Audio output changed"), Tr.tr("Now using: %1").arg(newSinkName), "volume_up");
+            Toaster.toast(qsTr("Audio output changed"), qsTr("Now using: %1").arg(newSinkName), "volume_up");
 
         previousSinkName = newSinkName;
     }
@@ -143,10 +244,10 @@ Singleton {
         if (!source?.ready)
             return;
 
-        const newSourceName = source.description || source.name || Tr.trCtx("Unknown device", "unknown audio device");
+        const newSourceName = source.description || source.name || qsTr("Unknown Device");
 
         if (previousSourceName && previousSourceName !== newSourceName && GlobalConfig.utilities.toasts.audioInputChanged)
-            Toaster.toast(Tr.tr("Audio input changed"), Tr.tr("Now using: %1").arg(newSourceName), "mic");
+            Toaster.toast(qsTr("Audio input changed"), qsTr("Now using: %1").arg(newSourceName), "mic");
 
         previousSourceName = newSourceName;
     }
@@ -155,8 +256,8 @@ Singleton {
     // lazily-loaded singleton is created, so onValuesChanged would never fire.
     Component.onCompleted: {
         refreshNodes();
-        previousSinkName = sink?.description || sink?.name || Tr.trCtx("Unknown device", "unknown audio device");
-        previousSourceName = source?.description || source?.name || Tr.trCtx("Unknown device", "unknown audio device");
+        previousSinkName = sink?.description || sink?.name || qsTr("Unknown Device");
+        previousSourceName = source?.description || source?.name || qsTr("Unknown Device");
     }
 
     Connections {
@@ -189,5 +290,68 @@ Singleton {
         }
 
         target: "audio"
+    }
+
+    SoundEffect {
+        id: sfxCameraClick
+
+        source: Qt.resolvedUrl("../assets/sounds/camera_click.wav")
+        volume: GlobalConfig.audio.sounds.sfxVolume
+    }
+
+    SoundEffect {
+        id: sfxChargingStarted
+
+        source: Qt.resolvedUrl("../assets/sounds/ChargingStarted.wav")
+        volume: GlobalConfig.audio.sounds.sfxVolume
+    }
+
+    SoundEffect {
+        id: sfxEffectTick
+
+        source: Qt.resolvedUrl("../assets/sounds/Effect_Tick.wav")
+        volume: GlobalConfig.audio.sounds.sfxVolume
+    }
+
+    SoundEffect {
+        id: sfxLock
+
+        source: Qt.resolvedUrl("../assets/sounds/Lock.wav")
+        volume: GlobalConfig.audio.sounds.sfxVolume
+    }
+
+    SoundEffect {
+        id: sfxUnlock
+
+        source: Qt.resolvedUrl("../assets/sounds/Unlock.wav")
+        volume: GlobalConfig.audio.sounds.sfxVolume
+    }
+
+    SoundEffect {
+        id: sfxLowBattery
+
+        source: Qt.resolvedUrl("../assets/sounds/LowBattery.wav")
+        volume: GlobalConfig.audio.sounds.sfxVolume
+    }
+
+    SoundEffect {
+        id: sfxVideoRecord
+
+        source: Qt.resolvedUrl("../assets/sounds/VideoRecord.wav")
+        volume: GlobalConfig.audio.sounds.sfxVolume
+    }
+
+    SoundEffect {
+        id: sfxVideoStop
+
+        source: Qt.resolvedUrl("../assets/sounds/VideoStop.wav")
+        volume: GlobalConfig.audio.sounds.sfxVolume
+    }
+
+    SoundEffect {
+        id: notificationSound
+
+        source: Qt.resolvedUrl("../assets/sounds/notifications/" + GlobalConfig.audio.sounds.notificationSound)
+        volume: GlobalConfig.audio.sounds.notificationVolume
     }
 }
