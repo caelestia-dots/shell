@@ -50,6 +50,8 @@ ColumnLayout {
             if (icon) {
                 popouts.currentName = icon.name;
                 popouts.currentCenter = Qt.binding(() => icon.mapToItem(root, 0, icon.implicitHeight / 2).y);
+                popouts.currentTop = Qt.binding(() => icon.mapToItem(root, 0, 0).y);
+                popouts.currentBottom = Qt.binding(() => icon.mapToItem(root, 0, icon.implicitHeight).y);
                 popouts.hasCurrent = true;
             }
         } else if (id === "tray" && Config.bar.popouts.tray) {
@@ -60,6 +62,8 @@ ColumnLayout {
                 if (trayItem) {
                     popouts.currentName = `traymenu${index}`;
                     popouts.currentCenter = Qt.binding(() => trayItem.mapToItem(root, 0, trayItem.implicitHeight / 2).y);
+                    popouts.currentTop = Qt.binding(() => trayItem.mapToItem(root, 0, -tray.spacing / 2).y);
+                    popouts.currentBottom = Qt.binding(() => trayItem.mapToItem(root, 0, trayItem.implicitHeight + tray.spacing / 2).y);
                     popouts.hasCurrent = true;
                 } else {
                     popouts.hasCurrent = false;
@@ -69,8 +73,11 @@ ColumnLayout {
                 tray.expanded = true;
             }
         } else if (id === "activeWindow" && Config.bar.popouts.activeWindow && Config.bar.activeWindow.showOnHover) {
+            const activeItem = ch.item as Item;
             popouts.currentName = id.toLowerCase();
-            popouts.currentCenter = (ch.item as Item).mapToItem(root, 0, (ch.item as Item).implicitHeight / 2).y ?? 0;
+            popouts.currentCenter = activeItem.mapToItem(root, 0, activeItem.implicitHeight / 2).y ?? 0;
+            popouts.currentTop = activeItem.mapToItem(root, 0, 0).y ?? 0;
+            popouts.currentBottom = activeItem.mapToItem(root, 0, activeItem.implicitHeight).y ?? 0;
             popouts.hasCurrent = true;
         }
     }
