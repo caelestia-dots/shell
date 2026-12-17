@@ -15,16 +15,24 @@ ConnectedRect {
     property alias label: label.text
     property alias status: status.text
     property bool keepPopupAsChild
+    property bool disabled
     readonly property alias popup: popup
     default required property Item content
 
+    onEnabledChanged: {
+        if (!enabled)
+            popup.open = false;
+    }
+
     Layout.fillWidth: true
+    enabled: !disabled
     implicitHeight: navLayout.implicitHeight + navLayout.anchors.margins * 2
 
     StateLayer {
         id: stateLayer
 
-        manualHoverOverride: popup.hovered && !popup.open
+        disabled: !root.enabled
+        manualHoverOverride: root.enabled && popup.hovered && !popup.open
         onClicked: popup.open = true
     }
 
@@ -36,6 +44,11 @@ ConnectedRect {
         anchors.leftMargin: Tokens.padding.largeIncreased
         anchors.rightMargin: Tokens.padding.largeIncreased
         spacing: Tokens.spacing.medium
+        opacity: root.enabled ? 1 : 0.5
+
+        Behavior on opacity {
+            Anim {}
+        }
 
         MaterialIcon {
             id: icon
@@ -115,6 +128,7 @@ ConnectedRect {
                     content: root.content
                     pressOverride: stateLayer.pressed
                     hoverOverride: stateLayer.containsMouse
+                    disabled: !root.enabled
                     color: open || hovered || stateLayer.containsMouse ? Colours.palette.m3secondaryContainer : Colours.palette.m3surfaceContainerHighest
                 }
             }

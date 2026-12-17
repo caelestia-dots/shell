@@ -84,7 +84,7 @@ PageBase {
             first: true
             text: Tr.tr("Favourite")
             subtext: root.favouriteByRegex ? Tr.tr("Matched by a regex in favouriteApps — edit the config file to change") : Tr.tr("Pin to the top of the launcher")
-            enabled: !root.favouriteByRegex
+            enabled: root.configWritable && !root.favouriteByRegex
             checked: root.app && Strings.testRegexList(GlobalConfig.launcher.favouriteApps, root.app.id)
             onToggled: {
                 const apps = GlobalConfig.launcher.favouriteApps;
@@ -96,7 +96,7 @@ PageBase {
             last: true
             text: Tr.tr("Hidden")
             subtext: root.hiddenByRegex ? Tr.tr("Matched by a regex in hiddenApps — edit the config file to change") : Tr.tr("Hide from the launcher")
-            enabled: !root.hiddenByRegex
+            enabled: root.configWritable && !root.hiddenByRegex
             checked: root.app && Strings.testRegexList(GlobalConfig.launcher.hiddenApps, root.app.id)
             onToggled: {
                 const apps = GlobalConfig.launcher.hiddenApps;

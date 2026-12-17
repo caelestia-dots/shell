@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.I18n
 import qs.components
 import qs.components.containers
 import qs.components.controls
@@ -15,6 +16,7 @@ ColumnLayout {
     required property string title
     required property NexusState nState
     property bool isSubPage
+    readonly property bool configWritable: GlobalConfig.general.configWritable
     readonly property int cappedWidth: Math.min(Tokens.sizes.nexus.maxContentWidth, width)
     readonly property alias flickable: flickable
 
@@ -53,6 +55,15 @@ ColumnLayout {
                 Layout.fillWidth: true
                 text: root.title
                 font: Tokens.font.title.large
+                elide: Text.ElideRight
+            }
+
+            StyledText {
+                visible: !root.configWritable
+                Layout.alignment: Qt.AlignBaseline
+                text: Tr.tr("Managed declaratively")
+                color: Colours.palette.m3outline
+                font: Tokens.font.label.medium
                 elide: Text.ElideRight
             }
         }

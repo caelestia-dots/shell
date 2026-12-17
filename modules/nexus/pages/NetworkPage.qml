@@ -163,7 +163,7 @@ PageBase {
                 implicitHeight: providerLayout.implicitHeight + providerLayout.anchors.margins * 2
 
                 StateLayer {
-                    disabled: provider.isSelected
+                    disabled: provider.isSelected || !GlobalConfig.general.configWritable
                     radius: Tokens.rounding.extraSmall
                     onClicked: {
                         if (!provider.isSelected)
@@ -331,6 +331,7 @@ PageBase {
                         type: IconButton.Tonal
                         isRound: true
                         icon: "edit"
+                        disabled: !GlobalConfig.general.configWritable
                         onClicked: {
                             root.nState.editingVpnIndex = provider.index;
                             root.nState.openSubPage(4); // Add/edit provider sub-page
@@ -345,6 +346,7 @@ PageBase {
             last: true
             icon: "add"
             text: Tr.tr("Add provider")
+            disabled: !GlobalConfig.general.configWritable
             onClicked: {
                 root.nState.editingVpnIndex = -1;
                 root.nState.openSubPage(4); // Add/edit provider sub-page

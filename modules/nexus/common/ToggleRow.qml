@@ -35,7 +35,7 @@ StyledSwitch {
         StateLayer {
             id: stateLayer
 
-            disabled: root.disabled
+            disabled: !root.enabled
             manualPressOverride: root.pressed
         }
     }
@@ -48,6 +48,11 @@ StyledSwitch {
 
         implicitWidth: column.implicitWidth
         implicitHeight: column.implicitHeight
+        opacity: root.enabled ? 1 : 0.5
+
+        Behavior on opacity {
+            Anim {}
+        }
 
         Column {
             id: column

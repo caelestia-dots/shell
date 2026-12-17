@@ -12,6 +12,7 @@ PageBase {
     isSubPage: true
 
     ColumnLayout {
+        enabled: root.configWritable
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth

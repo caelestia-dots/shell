@@ -19,7 +19,7 @@ Switch {
     indicator: StyledRect {
         radius: Tokens.rounding.full
         color: {
-            if (root.disabled)
+            if (!root.enabled)
                 return root.checked ? Qt.alpha(Colours.palette.m3onSurface, 0.12) : Qt.alpha(Colours.palette.m3surfaceContainerHighest, 0.38);
             return root.checked ? Colours.palette.m3primary : Colours.layer(Colours.palette.m3surfaceContainerHighest, root.cLayer);
         }
@@ -32,7 +32,7 @@ Switch {
 
             radius: Tokens.rounding.full
             color: {
-                if (root.disabled)
+                if (!root.enabled)
                     return root.checked ? Colours.palette.m3surface : Qt.alpha(Colours.palette.m3onSurface, 0.12);
                 return root.checked ? Colours.palette.m3onPrimary : Colours.layer(Colours.palette.m3outline, root.cLayer + 1);
             }
@@ -103,7 +103,7 @@ Switch {
                 ShapePath {
                     strokeWidth: root.Tokens.font.body.large.pointSize * 0.15
                     strokeColor: {
-                        if (root.disabled)
+                        if (!root.enabled)
                             return root.checked ? Colours.palette.m3outline : Colours.palette.m3surfaceContainer;
                         return root.checked ? Colours.palette.m3primary : Colours.palette.m3surfaceContainerHighest;
                     }

@@ -29,7 +29,7 @@ StyledRect {
             // TODO: hide wallpaper playing toggle if wallpaper is live
 
             if (item.id === "vpn")
-                return GlobalConfig.utilities.vpn.selectedProvider.length > 0;
+                return VPN.hasActiveProvider;
 
             seenIds.add(item.id);
             return true;
