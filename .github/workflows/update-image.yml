@@ -5,66 +5,14 @@ on:
   schedule:
     - cron: "0 0 * * 0"
 
-permissions:
-  packages: write
-
-concurrency:
-  group: update-docker-ci-image
-  cancel-in-progress: true
-
-env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/shell-arch-env
-
 jobs:
-  build-image:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-
-    steps:
-      - name: Log in to GHCR
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Write Dockerfile
-        env:
-          CTCACHE_REV: e70da77cb867d74ccadce3f3c5862fc9cf4d22a7
-        run: |
-          cat > /tmp/Dockerfile <<EOF
-          FROM archlinux:latest
-          RUN pacman -Syu --needed --noconfirm sudo base-devel cmake ninja fish git curl ccache clazy qt6-declarative qt6-multimedia qt6-shadertools python libpipewire aubio libqalculate && \
-              curl --fail --location "https://raw.githubusercontent.com/matus-chochlik/ctcache/$CTCACHE_REV/clang-tidy-cache" --output /usr/bin/clang-tidy-cache && \
-              chmod +x /usr/bin/clang-tidy-cache && \
-              printf '%s\n' '#!/bin/bash' 'exec /usr/bin/clang-tidy-cache /usr/bin/clang-tidy "\$@"' > /usr/local/bin/clang-tidy-cached && \
-              chmod +x /usr/local/bin/clang-tidy-cached && \
-              useradd -m builder && \
-              echo 'builder ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers && \
-              sudo -u builder git clone https://aur.archlinux.org/yay-bin.git /home/builder/yay-bin && \
-              cd /home/builder/yay-bin && \
-              sudo -u builder makepkg -si --noconfirm && \
-              sudo -u builder yay -S --noconfirm quickshell-git libcava qt6-m3shapes-git caelestia-lib lexim-git && \
-              sudo -u builder yay -Yc --noconfirm && \
-              pacman -Rns --noconfirm yay-bin && \
-              sed -i '/builder ALL=(ALL) NOPASSWD:ALL/d' /etc/sudoers && \
-              userdel -r builder && \
-              pacman -Scc --noconfirm
-          EOF
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Build and push image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: /tmp/Dockerfile
-          push: true
-          pull: true
-          tags: |
-            ${{ env.IMAGE }}:latest
-            ${{ env.IMAGE }}:run-${{ github.run_id }}-${{ github.run_attempt }}
-          labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
+  update-image:
+    uses: caelestia-dots/.github/.github/workflows/update-image.yml@main
+    permissions:
+      packages: write
+    with:
+      image: shell-arch-env
+      packages: >-
+        fish qt6-declarative qt6-multimedia qt6-shadertools libpipewire aubio libqalculate
+      aur-packages: >-
+        quickshell-git libcava qt6-m3shapes-git caelestia-lib lexim-git
