@@ -1,4 +1,5 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
@@ -16,16 +17,24 @@ Searcher {
         return search.slice(GlobalConfig.launcher.actionPrefix.length);
     }
 
+    function allowed(action: var): bool {
+        if (!action.enabled || (action.dangerous && !GlobalConfig.launcher.enableDangerousActions))
+            return false;
+        const command = action.command;
+        if (command[0] === "openMenu")
+            return GlobalConfig.launcher.menu.enabled;
+        if (command[0] === "autocomplete" && command[1] === "clipboard")
+            return GlobalConfig.launcher.clipboard.enabled;
+        return true;
+    }
+
     list: variants.instances
     useFuzzy: GlobalConfig.launcher.useFuzzy.actions
 
     Variants {
         id: variants
 
-        model: {
-            const enableDangerous = GlobalConfig.launcher.enableDangerousActions;
-            return GlobalConfig.launcher.actions.values.filter(a => a.enabled && (enableDangerous || !a.dangerous));
-        }
+        model: GlobalConfig.launcher.actions.values.filter(action => root.allowed(action))
 
         Action {}
     }
@@ -40,11 +49,13 @@ Searcher {
         readonly property bool dangerous: modelData.dangerous ?? false
 
         function onClicked(list: AppList): void {
-            if (command.length === 0)
+            if (command.length === 0 || !root.allowed(modelData))
                 return;
 
             if (command[0] === "autocomplete" && command.length > 1) {
-                list.search.text = `${GlobalConfig.launcher.actionPrefix}${command[1]} `;
+                list.screenState.navigation.openAction(command[1]);
+            } else if (command[0] === "openMenu") {
+                list.screenState.navigation.openMenu("");
             } else if (command[0] === "setMode" && command.length > 1) {
                 list.screenState.launcher = false;
                 Colours.setMode(command[1]);

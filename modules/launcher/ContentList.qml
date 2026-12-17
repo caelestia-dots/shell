@@ -7,6 +7,7 @@ import qs.components
 import qs.components.controls
 import qs.services
 import qs.utils
+import qs.modules.launcher.services
 
 Item {
     id: root
@@ -19,9 +20,39 @@ Item {
     required property int padding
     required property int rounding
 
-    readonly property bool showWallpapers: search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}wallpaper `)
-    readonly property var currentList: showWallpapers ? wallpaperList.item : appList.item // Can be either ListView or PathView, so can't type properly
-    property string animState: showWallpapers ? "wallpapers" : "apps"
+    readonly property LauncherNavigation navigation: screenState.navigation
+    readonly property bool showWallpapers: navigation.view === "wallpapers"
+    readonly property bool showPicker: navigation.view === "picker"
+    readonly property var picker: showPicker ? Pickers.all.find(source => source.mode === root.navigation.action) : null
+    readonly property bool showClipboard: navigation.view === "clipboard"
+    readonly property bool showPreview: showClipboard && GlobalConfig.launcher.clipboard.showPreview
+    readonly property bool showMenu: navigation.view === "menu"
+    readonly property string hintText: {
+        if (showMenu)
+            return Tr.tr("Search menu…");
+        if (GlobalConfig.launcher.menu.enabled && GlobalConfig.launcher.menu.prefix !== "")
+            return Tr.tr("Type \"%1\" for commands or \"%2\" for menu").arg(GlobalConfig.launcher.actionPrefix).arg(GlobalConfig.launcher.menu.prefix);
+        return Tr.tr("Type \"%1\" for commands").arg(GlobalConfig.launcher.actionPrefix);
+    }
+    readonly property var currentList: {
+        switch (root.state) {
+        case "menu":
+            return menuList.item;
+        case "wallpapers":
+            return wallpaperList.item;
+        case "picker":
+            return pickerList.item;
+        case "clipboard":
+            return clipboardList.item;
+        default:
+            return appList.item;
+        }
+    }
+
+    property string animState: navigation.view
+
+    // Kept so the picker doesn't lose its source while fading out
+    property var lastPicker
 
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.bottom: parent.bottom
@@ -29,7 +60,26 @@ Item {
     clip: true
     state: animState
 
+    onPickerChanged: {
+        if (picker)
+            lastPicker = picker;
+    }
+
     states: [
+        State {
+            name: "menu"
+
+            PropertyChanges {
+                root.implicitWidth: root.Tokens.sizes.launcher.itemWidth
+                root.implicitHeight: Math.min(root.maxHeight, menuList.implicitHeight > 0 ? menuList.implicitHeight : empty.implicitHeight)
+                menuList.active: true
+            }
+
+            AnchorChanges {
+                anchors.left: root.parent.left
+                anchors.right: root.parent.right
+            }
+        },
         State {
             name: "apps"
 
@@ -37,6 +87,34 @@ Item {
                 root.implicitWidth: root.Tokens.sizes.launcher.itemWidth
                 root.implicitHeight: Math.min(root.maxHeight, appList.implicitHeight > 0 ? appList.implicitHeight : empty.implicitHeight)
                 appList.active: true
+            }
+
+            AnchorChanges {
+                anchors.left: root.parent.left
+                anchors.right: root.parent.right
+            }
+        },
+        State {
+            name: "picker"
+
+            PropertyChanges {
+                root.implicitWidth: root.Tokens.sizes.launcher.itemWidth
+                root.implicitHeight: Math.min(root.maxHeight, pickerList.implicitHeight > 0 ? pickerList.implicitHeight : empty.implicitHeight)
+                pickerList.active: true
+            }
+
+            AnchorChanges {
+                anchors.left: root.parent.left
+                anchors.right: root.parent.right
+            }
+        },
+        State {
+            name: "clipboard"
+
+            PropertyChanges {
+                root.implicitWidth: root.Tokens.sizes.launcher.itemWidth
+                root.implicitHeight: Math.min(root.maxHeight, clipboardList.implicitHeight > 0 ? clipboardList.implicitHeight : empty.implicitHeight)
+                clipboardList.active: true
             }
 
             AnchorChanges {
@@ -76,6 +154,20 @@ Item {
     }
 
     Loader {
+        id: menuList
+
+        active: false
+
+        anchors.fill: parent
+
+        sourceComponent: MenuList {
+            objectName: "launcherMenuList"
+
+            screenState: root.screenState
+        }
+    }
+
+    Loader {
         id: appList
 
         active: false
@@ -84,6 +176,37 @@ Item {
 
         sourceComponent: AppList {
             objectName: "launcherAppList"
+
+            search: root.search
+            screenState: root.screenState
+        }
+    }
+
+    Loader {
+        id: pickerList
+
+        active: false
+
+        anchors.fill: parent
+
+        sourceComponent: PickerList {
+            objectName: "launcherPickerList"
+
+            search: root.search
+            screenState: root.screenState
+            source: root.picker ?? root.lastPicker
+        }
+    }
+
+    Loader {
+        id: clipboardList
+
+        active: false
+
+        anchors.fill: parent
+
+        sourceComponent: ClipboardList {
+            objectName: "launcherClipboardList"
 
             search: root.search
             screenState: root.screenState
@@ -113,8 +236,40 @@ Item {
     Row {
         id: empty
 
-        opacity: root.currentList?.count === 0 ? 1 : 0
-        scale: root.currentList?.count === 0 ? 1 : 0.5
+        readonly property var message: {
+            const retry = Tr.tr("Try searching for something else");
+            const noResults = Tr.tr("No results");
+            switch (root.state) {
+            case "wallpapers":
+                return {
+                    icon: "wallpaper_slideshow",
+                    title: Tr.tr("No wallpapers found"),
+                    subtitle: Wallpapers.list.length ? retry : Tr.tr("Try putting some wallpapers in %1").arg(Paths.shortenHome(Paths.wallsdir))
+                };
+            case "menu":
+                if (MenuService.error)
+                    return {
+                        icon: "error",
+                        title: Tr.tr("Menu definition error"),
+                        subtitle: MenuService.error
+                    };
+                return {
+                    icon: "menu_open",
+                    title: Tr.tr("No matching entries"),
+                    subtitle: retry
+                };
+            }
+            return {
+                icon: "manage_search",
+                title: noResults,
+                subtitle: retry
+            };
+        }
+
+        readonly property bool shown: !root.showClipboard && !root.showPicker && root.currentList?.count === 0
+
+        opacity: shown ? 1 : 0
+        scale: shown ? 1 : 0.5
 
         spacing: Tokens.spacing.medium
         padding: Tokens.padding.large
@@ -123,7 +278,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
 
         MaterialIcon {
-            text: root.state === "wallpapers" ? "wallpaper_slideshow" : "manage_search"
+            text: empty.message.icon
             color: Colours.palette.m3onSurfaceVariant
             fontStyle: Tokens.font.icon.extraLarge
 
@@ -134,13 +289,13 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
 
             StyledText {
-                text: root.state === "wallpapers" ? Tr.tr("No wallpapers found") : Tr.tr("No results")
+                text: empty.message.title
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.body.builders.large.weight(Font.Medium).build()
             }
 
             StyledText {
-                text: root.state === "wallpapers" && Wallpapers.list.length === 0 ? Tr.tr("Try putting some wallpapers in %1").arg(Paths.shortenHome(Paths.wallsdir)) : Tr.tr("Try searching for something else")
+                text: empty.message.subtitle
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.body.medium
             }

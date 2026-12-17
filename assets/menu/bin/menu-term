@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+
+(( $# )) || exit 1
+exec menu-term-exec --class org.caelestia.menu.terminal --title "Caelestia Menu" -- bash -c '
+  "$@"
+  status=$?
+  if (( status != 130 )); then
+    if (( status )); then
+      printf "\nCommand failed (exit %d).\n" "$status"
+    fi
+    read -r -n 1 -s -p "Press any key to close..."
+  fi
+  exit "$status"
+' menu-term "$@"

@@ -1,0 +1,42 @@
+#!/bin/bash
+set -euo pipefail
+
+case ${1:-} in
+  install)
+    list=(pacman -Slq)
+    preview='pacman -Si {1}'
+    run=(sudo pacman -S --needed)
+    ;;
+  aur)
+    if command -v yay >/dev/null; then
+      helper=yay
+    elif command -v paru >/dev/null; then
+      helper=paru
+    else
+      echo "Install yay or paru to browse the AUR." >&2
+      exit 1
+    fi
+    list=("$helper" -Slqa)
+    preview="$helper -Sia {1}"
+    run=("$helper" -S --needed)
+    ;;
+  remove)
+    # Pacman's local database includes packages built from the AUR.
+    list=(pacman -Qq)
+    preview='pacman -Qi {1}'
+    run=(sudo pacman -Rns)
+    ;;
+  *)
+    echo "Usage: menu-pkg install|aur|remove" >&2
+    exit 1
+    ;;
+esac
+
+selected=$("${list[@]}" | fzf --multi --preview "$preview" \
+  --preview-window 'down:65%:wrap' --bind 'alt-p:toggle-preview')
+[[ -n $selected ]] || exit 0
+mapfile -t packages <<<"$selected"
+if [[ $1 == aur ]]; then
+  packages=("${packages[@]/#/aur/}")
+fi
+exec "${run[@]}" -- "${packages[@]}"

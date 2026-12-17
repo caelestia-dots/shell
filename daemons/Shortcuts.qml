@@ -6,12 +6,29 @@ import Caelestia.Config
 import qs.components.misc
 import qs.services
 import qs.modules.nexus
+import qs.modules.launcher.services
 
 Scope {
     id: root
 
     property bool launcherInterrupted
     readonly property bool hasFullscreen: Hypr.hasFullscreenWindow(Hypr.focusedMonitor)
+
+    // Opens the launcher in the given mode (i.e. "emoji"), or closes it if it's already in that mode
+    function togglePicker(mode: string): void {
+        if (hasFullscreen || !GlobalConfig.launcher.enabled)
+            return;
+
+        const screenState = ShellState.forActive();
+        if (!screenState)
+            return;
+        if (screenState.launcher && screenState.navigation.action === mode) {
+            screenState.launcher = false;
+        } else {
+            screenState.navigation.openAction(mode);
+            screenState.launcher = true;
+        }
+    }
 
     // qmllint disable unresolved-type
     CustomShortcut {
@@ -78,9 +95,84 @@ Scope {
     // qmllint disable unresolved-type
     CustomShortcut {
         // qmllint enable unresolved-type
+        name: "emoji"
+        description: "Toggle emoji picker"
+        onPressed: root.togglePicker("emoji")
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "kaomoji"
+        description: "Toggle kaomoji picker"
+        onPressed: root.togglePicker("kaomoji")
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "symbol"
+        description: "Toggle symbol picker"
+        onPressed: root.togglePicker("symbol")
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
         name: "launcherInterrupt"
         description: "Interrupt launcher keybind"
         onPressed: root.launcherInterrupted = true
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "menu"
+        description: "Toggle launcher menu"
+        onPressed: if (!root.hasFullscreen)
+            menu.toggle()
+    }
+
+    IpcHandler {
+        id: menu
+
+        function open(route: string): string {
+            if (!GlobalConfig.launcher.enabled)
+                return "disabled";
+            const screenState = ShellState.forActive();
+            if (!screenState)
+                return "error";
+            if (!screenState.navigation.openMenu(route))
+                return "disabled";
+            screenState.launcher = true;
+            return "ok";
+        }
+
+        function toggle(): string {
+            const screenState = ShellState.forActive();
+            if (!screenState?.launcher)
+                return menu.open("");
+            if (!GlobalConfig.launcher.enabled || !screenState.navigation.menuAvailable)
+                return "disabled";
+            screenState.launcher = false;
+            return "ok";
+        }
+
+        function refresh(): string {
+            MenuService.evalConds();
+            return "ok";
+        }
+
+        target: "menu"
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "clipboard"
+        description: "Toggle clipboard history"
+        onPressed: if (GlobalConfig.launcher.clipboard.enabled)
+            root.togglePicker("clipboard")
     }
 
     // qmllint disable unresolved-type
