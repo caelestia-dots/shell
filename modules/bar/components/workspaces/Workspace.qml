@@ -53,10 +53,11 @@ Item {
         if (!shape)
             return;
 
-        if (focused)
-            shape.shape = focusedShapeList[Math.floor(Math.random() * focusedShapeList.length)];
-        else
-            shape.shape = Qt.binding(() => isOccupied ? MaterialShape.Square : MaterialShape.Circle);
+        // if (focused)
+        //     shape.shape = focusedShapeList[Math.floor(Math.random() * focusedShapeList.length)];
+        // else
+        //     shape.shape = Qt.binding(() => isOccupied ? MaterialShape.Square : MaterialShape.Circle);
+        shape.shape = MaterialShape.Circle;
     }
 
     anchors.horizontalCenter: parent?.horizontalCenter

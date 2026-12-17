@@ -24,7 +24,7 @@ Item {
             const j = Math.floor(Math.random() * (i + 1));
             [shapes[i], shapes[j]] = [shapes[j], shapes[i]];
         }
-        return shapes;
+        return MaterialShape.Circle;
     }
 
     clip: true

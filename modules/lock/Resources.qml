@@ -96,13 +96,14 @@ StyledRect {
                     colour: Colours.palette.m3primary
                     shapeColour: Colours.palette.m3primaryContainer
                     fillColour: Qt.alpha(Colours.palette.m3secondary, 0.3)
-                    shape: MaterialShape.Pentagon
+                    shape: MaterialShape.Square
 
                     MaterialShape {
                         x: cpu.mShape.pointAtAngle(45).x - implicitSize / 2 + Tokens.padding.medium
                         y: Math.max(cpu.mShape.pointAtAngle(45).y - implicitSize / 2, 1 - Tokens.padding.large)
 
-                        shape: Cpu.temperature > 90 ? MaterialShape.SoftBurst : MaterialShape.Circle
+                        // shape: Cpu.temperature > 90 ? MaterialShape.SoftBurst : MaterialShape.Circle
+                        shape: MaterialShape.Square
                         color: Cpu.temperature > 90 ? Colours.palette.m3errorContainer : Colours.palette.m3secondaryContainer
                         implicitSize: {
                             const size = Math.round(tempLabel.implicitHeight * 2);
@@ -133,7 +134,7 @@ StyledRect {
                     colour: Colours.palette.m3tertiary
                     shapeColour: Colours.palette.m3onTertiary
                     fillColour: Qt.alpha(Colours.palette.m3tertiary, 0.3)
-                    shape: MaterialShape.Slanted
+                    shape: MaterialShape.Square
                 }
 
                 Resource {
@@ -143,7 +144,7 @@ StyledRect {
                     colour: Colours.palette.m3secondary
                     shapeColour: Colours.palette.m3secondaryContainer
                     fillColour: Qt.alpha(Colours.palette.m3secondary, 0.4)
-                    shape: MaterialShape.Gem
+                    shape: MaterialShape.Square
                 }
             }
 
