@@ -158,6 +158,13 @@ caelestia shell mpris getActive trackTitle
 
 You can view the list of available IPC commands by running `caelestia shell -s`.
 
+Run `caelestia shell shortcuts toggle` to view active Hyprland bindings that have a description.
+For example, this Hyprland binding opens the sheet and includes itself in the list:
+
+```lua
+hl.bind("SUPER + Slash", hl.dsp.global("caelestia:shortcuts"), { description = "Keyboard shortcuts" })
+```
+
 ### PFP/Wallpapers
 
 The profile picture for the dashboard is read from the file `~/.face`. You can set it by clicking it in the dashboard,
