@@ -102,6 +102,33 @@ Item {
             }
         }
 
+        StyledText {
+            Layout.topMargin: Tokens.spacing.medium
+            text: Audio.sourceMuted ? Tr.tr("Microphone (muted)") : Tr.tr("Microphone volume (%1%)").arg(Math.round(Audio.sourceVolume * 100))
+            font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
+        }
+
+        CustomMouseArea {
+            Layout.fillWidth: true
+            implicitHeight: Tokens.padding.medium * 3
+
+            onWheel: event => {
+                if (event.angleDelta.y > 0)
+                    Audio.incrementSourceVolume();
+                else if (event.angleDelta.y < 0)
+                    Audio.decrementSourceVolume();
+            }
+
+            StyledSlider {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                implicitHeight: parent.implicitHeight
+
+                value: Audio.sourceVolume
+                onInteraction: value => Audio.setSourceVolume(value)
+            }
+        }
+
         IconTextButton {
             Layout.fillWidth: true
             Layout.topMargin: Tokens.spacing.medium
