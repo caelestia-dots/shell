@@ -234,6 +234,7 @@ Scope {
         property string errorMessage: ""
 
         signal availProcExited(code: int)
+        signal succeeded
 
         function checkAvailable(): void {
             availProc.running = true;
@@ -262,8 +263,10 @@ Scope {
                 if (!ctx.available)
                     return;
 
-                if (res === PamResult.Success)
+                if (res === PamResult.Success) {
+                    ctx.succeeded();
                     return SessionManager.unlockRequested();
+                }
 
                 root.clearTransientState();
 
