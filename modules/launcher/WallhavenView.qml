@@ -444,7 +444,7 @@ Item {
             }
 
             // Preview image
-            StyledClippingRect {
+            ClipRect {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 radius: Tokens.rounding.large

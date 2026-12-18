@@ -24,15 +24,22 @@ Item {
     readonly property bool downloading: Wallhaven.isDownloading(itemData?.id ?? "")
     readonly property bool downloaded: Wallhaven.isDownloaded(itemData)
 
-    StyledClippingRect {
+    ClipRect {
         id: card
 
         anchors.fill: parent
         anchors.margins: Tokens.spacing.small / 2
         radius: Tokens.rounding.large
         color: Colours.tPalette.m3surfaceContainer
-        border.width: root.isCurrent ? 2 : 0
-        border.color: Colours.palette.m3primary
+
+        StyledRect {
+            anchors.fill: parent
+            z: 10
+            radius: card.radius
+            color: "transparent"
+            border.width: root.isCurrent ? 2 : 0
+            border.color: Colours.palette.m3primary
+        }
 
         StateLayer {
             radius: card.radius
