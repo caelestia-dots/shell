@@ -25,7 +25,7 @@ ColumnLayout {
         }
 
         // Check if we're connected to the target network (case-insensitive SSID comparison)
-        const isConnected = root.network && Nmcli.active && Nmcli.active.ssid && Nmcli.active.ssid.toLowerCase().trim() === root.network.ssid.toLowerCase().trim();
+        const isConnected = root.network && Nmcli.active && Nmcli.active.ssid && Nmcli.active.ssid === root.network.ssid;
 
         if (isConnected) {
             // Successfully connected - give it a moment for network list to update
@@ -46,7 +46,7 @@ ColumnLayout {
                 passwordContainer.passwordBuffer = "";
                 // Delete the failed connection
                 if (root.network && root.network.ssid) {
-                    Nmcli.forgetNetwork(root.network.ssid);
+                    Nmcli.discardNewProfile(root.network.ssid);
                 }
             }
         }
@@ -199,7 +199,7 @@ ColumnLayout {
                         const ssid = root.network.ssid;
                         if (ssid && ssid.length > 0) {
                             // TRANSLATORS: %1 = the network SSID
-                            return Tr.tr("Network: %1").arg(ssid);
+                            return Tr.tr("Network: %1").arg(Nmcli.displaySsid(ssid));
                         }
                     }
                     return Tr.tr("Unknown network");
@@ -262,6 +262,7 @@ ColumnLayout {
                 id: passwordContainer
 
                 property string passwordBuffer: ""
+                property bool showPassword: false
 
                 objectName: "passwordContainer"
                 Layout.topMargin: Tokens.spacing.largeIncreased
@@ -394,6 +395,7 @@ ColumnLayout {
                     readonly property int fullWidth: count * (implicitHeight + spacing) - spacing
 
                     anchors.centerIn: parent
+                    visible: !passwordContainer.showPassword
                     implicitWidth: fullWidth
                     implicitHeight: Tokens.font.body.medium.pointSize
 
@@ -467,6 +469,48 @@ ColumnLayout {
                         Anim {}
                     }
                 }
+
+                StyledText {
+                    anchors.left: parent.left
+                    anchors.right: eyeButton.left
+                    anchors.leftMargin: Tokens.padding.large
+                    anchors.rightMargin: Tokens.spacing.small
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: passwordContainer.showPassword
+                    horizontalAlignment: Text.AlignHCenter
+                    text: passwordContainer.passwordBuffer
+                    font: Tokens.font.mono.medium
+                    elide: Text.ElideLeft
+                }
+
+                StyledRect {
+                    id: eyeButton
+
+                    anchors.right: parent.right
+                    anchors.rightMargin: Tokens.padding.medium
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitWidth: implicitHeight
+                    implicitHeight: eyeIcon.implicitHeight + Tokens.padding.small
+                    radius: Tokens.rounding.full
+                    color: "transparent"
+
+                    StateLayer {
+                        color: Colours.palette.m3onSurface
+
+                        onClicked: {
+                            passwordContainer.showPassword = !passwordContainer.showPassword;
+                            passwordContainer.forceActiveFocus();
+                        }
+                    }
+
+                    MaterialIcon {
+                        id: eyeIcon
+
+                        anchors.centerIn: parent
+                        text: passwordContainer.showPassword ? "visibility_off" : "visibility"
+                        color: Colours.palette.m3onSurfaceVariant
+                    }
+                }
             }
 
             RowLayout {
@@ -531,7 +575,7 @@ ColumnLayout {
                                 passwordContainer.passwordBuffer = "";
                                 // Delete the failed connection
                                 if (root.network && root.network.ssid) {
-                                    Nmcli.forgetNetwork(root.network.ssid);
+                                    Nmcli.discardNewProfile(root.network.ssid);
                                 }
                             } else {
                                 // Connection failed immediately - show error
@@ -543,7 +587,7 @@ ColumnLayout {
                                 passwordContainer.passwordBuffer = "";
                                 // Delete the failed connection
                                 if (root.network && root.network.ssid) {
-                                    Nmcli.forgetNetwork(root.network.ssid);
+                                    Nmcli.discardNewProfile(root.network.ssid);
                                 }
                             }
                         });
@@ -584,7 +628,7 @@ ColumnLayout {
         onTriggered: {
             // Double-check connection is still active
             if (root.shouldBeVisible && Nmcli.active && Nmcli.active.ssid) {
-                const stillConnected = Nmcli.active.ssid.toLowerCase().trim() === root.network.ssid.toLowerCase().trim();
+                const stillConnected = Nmcli.active.ssid === root.network.ssid;
                 if (stillConnected) {
                     connectionMonitor.stop();
                     connectButton.connecting = false;
@@ -615,7 +659,7 @@ ColumnLayout {
                 connectButton.text = Tr.tr("Connect");
                 passwordContainer.passwordBuffer = "";
                 // Delete the failed connection
-                Nmcli.forgetNetwork(ssid);
+                Nmcli.discardNewProfile(ssid);
             }
         }
 
