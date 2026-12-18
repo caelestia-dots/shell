@@ -222,6 +222,12 @@ QtObject {
         }
     }
 
+    // Copies the image the notification points at (e.g. a screenshot's file), or its body when there is none
+    function copy(): void {
+        const path = (/(\/\S+)/.exec(body) ?? [])[1] ?? "";
+        Quickshell.execDetached(["sh", "-c", `f="$1"; t=$(file -b --mime-type -- "$f" 2>/dev/null); case "$t" in image/*) exec wl-copy --type "$t" < "$f";; esac; exec wl-copy -- "$2"`, "sh", path, body]);
+    }
+
     Component.onCompleted: {
         if (!notification)
             return;

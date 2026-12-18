@@ -508,7 +508,7 @@ StyledRect {
                     icon: copyTimer.running ? "inventory" : "content_copy"
                     padding: Tokens.padding.extraSmall
                     onClicked: {
-                        Quickshell.clipboardText = root.modelData.body;
+                        root.modelData.copy();
                         copyTimer.restart();
                     }
                     label.animate: true
