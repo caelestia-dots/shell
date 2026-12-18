@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell.Services.UPower
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Services
 import qs.components
 import qs.services
 
@@ -22,8 +23,17 @@ Column {
             comps.push(Tr.trN("%n hour", "%n hours", hr));
         if (min > 0)
             comps.push(Tr.trN("%n min", "%n mins", min));
+        if (s > 0 && !comps.length)
+            comps.push(Tr.tr("Less than a minute"));
 
         return comps.join(Tr.trCtx(", ", "duration component separator"));
+    }
+
+    function timeUntilCharged(timeToFull: int, percentage: real): int {
+        if (!ChargeThreshold.isLimited)
+            return timeToFull;
+        const seconds = timeToFull * (ChargeThreshold.limit - percentage) / (1 - percentage);
+        return seconds > 0 && seconds < 1 ? 1 : Math.round(seconds);
     }
 
     function powerProfileToString(p: int): string {
@@ -53,6 +63,10 @@ Column {
     spacing: Tokens.spacing.medium
     width: Tokens.sizes.bar.batteryWidth
 
+    ServiceRef {
+        service: ChargeThreshold
+    }
+
     StyledText {
         text: UPower.displayDevice.isLaptopBattery ? Tr.trCtx("Remaining: %1%", "battery remaining").arg(Math.round(UPower.displayDevice.percentage * 100)) : Tr.tr("No battery detected")
     }
@@ -73,12 +87,23 @@ Column {
                 return Tr.tr("Calculating remaining battery life...");
             }
 
+            if (ChargeThreshold.isLimited && Math.round(dev.percentage * 100) >= ChargeThreshold.threshold)
+                return Tr.tr("Charge limit reached");
+            if (dev.state === UPowerDeviceState.FullyCharged)
+                return Tr.tr("Fully charged!");
+            if (dev.state === UPowerDeviceState.PendingCharge)
+                return Tr.tr("Not charging");
             if (dev.timeToFull > 0)
-                return Tr.tr("Time until charged: %1").arg(root.formatSeconds(dev.timeToFull));
+                return Tr.tr("Time until charged: %1").arg(root.formatSeconds(root.timeUntilCharged(dev.timeToFull, dev.percentage)));
             if (Math.round(dev.percentage * 100) === 100)
                 return Tr.tr("Fully charged!");
             return Tr.tr("Calculating time until charged...");
         }
+    }
+
+    StyledText {
+        visible: UPower.displayDevice.isLaptopBattery && ChargeThreshold.isLimited
+        text: Tr.tr("Charge limit: %1%").arg(ChargeThreshold.threshold)
     }
 
     Loader {
