@@ -1,5 +1,6 @@
 pragma Singleton
 
+import ".."
 import QtQuick
 import Quickshell
 import Caelestia.Config
@@ -7,7 +8,6 @@ import Caelestia.I18n
 import Caelestia.Services
 import qs.services
 import qs.utils
-import qs.modules.launcher
 
 Searcher {
     id: root
@@ -24,7 +24,16 @@ Searcher {
 
         model: {
             const enableDangerous = GlobalConfig.launcher.enableDangerousActions;
-            return GlobalConfig.launcher.actions.values.filter(a => a.enabled && (enableDangerous || !a.dangerous));
+            const actions = GlobalConfig.launcher.actions.values.filter(a => a.enabled && (enableDangerous || !a.dangerous));
+            actions.push({
+                name: Tr.tr("Wallhaven"),
+                description: Tr.tr("Search and install wallpapers from Wallhaven"),
+                icon: "image_search",
+                command: ["autocomplete", "wallhaven"],
+                enabled: true,
+                dangerous: false
+            });
+            return actions;
         }
 
         Action {}

@@ -62,6 +62,10 @@ Item {
         placeholderText: Tr.tr("Type \"%1\" for commands").arg(GlobalConfig.launcher.actionPrefix)
 
         onAccepted: {
+            if (list.showWallhaven) {
+                list.currentList?.handleAccept();
+                return;
+            }
             const currentItem = list.currentList?.currentItem;
             if (currentItem) {
                 if (list.showWallpapers) {
@@ -81,12 +85,55 @@ Item {
             }
         }
 
-        Keys.onUpPressed: list.currentList?.decrementCurrentIndex()
-        Keys.onDownPressed: list.currentList?.incrementCurrentIndex()
+        Keys.onUpPressed: {
+            if (list.showWallhaven)
+                list.currentList?.moveUp();
+            else
+                list.currentList?.decrementCurrentIndex();
+        }
+        Keys.onDownPressed: {
+            if (list.showWallhaven)
+                list.currentList?.moveDown();
+            else
+                list.currentList?.incrementCurrentIndex();
+        }
+        Keys.onLeftPressed: event => {
+            if (list.showWallhaven && !list.currentList?.hasPreview && search.cursorPosition === search.text.length) {
+                list.currentList?.moveLeft();
+                event.accepted = true;
+            } else {
+                event.accepted = false;
+            }
+        }
+        Keys.onRightPressed: event => {
+            if (list.showWallhaven && !list.currentList?.hasPreview && search.cursorPosition === search.text.length) {
+                list.currentList?.moveRight();
+                event.accepted = true;
+            } else {
+                event.accepted = false;
+            }
+        }
 
-        Keys.onEscapePressed: root.screenState.launcher = false
+        Keys.onEscapePressed: {
+            if (list.showWallhaven && list.currentList?.hasPreview)
+                list.currentList.closePreview();
+            else
+                root.screenState.launcher = false;
+        }
 
         Keys.onPressed: event => {
+            if (list.showWallhaven) {
+                if (event.key === Qt.Key_Backtab || (event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier))) {
+                    list.currentList?.cycleSorting(-1);
+                    event.accepted = true;
+                    return;
+                } else if (event.key === Qt.Key_Tab) {
+                    list.currentList?.cycleSorting(1);
+                    event.accepted = true;
+                    return;
+                }
+            }
+
             if (!GlobalConfig.launcher.vimKeybinds)
                 return;
 

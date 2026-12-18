@@ -20,8 +20,9 @@ Item {
     required property int rounding
 
     readonly property bool showWallpapers: search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}wallpaper `)
-    readonly property var currentList: showWallpapers ? wallpaperList.item : appList.item // Can be either ListView or PathView, so can't type properly
-    property string animState: showWallpapers ? "wallpapers" : "apps"
+    readonly property bool showWallhaven: search.text === `${GlobalConfig.launcher.actionPrefix}wallhaven` || search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}wallhaven `)
+    readonly property var currentList: showWallhaven ? wallhavenView.item : showWallpapers ? wallpaperList.item : appList.item // Can be either ListView, PathView, or WallhavenView
+    property string animState: showWallhaven ? "wallhaven" : showWallpapers ? "wallpapers" : "apps"
 
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.bottom: parent.bottom
@@ -51,6 +52,15 @@ Item {
                 root.implicitWidth: Math.max(root.Tokens.sizes.launcher.itemWidth * 1.2, wallpaperList.implicitWidth)
                 root.implicitHeight: root.Tokens.sizes.launcher.wallpaperHeight
                 wallpaperList.active: true
+            }
+        },
+        State {
+            name: "wallhaven"
+
+            PropertyChanges {
+                root.implicitWidth: wallhavenView.implicitWidth > 0 ? wallhavenView.implicitWidth : Math.max(root.Tokens.sizes.launcher.itemWidth * 1.4, 920)
+                root.implicitHeight: wallhavenView.implicitHeight > 0 ? wallhavenView.implicitHeight : Math.min(root.maxHeight, Math.max(root.Tokens.sizes.launcher.wallpaperHeight * 1.5, 540))
+                wallhavenView.active: true
             }
         }
     ]
@@ -110,11 +120,31 @@ Item {
         }
     }
 
+    Loader {
+        id: wallhavenView
+
+        active: false
+
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+
+        sourceComponent: WallhavenView {
+            objectName: "launcherWallhavenView"
+
+            search: root.search
+            screenState: root.screenState
+            panels: root.panels
+            content: root.content
+            maxHeight: root.maxHeight
+        }
+    }
+
     Row {
         id: empty
 
-        opacity: root.currentList?.count === 0 ? 1 : 0
-        scale: root.currentList?.count === 0 ? 1 : 0.5
+        opacity: root.state !== "wallhaven" && root.currentList?.count === 0 ? 1 : 0
+        scale: root.state !== "wallhaven" && root.currentList?.count === 0 ? 1 : 0.5
 
         spacing: Tokens.spacing.medium
         padding: Tokens.padding.large
