@@ -45,7 +45,6 @@ PageBase {
 
         ToggleRow {
             first: true
-            last: true
             settingAnchor: "utilities-enabled"
             searchIcon: "toggle_on"
             text: Tr.trCtx("Enabled", "toggle label")
