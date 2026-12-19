@@ -95,7 +95,7 @@ PageBase {
                 horizontalPadding: Tokens.padding.extraLarge
                 verticalPadding: Tokens.padding.medium
                 disabled: !Config.background.wallpaperEnabled
-                onClicked: root.nState.openSubPage(1) // Wallpaper page
+                onClicked: root.openSubPage(1) // Wallpaper page
             }
 
             IconTextButton {
@@ -107,20 +107,24 @@ PageBase {
                 type: IconTextButton.Tonal
                 horizontalPadding: Tokens.padding.extraLarge
                 verticalPadding: Tokens.padding.medium
-                onClicked: root.nState.openSubPage(3) // Colours page
+                onClicked: root.openSubPage(3) // Colours page
             }
         }
 
         ToggleRow {
             first: true
+            settingAnchor: "style-display-wallpaper"
+            searchIcon: "wallpaper"
             text: Tr.tr("Display wallpaper")
-            checked: Config.background.wallpaperEnabled
+            checked: GlobalConfig.background.wallpaperEnabled
             onToggled: GlobalConfig.background.wallpaperEnabled = checked
         }
 
         ToggleRow {
             Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
 
+            settingAnchor: "style-transparency"
+            searchIcon: "opacity"
             text: Tr.tr("Transparency")
             // TRANSLATORS: %1/%2 = opacity values from 0 to 1 for the base surface and layered surfaces
             subtext: Tr.tr("Base %1, layers %2").arg(Colours.transparency.base).arg(Colours.transparency.layers)
@@ -132,6 +136,8 @@ PageBase {
             Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
 
             last: true
+            settingAnchor: "style-dark-theme"
+            searchIcon: "dark_mode"
             text: Tr.tr("Dark theme")
             checked: !Colours.light
             onToggled: Colours.setMode(checked ? "dark" : "light")

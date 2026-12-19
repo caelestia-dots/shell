@@ -24,10 +24,18 @@ PageBase {
         return filterList.some(f => isRegexEntry(f) && new RegExp(f).test(id));
     }
 
+    onOwnsNavigationChanged: {
+        if (ownsNavigation && !app)
+            Qt.callLater(() => {
+                if (root.ownsNavigation && !root.app)
+                    root.closeSubPage();
+            });
+    }
+
     onAppChanged: {
         // Auto close when app lost
         if (!app)
-            nState.closeSubPage();
+            root.closeSubPage();
     }
 
     title: Tr.tr("App info")

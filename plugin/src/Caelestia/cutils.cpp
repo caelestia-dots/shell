@@ -1,6 +1,9 @@
 #include "cutils.hpp"
 
+#include <qcryptographichash.h>
 #include <qdir.h>
+#include <qdirlisting.h>
+#include <qfile.h>
 #include <qfileinfo.h>
 #include <qloggingcategory.h>
 #include <qmetaobject.h>
@@ -8,6 +11,7 @@
 #include <qquickitemgrabresult.h>
 #include <qquickwindow.h>
 #include <qregularexpression.h>
+#include <qsavefile.h>
 #include <qtconcurrentrun.h>
 
 #include "util/metaenum.hpp"
@@ -148,6 +152,81 @@ QString CUtils::enumToString(QObject* target, const QString& property, const QVa
     return QString::fromUtf8(key);
 }
 
+QString CUtils::readTextFile(const QString& path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return {};
+    const auto data = file.readAll();
+    if (file.error() != QFileDevice::NoError) {
+        qCWarning(lcCUtils) << "Failed to read" << path << ":" << file.errorString();
+        return {};
+    }
+    return QString::fromUtf8(data);
+}
+
+bool CUtils::writeTextFile(const QString& path, const QString& text) {
+    if (!QDir().mkpath(QFileInfo(path).absolutePath())) {
+        qCWarning(lcCUtils) << "Failed to create directory for" << path;
+        return false;
+    }
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        qCWarning(lcCUtils) << "Failed to open" << path << "for writing:" << file.errorString();
+        return false;
+    }
+    const auto data = text.toUtf8();
+    const auto written = file.write(data);
+    if (written != data.size()) {
+        qCWarning(lcCUtils) << "Failed to write" << path << "- expected" << data.size() << "bytes, wrote" << written
+                            << "-" << file.errorString();
+        file.cancelWriting();
+        return false;
+    }
+    if (!file.commit()) {
+        qCWarning(lcCUtils) << "Failed to commit" << path << ":" << file.errorString();
+        return false;
+    }
+    return true;
+}
+
+QStringList CUtils::listFiles(const QString& dir, const QString& suffix) {
+    QStringList out;
+    const QDirListing listing(
+        dir, { u'*' + suffix }, QDirListing::IteratorFlag::FilesOnly | QDirListing::IteratorFlag::Recursive);
+    for (const auto& entry : listing)
+        out << entry.filePath();
+    return out;
+}
+
+QString CUtils::fileFingerprint(const QStringList& paths) {
+    if (paths.isEmpty())
+        return {};
+    auto sorted = paths;
+    sorted.sort();
+
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+
+    for (const auto& path : std::as_const(sorted)) {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) {
+            qCWarning(lcCUtils) << "Failed to open" << path << "for fingerprinting";
+            return {};
+        }
+        QCryptographicHash contentHash(QCryptographicHash::Sha256);
+        if (!contentHash.addData(&file) || file.error() != QFileDevice::NoError) {
+            qCWarning(lcCUtils) << "Failed to read" << path << "for fingerprinting";
+            return {};
+        }
+        const auto encodedPath = path.toUtf8();
+
+        hash.addData(QByteArray::number(encodedPath.size()));
+        hash.addData(QByteArrayLiteral(":"));
+        hash.addData(encodedPath);
+        hash.addData(contentHash.result());
+    }
+    return QString::fromLatin1(hash.result().toHex());
+}
+
 namespace {
 
 // DFS over the visual item tree (childItems), returning the first descendant matching the predicate. Unlike
@@ -221,6 +300,14 @@ QList<QQuickItem*> CUtils::findChildrenMatching(QQuickItem* root, const QString&
 
 QString CUtils::version() {
     return QStringLiteral(CAELESTIA_VERSION);
+}
+
+#ifndef GIT_REVISION
+#define GIT_REVISION ""
+#endif
+
+QString CUtils::gitRevision() {
+    return QStringLiteral(GIT_REVISION);
 }
 
 QString CUtils::qtVersion() {

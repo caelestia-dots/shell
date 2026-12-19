@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import "../../../utils/scripts/nexus-config.js" as ConfigAccess
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -12,6 +13,9 @@ import qs.modules.nexus.common
 
 PageBase {
     id: root
+
+    readonly property int networkLimit: ConfigAccess.networkLimit(Config.nexus.maxNetworksShown)
+    readonly property bool hasMoreNetworks: ConfigAccess.hasMoreNetworks(Nmcli.wifiEnabled, Nmcli.networks.length, networkLimit)
 
     title: Tr.tr("Network")
 
@@ -60,6 +64,8 @@ PageBase {
         ToggleRow {
             Layout.topMargin: Nmcli.hasAvailableEthernet ? Tokens.spacing.large : 0
             first: true
+            settingAnchor: "network-wi-fi"
+            searchIcon: "network_wifi"
             text: Tr.tr("Wi-Fi")
             font: Tokens.font.body.medium
             horizontalPadding: Tokens.padding.largeIncreased
@@ -68,9 +74,9 @@ PageBase {
         }
 
         NetworkList {
-            Layout.bottomMargin: Nmcli.wifiEnabled && Nmcli.networks.length > GlobalConfig.nexus.maxNetworksShown ? 0 : -parent.spacing
+            Layout.bottomMargin: root.hasMoreNetworks ? 0 : -parent.spacing
             nState: root.nState
-            limit: GlobalConfig.nexus.maxNetworksShown
+            limit: root.networkLimit
 
             Behavior on Layout.bottomMargin {
                 Anim {
@@ -81,14 +87,15 @@ PageBase {
 
         // All networks button, only when > max networks
         RowButton {
-            Layout.preferredHeight: Nmcli.wifiEnabled && Nmcli.networks.length > GlobalConfig.nexus.maxNetworksShown ? implicitHeight : 0
+            Layout.preferredHeight: root.hasMoreNetworks ? implicitHeight : 0
             clip: true
 
             icon: "expand_content"
+            settingAnchor: "network-all-networks"
             // TRANSLATORS: %1 = number of networks found
             text: Tr.tr("Show all networks (%1)").arg(Nmcli.networks.length)
             trailingIcon: "chevron_right"
-            onClicked: root.nState.openSubPage(5) // All networks sub-page
+            onClicked: root.openSubPage(5) // All networks sub-page
 
             Behavior on Layout.preferredHeight {
                 Anim {
@@ -100,17 +107,19 @@ PageBase {
         // Saved networks button
         RowButton {
             icon: "bookmark"
+            settingAnchor: "network-saved-networks"
             text: Tr.tr("Saved networks")
             trailingIcon: "chevron_right"
-            onClicked: root.nState.openSubPage(6) // Saved networks sub-page
+            onClicked: root.openSubPage(6) // Saved networks sub-page
         }
 
         RowButton {
             last: true
             icon: "add"
+            settingAnchor: "network-add-network"
             text: Tr.tr("Add network")
             disabled: !Nmcli.wifiEnabled
-            onClicked: root.nState.openSubPage(2) // Add network sub-page
+            onClicked: root.openSubPage(2) // Add network sub-page
         }
 
         // ---- VPN -------------------------------------------------------------
@@ -118,6 +127,8 @@ PageBase {
             Layout.topMargin: Tokens.spacing.large
             Layout.fillWidth: true
             first: true
+            settingAnchor: "network-vpn"
+            searchIcon: "vpn_key"
             text: Tr.tr("VPN")
             font: Tokens.font.body.medium
             horizontalPadding: Tokens.padding.largeIncreased
@@ -332,8 +343,10 @@ PageBase {
                         isRound: true
                         icon: "edit"
                         onClicked: {
+                            if (!root.ownsNavigation)
+                                return;
                             root.nState.editingVpnIndex = provider.index;
-                            root.nState.openSubPage(4); // Add/edit provider sub-page
+                            root.openSubPage(4); // Add/edit provider sub-page
                         }
                     }
                 }
@@ -344,10 +357,13 @@ PageBase {
         RowButton {
             last: true
             icon: "add"
+            settingAnchor: "network-add-provider"
             text: Tr.tr("Add provider")
             onClicked: {
+                if (!root.ownsNavigation)
+                    return;
                 root.nState.editingVpnIndex = -1;
-                root.nState.openSubPage(4); // Add/edit provider sub-page
+                root.openSubPage(4); // Add/edit provider sub-page
             }
         }
     }
