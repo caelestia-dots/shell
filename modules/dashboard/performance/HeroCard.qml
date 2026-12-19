@@ -119,10 +119,10 @@ StyledRect {
         color: Colours.palette.m3secondaryContainer
         shape: {
             if (root.usage >= 0.8)
-                return MaterialShape.SoftBurst;
+                return MaterialShape.Square;
             if (root.usage >= 0.4)
-                return MaterialShape.Sunny;
-            return MaterialShape.Cookie4Sided;
+                return MaterialShape.Gem;
+            return MaterialShape.Circle;
         }
 
         Behavior on color {

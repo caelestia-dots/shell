@@ -16,7 +16,7 @@ StyledRect {
             return base + Tokens.spacing.largeIncreased + forecast.implicitHeight + forecast.anchors.margins;
         return base + brief.anchors.topMargin;
     }
-    radius: Tokens.rounding.extraExtraLarge
+    radius: Tokens.rounding.small
     color: Colours.tPalette.m3surfaceContainer
 
     Timer {

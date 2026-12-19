@@ -48,7 +48,7 @@ StyledRect {
     implicitHeight: content.implicitHeight + Tokens.padding.medium * 2
 
     clip: true
-    radius: Tokens.rounding.large
+    radius: Tokens.rounding.small
     color: root.urgency === "critical" ? Colours.palette.m3secondaryContainer : Colours.layer(Colours.palette.m3surfaceContainerHigh, 2)
 
     RowLayout {
@@ -107,7 +107,7 @@ StyledRect {
             ClipRect {
                 anchors.fill: parent
                 color: root.urgency === "critical" ? Colours.palette.m3error : root.urgency === "low" ? Colours.layer(Colours.palette.m3surfaceContainerHighest, 3) : Colours.palette.m3secondaryContainer
-                radius: Tokens.rounding.full
+                radius: Tokens.rounding.medium
 
                 Loader {
                     asynchronous: true
@@ -127,7 +127,7 @@ StyledRect {
                     implicitHeight: Tokens.sizes.notifs.badge
 
                     color: root.urgency === "critical" ? Colours.palette.m3error : root.urgency === "low" ? Colours.palette.m3surfaceContainerHighest : Colours.palette.m3secondaryContainer
-                    radius: Tokens.rounding.full
+                    radius: Tokens.rounding.medium
 
                     ColouredIcon {
                         anchors.centerIn: parent

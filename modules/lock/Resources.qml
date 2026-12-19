@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import M3Shapes
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Services
@@ -24,7 +23,7 @@ StyledRect {
     }
 
     implicitHeight: layout.implicitHeight + Tokens.padding.large * 2
-    radius: Tokens.rounding.extraLarge
+    radius: Tokens.rounding.small
     color: Colours.tPalette.m3surfaceContainer
 
     ServiceRef {
@@ -73,12 +72,15 @@ StyledRect {
                 }
             }
 
-            RowLayout {
+            GridLayout {
                 id: layout
 
                 anchors.left: parent.left
                 anchors.right: parent.right
-                spacing: Tokens.spacing.large
+                columns: 2
+                columnSpacing: Tokens.spacing.large
+                rowSpacing: Tokens.spacing.large
+                uniformCellWidths: true
 
                 transform: resourcesTranslate
                 opacity: root.sessionControlsShown ? 0 : 1
@@ -88,63 +90,37 @@ StyledRect {
                 }
 
                 Resource {
-                    id: cpu
-
                     icon: "memory"
                     value: Strings.percentOne(Cpu.percentage)
                     fillValue: Cpu.percentage
                     colour: Colours.palette.m3primary
                     shapeColour: Colours.palette.m3primaryContainer
                     fillColour: Qt.alpha(Colours.palette.m3secondary, 0.3)
-                    shape: MaterialShape.Square
+                }
 
-                    MaterialShape {
-                        x: cpu.mShape.pointAtAngle(45).x - implicitSize / 2 + Tokens.padding.medium
-                        y: Math.max(cpu.mShape.pointAtAngle(45).y - implicitSize / 2, 1 - Tokens.padding.large)
-
-                        // shape: Cpu.temperature > 90 ? MaterialShape.SoftBurst : MaterialShape.Circle
-                        shape: MaterialShape.Square
-                        color: Cpu.temperature > 90 ? Colours.palette.m3errorContainer : Colours.palette.m3secondaryContainer
-                        implicitSize: {
-                            const size = Math.round(tempLabel.implicitHeight * 2);
-                            return size % 2 === 0 ? size : size + 1; // Ensure even size so center works properly
-                        }
-
-                        Behavior on color {
-                            CAnim {}
-                        }
-
-                        StyledText {
-                            id: tempLabel
-
-                            anchors.centerIn: parent
-                            anchors.verticalCenterOffset: Math.round(fontInfo.pointSize * 0.04)
-
-                            text: Units.formatSensorTemp(Cpu.temperature)
-                            color: Cpu.temperature > 90 ? Colours.palette.m3onErrorContainer : Colours.palette.m3secondary
-                            font: Tokens.font.title.builders.medium.scale(cpu.width / 112).width(50).build()
-                        }
-                    }
+                Resource {
+                    icon: "thermostat"
+                    value: Units.formatSensorTemp(Cpu.temperature)
+                    colour: Colours.palette.m3primary
+                    shapeColour: Cpu.temperature > 90 ? Colours.palette.m3errorContainer : Colours.palette.m3secondaryContainer
                 }
 
                 Resource {
                     icon: "memory_alt"
                     value: Strings.percentOne(Memory.percentage)
                     fillValue: Memory.percentage
-                    colour: Colours.palette.m3tertiary
+                    colour: Colours.palette.m3primary
                     shapeColour: Colours.palette.m3onTertiary
                     fillColour: Qt.alpha(Colours.palette.m3tertiary, 0.3)
-                    shape: MaterialShape.Square
                 }
 
                 Resource {
                     icon: "hard_disk"
                     value: Strings.percentOne(Storage.percentage)
                     fillValue: Storage.percentage
-                    colour: Colours.palette.m3secondary
+                    colour: Colours.palette.m3primary
                     shapeColour: Colours.palette.m3secondaryContainer
                     fillColour: Qt.alpha(Colours.palette.m3secondary, 0.4)
-                    shape: MaterialShape.Square
                 }
             }
 
@@ -213,8 +189,6 @@ StyledRect {
         required property color shapeColour
         property color fillColour
         property real fillValue: -1
-        property alias shape: shape.shape
-        readonly property alias mShape: shape
 
         Layout.fillWidth: true
         implicitHeight: width
@@ -223,37 +197,21 @@ StyledRect {
             CAnim {}
         }
 
-        MaterialShape {
-            id: shape
-
-            implicitSize: res.width
-            color: Qt.alpha(res.shapeColour, 1)
-            opacity: res.shapeColour.a
-            layer.enabled: true
+        StyledRect {
+            anchors.fill: parent
+            radius: Tokens.rounding.small
+            color: res.shapeColour
         }
 
-        Loader {
-            id: fillLoader
-
-            anchors.fill: shape
-            active: res.fillValue >= 0
-            asynchronous: true
-
-            layer.enabled: active
-            layer.effect: Mask {
-                maskSource: shape
-            }
-
-            sourceComponent: Item {
-                WavyTopRect {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-
-                    implicitHeight: shape.implicitSize * res.fillValue
-                    color: res.fillColour
-                }
-            }
+        CircularProgress {
+            anchors.centerIn: parent
+            implicitSize: res.width * 0.85
+            visible: res.fillValue >= 0
+            value: res.fillValue
+            strokeWidth: Math.round(res.width * 0.07)
+            fgColour: res.colour
+            bgColour: res.fillColour
+            // wavy: true
         }
 
         ColumnLayout {
@@ -264,7 +222,7 @@ StyledRect {
                 Layout.alignment: Qt.AlignHCenter
                 text: res.icon
                 color: Colours.palette.m3secondary
-                fontStyle: Tokens.font.icon.builders.medium.scale(root.fontScale).build()
+                fontStyle: Tokens.font.icon.builders.large.scale(root.fontScale * 1.5).build()
             }
 
             StyledText {

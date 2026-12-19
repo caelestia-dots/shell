@@ -18,7 +18,7 @@ StyledRect {
     readonly property int cBoxSize: Tokens.font.body.medium.pointSize * 2
 
     implicitHeight: layout.implicitHeight + layout.anchors.topMargin + layout.anchors.margins
-    radius: Tokens.rounding.medium
+    radius: Tokens.rounding.small
     color: Colours.tPalette.m3surfaceContainer
 
     ColumnLayout {
@@ -41,7 +41,7 @@ StyledRect {
                 implicitHeight: prompt.implicitHeight + Tokens.padding.small * 2
 
                 color: Colours.palette.m3primary
-                radius: Tokens.rounding.medium
+                radius: Tokens.rounding.small
 
                 MonoText {
                     id: prompt
@@ -151,7 +151,7 @@ StyledRect {
                         implicitWidth: implicitHeight
                         implicitHeight: root.cBoxSize
                         color: Colours.palette[`term${index}`]
-                        radius: Tokens.rounding.medium
+                        radius: Tokens.rounding.small
                     }
                 }
             }

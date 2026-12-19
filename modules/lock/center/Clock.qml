@@ -62,7 +62,7 @@ Item {
 
         sourceComponent: StyledRect {
             color: Colours.tPalette.m3surfaceContainerHigh
-            radius: Tokens.rounding.large
+            radius: Tokens.rounding.small
 
             implicitWidth: minuteMetrics.tightBoundingRect.width
             implicitHeight: amPmMetrics.tightBoundingRect.height + Tokens.padding.large * 2

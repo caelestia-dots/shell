@@ -48,7 +48,7 @@ RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            bottomRightRadius: Tokens.rounding.extraLarge
+            bottomRightRadius: Tokens.rounding.small
             radius: Tokens.rounding.medium
             color: Colours.tPalette.m3surfaceContainer
 

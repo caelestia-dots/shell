@@ -35,7 +35,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
 
-        radius: Tokens.rounding.medium
+        radius: Tokens.rounding.small
         color: "transparent"
 
         Loader {
