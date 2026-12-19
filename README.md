@@ -720,7 +720,7 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
                 "name": "Random",
                 "icon": "casino",
                 "description": "Switch to a random wallpaper",
-                "command": ["caelestia", "wallpaper", "-r"],
+                "command": ["ipc", "wallpaper", "random"],
                 "enabled": true,
                 "dangerous": false
             },
@@ -784,7 +784,7 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
                 "name": "Settings",
                 "icon": "settings",
                 "description": "Configure the shell",
-                "command": ["caelestia", "shell", "nexus", "open"],
+                "command": ["ipc", "nexus", "open"],
                 "enabled": true,
                 "dangerous": false
             }
