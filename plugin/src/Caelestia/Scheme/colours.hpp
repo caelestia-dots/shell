@@ -1,7 +1,6 @@
 #pragma once
 
 #include <qcolor.h>
-#include <qfilesystemwatcher.h>
 #include <qfuture.h>
 #include <qobject.h>
 #include <qqmlintegration.h>
@@ -9,6 +8,7 @@
 #include <qvector3d.h>
 
 #include <caelestia/scheme/scheme.hpp>
+#include <caelestia/utils/filewatcher.hpp>
 
 // X(colour name, transparency layer)
 #define CAELESTIA_PALETTE_COLOURS(X)                                                                                   \
@@ -193,7 +193,7 @@ private:
 
     lib::SchemeData m_state;
     QList<SchemeHandle> m_schemes;
-    QFileSystemWatcher m_watcher;
+    utils::FileWatcher m_watcher;
 
     [[nodiscard]] QColor alter(const QColor& colour, qreal alpha, int layer) const;
 
@@ -205,10 +205,6 @@ private:
     QFuture<void> applyState(const QString& scheme, const QString& flavour, lib::Mode mode, bool committed, bool smart);
     void applyState(const lib::SchemeData& data, bool committed = false);
     void syncTPalette();
-
-    void watch(const QString& path);
-    void handleFileChanged(const QString& path);
-    void handleDirectoryChanged();
 };
 
 } // namespace caelestia::shell::scheme
