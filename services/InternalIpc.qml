@@ -9,10 +9,18 @@ Singleton {
     property var registry: new Map()
 
     function register(target: string, handler: Handler): void {
+        if (registry.has(target)) {
+            console.warn(lc, `Attempted to register handler for target "${target}" with an existing handler`);
+            return;
+        }
         registry.set(target, handler);
     }
 
-    function unregister(target: string): void {
+    function unregister(target: string, handler: Handler): void {
+        if (registry.get(target) !== handler) {
+            console.warn(lc, `Attempted to unregister handler for target "${target}" that is not the registered handler`);
+            return;
+        }
         registry.delete(target);
     }
 
@@ -27,8 +35,15 @@ Singleton {
         return true;
     }
 
+    LoggingCategory {
+        id: lc
+
+        name: "caelestia.internalipc"
+        defaultLogLevel: LoggingCategory.Info
+    }
+
     component Handler: IpcHandler {
         Component.onCompleted: InternalIpc.register(target, this)
-        Component.onDestruction: InternalIpc.unregister(target)
+        Component.onDestruction: InternalIpc.unregister(target, this)
     }
 }
