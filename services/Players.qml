@@ -2,7 +2,6 @@ pragma Singleton
 
 import QtQml
 import Quickshell
-import Quickshell.Io
 import Quickshell.Services.Mpris
 import Caelestia
 import Caelestia.Config
@@ -135,7 +134,7 @@ Singleton {
         onPressed: root.active?.stop()
     }
 
-    IpcHandler {
+    InternalIpc.Handler {
         function getActive(prop: string): string {
             const active = root.active;
             return active ? active[prop] ?? "Invalid property" : "No active player";
