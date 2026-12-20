@@ -14,6 +14,7 @@ ListView {
 
     property alias values: valuesModel.values
     property bool first
+    property bool disabled
 
     signal itemMoved(from: int, to: int)
     signal itemRemoved(index: int)
@@ -32,6 +33,7 @@ ListView {
     }
 
     Layout.fillWidth: true
+    enabled: !disabled
     implicitHeight: contentHeight
 
     spacing: Tokens.spacing.extraSmall / 2
@@ -157,6 +159,7 @@ ListView {
             id: mouse
 
             anchors.fill: parent
+            enabled: root.enabled
             preventStealing: true
 
             onPressed: e => {
@@ -258,6 +261,7 @@ ListView {
                 anchors.fill: parent
                 acceptedButtons: Qt.NoButton
                 hoverEnabled: true
+                enabled: root.enabled
                 cursorShape: mouse.pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
 
                 StyledRect {
@@ -285,6 +289,11 @@ ListView {
                 anchors.rightMargin: Tokens.padding.large
 
                 spacing: Tokens.spacing.medium
+                opacity: root.enabled ? 1 : 0.5
+
+                Behavior on opacity {
+                    Anim {}
+                }
 
                 MaterialIcon {
                     id: dragIcon
@@ -306,12 +315,14 @@ ListView {
                 StyledSwitch {
                     id: enabledSwitch
 
+                    disabled: !root.enabled
                     checked: root.toggledFor(item.modelData)
                     font: Tokens.font.icon.medium
                     onToggled: root.itemToggled(item.DelegateModel.itemsIndex, checked)
                 }
 
                 IconButton {
+                    disabled: !root.enabled
                     type: IconButton.Text
                     isRound: true
                     icon: "delete"

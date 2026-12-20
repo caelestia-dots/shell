@@ -15,10 +15,12 @@ ConnectedRect {
     property alias label: label.text
     property alias valueLabel: valueLabel.text
     property real value
+    property bool disabled
 
     signal moved(value: real)
 
     Layout.fillWidth: true
+    enabled: !disabled
     implicitHeight: rowLayout.implicitHeight + rowLayout.anchors.margins + rowLayout.anchors.topMargin
 
     RowLayout {
@@ -28,6 +30,11 @@ ConnectedRect {
         anchors.margins: Tokens.padding.largeIncreased
         anchors.topMargin: Tokens.padding.large
         spacing: Tokens.spacing.medium
+        opacity: root.enabled ? 1 : 0.5
+
+        Behavior on opacity {
+            Anim {}
+        }
 
         MaterialIcon {
             id: icon
@@ -71,6 +78,7 @@ ConnectedRect {
 
                 Layout.fillWidth: true
                 implicitHeight: Tokens.padding.medium * 2
+                enabled: root.enabled
 
                 StyledSlider {
                     anchors.left: parent.left

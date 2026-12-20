@@ -13,6 +13,7 @@ ConnectedRect {
     property string placeholderIcon
     property string placeholderText
     property int extraHeight
+    property bool disabled
 
     property alias model: list.model
     property alias delegate: list.delegate
@@ -22,6 +23,12 @@ ConnectedRect {
     implicitHeight: (showList && list.count > 0 ? list.contentHeight : placeholder.implicitHeight + Tokens.padding.extraLarge * 2) + extraHeight
     color: Colours.tPalette.m3surfaceContainer
     clip: true
+    enabled: !disabled
+    opacity: root.enabled ? 1 : 0.5
+
+    Behavior on opacity {
+        Anim {}
+    }
 
     Behavior on implicitHeight {
         Anim {}
@@ -71,6 +78,7 @@ ConnectedRect {
 
         spacing: 0
         interactive: false
+        enabled: root.enabled
         opacity: root.showList ? 1 : 0
 
         add: Transition {
