@@ -2,17 +2,20 @@
   "nodes": {
     "caelestia-cli": {
       "inputs": {
+        "caelestia-lib": [
+          "caelestia-lib"
+        ],
         "caelestia-shell": [],
         "nixpkgs": [
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1797741176,
-        "narHash": "sha256-rlIMCSqJ4DAqV0eGRJd7HBrWSzTSsMBPqLsMtifKddU=",
+        "lastModified": 1797798149,
+        "narHash": "sha256-CCj+oauwhaqErATTdV/k12QwmFD+jPUxW0u8aKbmV/A=",
         "owner": "caelestia-dots",
         "repo": "cli",
-        "rev": "e4ab3b834cc8bcb58e620fd447b144481b9e328f",
+        "rev": "979a5e79299cbd4144f59435c1754093f85f9a8b",
         "type": "github"
       },
       "original": {
