@@ -2,6 +2,8 @@
 
 #include <qloggingcategory.h>
 
+#include <caelestia/config/config.hpp>
+
 namespace {
 
 Q_LOGGING_CATEGORY(lcSchemeOpener, "caelestia.scheme.opener", QtInfoMsg)
@@ -90,7 +92,9 @@ void SchemeOpener::resolve() {
         return;
 
     const auto generation = ++m_generation;
-    resolveScheme(m_name, m_flavour, static_cast<lib::Mode>(m_mode), m_smart)
+    const auto smart = m_smart ? ::caelestia::config::Config::instance().scheme().smart()
+                               : SmartSchemeOpts{ .mode = false, .flavour = false };
+    resolveScheme(m_name, m_flavour, static_cast<lib::Mode>(m_mode), smart)
         .then(this,
             [this, generation](const lib::SchemeData& data) {
                 if (generation == m_generation)

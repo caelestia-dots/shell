@@ -2,18 +2,17 @@
 
 #include <qrandom.h>
 
+#include <caelestia/config/config.hpp>
 #include <caelestia/wallpaper/wallpaper.hpp>
 
-#include "config/rootnodes.hpp"
-#include "config/userpaths.hpp"
+#include "config/libconfig.hpp"
 
 namespace caelestia::shell::scheme {
 
 namespace {
 
 QString wallpaperDir() {
-    // TODO: migrate to lib ConfigPaths::wallpaperDir
-    return config::ConfigSingleton::instance()->paths()->wallpaperDir();
+    return config::LibConfig::instance()->wallpapersDir();
 }
 
 } // namespace
@@ -25,7 +24,7 @@ Wallpapers::Wallpapers(QObject* parent)
     m_model->setRecursive(true);
     m_model->setFilter(models::FileSystemModel::Filter::Images | models::FileSystemModel::Filter::Videos);
     m_model->setPath(wallpaperDir());
-    connect(config::ConfigSingleton::instance()->paths(), &config::UserPaths::wallpaperDirChanged, this, [this] {
+    connect(config::LibConfig::instance(), &config::LibConfig::wallpapersDirChanged, this, [this] {
         m_model->setPath(wallpaperDir());
     });
 
@@ -75,7 +74,7 @@ void Wallpapers::commit() {
     if (m_committed)
         return;
 
-    wallpaper::set(m_current).then(this, [this] {
+    wallpaper::set(m_current, ::caelestia::config::Config::instance().scheme().smart()).then(this, [this] {
         applyState(m_current, true);
     });
 }

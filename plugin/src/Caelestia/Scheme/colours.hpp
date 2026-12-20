@@ -7,6 +7,7 @@
 #include <qstring.h>
 #include <qvector3d.h>
 
+#include <caelestia/config/scheme.hpp>
 #include <caelestia/scheme/scheme.hpp>
 #include <caelestia/utils/filewatcher.hpp>
 
@@ -87,10 +88,12 @@
 namespace caelestia::shell::scheme {
 
 namespace lib = ::caelestia::scheme;
+using ::caelestia::config::SmartSchemeOpts;
 
 void connectResolveSchemeUpdates(const QObject* receiver, const std::function<void(bool)>& fn);
 /// Fails for unknown schemes, or for "dynamic" when the current wallpaper has no colours.
-QFuture<lib::SchemeData> resolveScheme(const QString& scheme, const QString& flavour, lib::Mode mode, bool smart);
+QFuture<lib::SchemeData> resolveScheme(
+    const QString& scheme, const QString& flavour, lib::Mode mode, SmartSchemeOpts smart);
 
 class ColourPalette : public QObject {
     Q_OBJECT
@@ -201,8 +204,9 @@ private:
 
     void loadState();
     void loadSchemes();
-    void setState(const QString& scheme, const QString& flavour, lib::Mode mode, bool commit, bool smart);
-    QFuture<void> applyState(const QString& scheme, const QString& flavour, lib::Mode mode, bool committed, bool smart);
+    void setState(const QString& scheme, const QString& flavour, lib::Mode mode, bool commit, SmartSchemeOpts smart);
+    QFuture<void> applyState(
+        const QString& scheme, const QString& flavour, lib::Mode mode, bool committed, SmartSchemeOpts smart);
     void applyState(const lib::SchemeData& data, bool committed = false);
     void syncTPalette();
 };

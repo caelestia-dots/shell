@@ -10,7 +10,6 @@ import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.components.filedialog
-import qs.utils
 import qs.modules.nexus.common
 
 PageBase {
@@ -99,7 +98,7 @@ PageBase {
 
                 model: {
                     const walls = Wallpapers.model.entries;
-                    const baseDir = Paths.wallsdir;
+                    const baseDir = LibConfig.wallpapersDir;
                     const categories = {};
                     const list = [];
                     for (const w of walls) {
@@ -130,14 +129,14 @@ PageBase {
                         if (!modelData)
                             return "";
 
-                        if (modelData.parentDir !== Paths.wallsdir) {
+                        if (modelData.parentDir !== LibConfig.wallpapersDir) {
                             const category = Wallpapers.categoryFor(modelData);
                             return category.slice(0, 1).toUpperCase() + category.slice(1);
                         }
                         return modelData.name;
                     }
                     onClicked: {
-                        if (modelData.parentDir !== Paths.wallsdir) {
+                        if (modelData.parentDir !== LibConfig.wallpapersDir) {
                             root.nState.selectedWallpaperCategory = Wallpapers.categoryFor(modelData);
                             root.nState.openSubPage(2); // Category page
                         } else {

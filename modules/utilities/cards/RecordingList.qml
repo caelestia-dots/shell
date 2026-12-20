@@ -11,7 +11,6 @@ import Caelestia.Scheme
 import qs.components
 import qs.components.containers
 import qs.components.controls
-import qs.utils
 
 ColumnLayout {
     id: root
@@ -56,7 +55,7 @@ ColumnLayout {
         id: list
 
         model: FileSystemModel {
-            path: Paths.recsdir
+            path: LibConfig.recordingsDir
             nameFilters: ["recording_*.mp4"]
             sortReverse: true
         }
