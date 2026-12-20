@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Caelestia.Config
 import Caelestia.Models
+import Caelestia.State
 import qs.services
 import qs.utils
 
@@ -77,6 +78,18 @@ Searcher {
 
         function list(): string {
             return root.list.map(w => w.path).join("\n");
+        }
+
+        function pause(): void {
+            PersistentState.wallpaperPlaying = false;
+        }
+
+        function play(): void {
+            PersistentState.wallpaperPlaying = true;
+        }
+
+        function toggle(): void {
+            PersistentState.wallpaperPlaying = !PersistentState.wallpaperPlaying;
         }
 
         target: "wallpaper"
