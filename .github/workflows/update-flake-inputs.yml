@@ -7,6 +7,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: update-branch-${{ github.ref }}
+  queue: max
+
 jobs:
   update-flake:
     runs-on: ubuntu-latest
@@ -19,15 +23,14 @@ jobs:
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
 
       - name: Smoke test on Sway
+        shell: bash
         env:
           XDG_RUNTIME_DIR: /home/runner/runtime
           WLR_BACKENDS: headless
           WLR_LIBINPUT_NO_DEVICES: 1
           WAYLAND_DISPLAY: wayland-1
         run: |
-          mkdir $XDG_RUNTIME_DIR
-          chown $USER $XDG_RUNTIME_DIR
-          chmod 0700 $XDG_RUNTIME_DIR
+          install -d -m 0700 "${XDG_RUNTIME_DIR}"
 
           nix profile install 'nixpkgs#sway'
           sway &
