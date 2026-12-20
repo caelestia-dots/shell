@@ -34,10 +34,11 @@ jobs:
 
           nix profile install 'nixpkgs#sway'
           sway &
+          sway_pid=$!
+          trap 'kill "${sway_pid}" 2>/dev/null || true' EXIT
           sleep 3  # Give Sway some time to start
           result/bin/caelestia-shell -d
           sleep 3  # Give the shell some time to start (and die)
-          pgrep .quickshell-wra  # Fail job if shell died
+          result/bin/caelestia-shell ipc show
 
           result/bin/caelestia-shell kill
-          killall sway  # Screw using IPC
