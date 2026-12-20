@@ -11,7 +11,8 @@ import qs.components.misc
 Singleton {
     id: root
 
-    readonly property list<MprisPlayer> list: Mpris.players.values
+    // playerctld mirrors whichever player is current under its own bus name, so it would show up as a duplicate
+    readonly property list<MprisPlayer> list: Mpris.players.values.filter(p => p.dbusName !== "org.mpris.MediaPlayer2.playerctld")
     readonly property MprisPlayer active: props.manualActive ?? list.find(p => getIdentity(p) === GlobalConfig.services.defaultPlayer) ?? list[0] ?? null
     property alias manualActive: props.manualActive
 
