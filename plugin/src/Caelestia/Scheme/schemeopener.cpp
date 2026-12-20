@@ -19,7 +19,7 @@ SchemeOpener::SchemeOpener(QObject* parent)
     , m_palette(new ColourPalette(this)) {
     connectResolveSchemeUpdates(this, [this](bool committed) {
         Q_UNUSED(committed);
-        if (m_name == u"dynamic")
+        if (lib::Scheme::dynamicNames().contains(m_name))
             resolve();
     });
 }
