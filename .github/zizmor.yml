@@ -1,6 +1,8 @@
 rules:
   unpinned-uses:
-    disable: true
+    config:
+      policies:
+        "*": ref-pin
   unpinned-images:
     disable: true
   anonymous-definition:
