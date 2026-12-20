@@ -43,5 +43,6 @@ jobs:
 
           # Test the shell by querying IPC
           result/bin/caelestia-shell ipc show
+          result/bin/caelestia-shell ipc call notifs isDndEnabled | grep -Ex 'true|false'
 
           result/bin/caelestia-shell kill
