@@ -6,6 +6,8 @@ on:
       - main
   pull_request:
 
+permissions: {}
+
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
@@ -15,7 +17,7 @@ jobs:
     uses: caelestia-dots/.github/.github/workflows/build.yml@main
     permissions:
       contents: read
-      packages: read
-      pull-requests: read
+      packages: read # Needed to pull the private CI image
+      pull-requests: read # Needed to retrieve the PR's changed files through the REST API
     with:
       image: shell-arch-env

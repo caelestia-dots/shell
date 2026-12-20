@@ -8,9 +8,7 @@ on:
       - edited
       - synchronize
 
-permissions:
-  contents: read
-  pull-requests: write
+permissions: {}
 
 jobs:
   check-pr-title:
@@ -18,5 +16,8 @@ jobs:
     concurrency:
       group: check-pr-title-${{ github.event.pull_request.number }}
       cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: write # Needed to modify PR labels and CRUD for comments
     with:
       scope_file: .github/scopes.txt

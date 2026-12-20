@@ -5,11 +5,13 @@ on:
   schedule:
     - cron: "0 0 * * 0"
 
+permissions: {}
+
 jobs:
   update-image:
     uses: caelestia-dots/.github/.github/workflows/update-image.yml@main
     permissions:
-      packages: write
+      packages: write # Needed to build and publish the Docker image
     with:
       image: shell-arch-env
       packages: >-
