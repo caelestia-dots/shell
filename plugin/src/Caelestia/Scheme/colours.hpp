@@ -91,7 +91,7 @@ namespace lib = ::caelestia::scheme;
 using ::caelestia::config::SmartSchemeOpts;
 
 void connectResolveSchemeUpdates(const QObject* receiver, const std::function<void(bool)>& fn);
-/// Fails for unknown schemes, or for "dynamic" when the current wallpaper has no colours.
+/// Fails for unknown schemes, or for a dynamic scheme when the current wallpaper has no colours.
 QFuture<lib::SchemeData> resolveScheme(
     const QString& scheme, const QString& flavour, lib::Mode mode, SmartSchemeOpts smart);
 

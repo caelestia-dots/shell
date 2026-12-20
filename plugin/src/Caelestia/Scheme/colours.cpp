@@ -29,7 +29,6 @@ using Qt::StringLiterals::operator""_s;
 
 namespace {
 
-constexpr QStringView k_dynamic = u"dynamic";
 constexpr SmartSchemeOpts k_noSmart{ .mode = false, .flavour = false };
 
 qreal luminance(const QColor& colour) {
@@ -107,7 +106,7 @@ void connectResolveSchemeUpdates(const QObject* receiver, const std::function<vo
 
 QFuture<lib::SchemeData> resolveScheme(
     const QString& scheme, const QString& flavour, lib::Mode mode, SmartSchemeOpts smart) {
-    if (scheme == k_dynamic) {
+    if (lib::Scheme::dynamicNames().contains(scheme)) {
         const auto analysis = Wallpapers::instance()->analysis();
         if (analysis.colours.isEmpty()) {
             return QtFuture::makeExceptionalFuture<lib::SchemeData>(
@@ -115,8 +114,8 @@ QFuture<lib::SchemeData> resolveScheme(
         }
 
         const auto choice = lib::smartChoice(analysis);
-        return getSchemeData(lib::Scheme::forColour(analysis.colours.first()), smart.flavour ? choice.flavour : flavour,
-            smart.mode ? choice.mode : mode);
+        return getSchemeData(lib::Scheme::forColour(scheme, analysis.colours.first()),
+            smart.flavour ? choice.flavour : flavour, smart.mode ? choice.mode : mode);
     }
 
     return lib::Scheme::forName(scheme)
@@ -163,7 +162,7 @@ Colours::Colours(QObject* parent)
     connect(Wallpapers::instance(), &Wallpapers::analysisDone, this, &Colours::updateLayer);
 
     connectResolveSchemeUpdates(this, [this](bool committed) {
-        if (committed || m_state.name != k_dynamic)
+        if (committed || !lib::Scheme::dynamicNames().contains(m_state.name))
             return;
 
         applyState(
@@ -335,7 +334,9 @@ void Colours::loadSchemes() {
     lib::Scheme::all().then(this, [this](const QList<std::shared_ptr<lib::Scheme>>& schemes) {
         m_schemes.clear();
 
-        m_schemes.emplaceBack(*lib::Scheme::forColour(Qt::black));
+        const auto dynamicNames = lib::Scheme::dynamicNames();
+        for (const auto& name : dynamicNames)
+            m_schemes.emplaceBack(*lib::Scheme::forColour(name, Qt::black));
         for (const auto& scheme : schemes)
             m_schemes.emplaceBack(*scheme);
 
