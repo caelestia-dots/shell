@@ -13,6 +13,7 @@
       url = "github:caelestia-dots/cli";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.caelestia-shell.follows = "";
+      inputs.caelestia-lib.follows = "caelestia-lib";
     };
 
     caelestia-lib = {
