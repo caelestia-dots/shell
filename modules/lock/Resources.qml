@@ -5,12 +5,12 @@ import QtQuick.Layouts
 import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import Caelestia.Services
 import qs.components
 import qs.components.controls
 import qs.components.effects
 import qs.components.widgets
-import qs.services
 import qs.utils
 
 StyledRect {
@@ -24,7 +24,7 @@ StyledRect {
 
     implicitHeight: layout.implicitHeight + Tokens.padding.large * 2
     radius: Tokens.rounding.small
-    color: Colours.tPalette.m3surfaceContainer
+    color: Colours.tPalette.surfaceContainer
 
     ServiceRef {
         service: Cpu
@@ -93,36 +93,36 @@ StyledRect {
                     icon: "memory"
                     value: Strings.percentOne(Cpu.percentage)
                     fillValue: Cpu.percentage
-                    colour: Colours.palette.m3primary
-                    shapeColour: Colours.palette.m3secondaryContainer
-                    fillColour: Qt.alpha(Colours.palette.m3secondary, 0.3)
+                    colour: Colours.palette.primary
+                    shapeColour: Colours.palette.secondaryContainer
+                    fillColour: Qt.alpha(Colours.palette.secondary, 0.3)
                 }
 
                 Resource {
                     icon: "thermostat"
                     value: Units.formatSensorTemp(Cpu.temperature)
                     fillValue: Cpu.temperature / 100
-                    colour: Colours.palette.m3primary
-                    shapeColour: Colours.palette.m3secondaryContainer
-                    fillColour: Qt.alpha(Colours.palette.m3secondary, 0.3)
+                    colour: Colours.palette.primary
+                    shapeColour: Colours.palette.secondaryContainer
+                    fillColour: Qt.alpha(Colours.palette.secondary, 0.3)
                 }
 
                 Resource {
                     icon: "memory_alt"
                     value: Strings.percentOne(Memory.percentage)
                     fillValue: Memory.percentage
-                    colour: Colours.palette.m3primary
-                    shapeColour: Colours.palette.m3secondaryContainer
-                    fillColour: Qt.alpha(Colours.palette.m3secondary, 0.3)
+                    colour: Colours.palette.primary
+                    shapeColour: Colours.palette.secondaryContainer
+                    fillColour: Qt.alpha(Colours.palette.secondary, 0.3)
                 }
 
                 Resource {
                     icon: "hard_disk"
                     value: Strings.percentOne(Storage.percentage)
                     fillValue: Storage.percentage
-                    colour: Colours.palette.m3primary
-                    shapeColour: Colours.palette.m3secondaryContainer
-                    fillColour: Qt.alpha(Colours.palette.m3secondary, 0.3)
+                    colour: Colours.palette.primary
+                    shapeColour: Colours.palette.secondaryContainer
+                    fillColour: Qt.alpha(Colours.palette.secondary, 0.3)
                 }
             }
 
@@ -175,8 +175,8 @@ StyledRect {
         Layout.fillWidth: true
         Layout.preferredHeight: width
 
-        inactiveColour: activeFocus ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainerHigh
-        inactiveOnColour: activeFocus ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+        inactiveColour: activeFocus ? Colours.palette.secondaryContainer : Colours.tPalette.surfaceContainerHigh
+        inactiveOnColour: activeFocus ? Colours.palette.onSecondaryContainer : Colours.palette.onSurface
         radius: pressed ? Tokens.rounding.medium : activeFocus ? Tokens.rounding.extraLarge : Tokens.rounding.largeIncreased
         font: Tokens.font.icon.builders.large.scale(root.fontScale * 1.3).build()
         onClicked: exec()
@@ -223,7 +223,7 @@ StyledRect {
             MaterialIcon {
                 Layout.alignment: Qt.AlignHCenter
                 text: res.icon
-                color: Colours.palette.m3secondary
+                color: Colours.palette.secondary
                 fontStyle: Tokens.font.icon.builders.large.scale(root.fontScale * 1.5).build()
             }
 
