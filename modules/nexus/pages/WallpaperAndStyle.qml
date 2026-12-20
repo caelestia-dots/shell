@@ -128,7 +128,7 @@ PageBase {
             text: Tr.tr("Transparency")
             // TRANSLATORS: %1/%2 = opacity values from 0 to 1 for the base surface and layered surfaces
             subtext: Tr.tr("Base %1, layers %2").arg(Tokens.transparency.base).arg(Tokens.transparency.layers)
-            checked: Tokens.transparency.enabled
+            checked: GlobalConfig.appearance.transparency.enabled
             onToggled: GlobalConfig.appearance.transparency.enabled = checked
         }
 
@@ -139,8 +139,8 @@ PageBase {
             searchIcon: "blur_on"
             text: Tr.tr("Blur")
             subtext: Tr.tr("Blur shell surfaces")
-            disabled: !Tokens.transparency.enabled
-            checked: Tokens.transparency.blurEnabled
+            disabled: !GlobalConfig.appearance.transparency.enabled
+            checked: GlobalConfig.appearance.transparency.blurEnabled
             onToggled: GlobalConfig.appearance.transparency.blurEnabled = checked
         }
 

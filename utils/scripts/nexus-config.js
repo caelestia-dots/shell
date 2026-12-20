@@ -1,6 +1,6 @@
 .pragma library
 
-// Search shortcuts only support direct, global boolean settings. Do not interpret
+// Direct global toggle paths are schema-checked. Do not interpret
 // arbitrary expressions or traverse JavaScript prototype properties.
 function validTogglePath(path) {
     if (typeof path !== "string")
@@ -59,6 +59,57 @@ function writeToggle(root, path, value) {
     try {
         target.node[target.key] = value;
         return target.node[target.key] === value;
+    } catch (error) {
+        return false;
+    }
+}
+
+// List-backed utility settings use stable IDs rather than positions.
+function quickToggleId(anchor) {
+    switch (anchor) {
+    case "utilities-wi-fi":
+        return "wifi";
+    case "utilities-bluetooth":
+        return "bluetooth";
+    case "utilities-microphone":
+        return "mic";
+    case "utilities-settings":
+        return "settings";
+    case "utilities-game-mode":
+        return "gameMode";
+    case "utilities-live-wallpaper":
+        return "wallpaperPlaying";
+    case "utilities-do-not-disturb":
+        return "dnd";
+    case "utilities-vpn":
+        return "vpn";
+    default:
+        return "";
+    }
+}
+
+function readQuickToggle(list, id) {
+    const item = list.values.find(t => t.id === id);
+    return item?.enabled ?? false;
+}
+
+function writeQuickToggle(utilities, id, value) {
+    if (typeof value !== "boolean" || !["wifi", "bluetooth", "mic", "settings", "gameMode", "wallpaperPlaying", "dnd", "vpn"].includes(id))
+        return false;
+    try {
+        if (!utilities.cards.quickToggles)
+            return false;
+        const list = utilities.quickToggles;
+        for (let i = 0; i < list.count; i++) {
+            const item = list.at(i);
+            if (item.id === id) {
+                if (item.enabled !== value)
+                    item.enabled = value;
+                return item.enabled === value;
+            }
+        }
+        list.insert({ id, enabled: value });
+        return list.values.some(t => t.id === id && t.enabled === value);
     } catch (error) {
         return false;
     }

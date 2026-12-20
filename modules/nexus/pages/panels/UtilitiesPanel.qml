@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import "../../../../utils/scripts/nexus-config.js" as ConfigAccess
 import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
@@ -9,23 +10,11 @@ PageBase {
     id: root
 
     function isToggleOn(id: string): bool {
-        const item = GlobalConfig.utilities.quickToggles.values.find(t => t.id === id);
-        return item?.enabled ?? false;
+        return ConfigAccess.readQuickToggle(GlobalConfig.utilities.quickToggles, id);
     }
 
     function setToggleOn(id: string, on: bool): void {
-        const list = GlobalConfig.utilities.quickToggles;
-        for (let i = 0; i < list.count; i++) {
-            const item = list.at(i);
-            if (item.id === id) {
-                item.enabled = on;
-                return;
-            }
-        }
-        list.insert({
-            id,
-            enabled: on
-        });
+        ConfigAccess.writeQuickToggle(GlobalConfig.utilities, id, on);
     }
 
     title: Tr.tr("Utilities")

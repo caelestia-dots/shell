@@ -245,15 +245,52 @@ Singleton {
         readonly property string icon: modelData.icon ?? ""
 
         readonly property string togglePath: modelData.togglePath ?? ""
-        // Nexus edits the global configuration; monitor overrides remain independent.
-        readonly property var toggleValue: modelData.toggleGlobal === true ? ConfigAccess.readToggle(GlobalConfig, togglePath) : undefined
+        readonly property string quickToggleId: ConfigAccess.quickToggleId(anchor)
+        // Nexus edits global settings; service actions and monitor overrides remain independent.
+        readonly property var toggleValue: {
+            if (modelData.toggleGlobal === true)
+                return ConfigAccess.readToggle(GlobalConfig, togglePath);
+            if (quickToggleId)
+                return GlobalConfig.utilities.cards.quickToggles ? ConfigAccess.readQuickToggle(GlobalConfig.utilities.quickToggles, quickToggleId) : undefined;
+            switch (anchor) {
+            case "services-smart-scheme-mode":
+                return LibConfig.smartMode;
+            case "services-smart-scheme-flavour":
+                return LibConfig.smartFlavour;
+            case "style-blur":
+                return GlobalConfig.appearance.transparency.enabled ? ConfigAccess.readToggle(GlobalConfig, "appearance.transparency.blurEnabled") : undefined;
+            default:
+                return undefined;
+            }
+        }
         readonly property bool isToggle: typeof toggleValue === "boolean"
 
         function setToggle(value: bool): bool {
-            if (isToggle && ConfigAccess.writeToggle(GlobalConfig, togglePath, value))
-                return true;
-            console.warn("SettingsSearcher: could not update setting", anchor, togglePath);
-            return false;
+            if (!isToggle)
+                return false;
+            let updated = false;
+            if (modelData.toggleGlobal === true) {
+                updated = ConfigAccess.writeToggle(GlobalConfig, togglePath, value);
+            } else if (quickToggleId) {
+                updated = ConfigAccess.writeQuickToggle(GlobalConfig.utilities, quickToggleId, value);
+            } else {
+                switch (anchor) {
+                case "services-smart-scheme-mode":
+                    LibConfig.smartMode = value;
+                    updated = LibConfig.smartMode === value;
+                    break;
+                case "services-smart-scheme-flavour":
+                    LibConfig.smartFlavour = value;
+                    updated = LibConfig.smartFlavour === value;
+                    break;
+                case "style-blur":
+                    updated = GlobalConfig.appearance.transparency.enabled && ConfigAccess.writeToggle(GlobalConfig, "appearance.transparency.blurEnabled", value);
+                    break;
+                }
+            }
+            if (!updated)
+                console.warn("SettingsSearcher: could not update setting", anchor, togglePath);
+            return updated;
         }
     }
 }
