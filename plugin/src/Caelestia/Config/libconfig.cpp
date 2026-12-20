@@ -5,6 +5,17 @@
 
 namespace caelestia::shell::config {
 
+namespace {
+
+template <typename T> bool assign(T& member, const T& value) {
+    if (member == value)
+        return false;
+    member = value;
+    return true;
+}
+
+} // namespace
+
 LibConfig::LibConfig(QObject* parent)
     : QObject(parent) {
     connect(&caelestia::config::Config::instance().watch(), &utils::FileWatcher::changed, this, &LibConfig::update);
@@ -32,18 +43,42 @@ QString LibConfig::recordingsDir() const {
     return m_recordingsDir;
 }
 
+bool LibConfig::smartMode() const {
+    return m_smartMode;
+}
+
+void LibConfig::setSmartMode(bool enabled) {
+    const auto& scheme = caelestia::config::Config::instance().scheme();
+    auto opts = scheme.smart();
+    opts.mode = enabled;
+    scheme.setSmart(opts);
+    update();
+}
+
+bool LibConfig::smartFlavour() const {
+    return m_smartFlavour;
+}
+
+void LibConfig::setSmartFlavour(bool enabled) {
+    const auto& scheme = caelestia::config::Config::instance().scheme();
+    auto opts = scheme.smart();
+    opts.flavour = enabled;
+    scheme.setSmart(opts);
+    update();
+}
+
 void LibConfig::update() {
-    const auto& paths = caelestia::config::Config::instance().paths();
+    const auto& config = caelestia::config::Config::instance();
 
-    if (const auto dir = paths.wallpapersDir(); m_wallpapersDir != dir) {
-        m_wallpapersDir = dir;
+    if (assign(m_wallpapersDir, config.paths().wallpapersDir()))
         emit wallpapersDirChanged();
-    }
-
-    if (const auto dir = paths.recordingsDir(); m_recordingsDir != dir) {
-        m_recordingsDir = dir;
+    if (assign(m_recordingsDir, config.paths().recordingsDir()))
         emit recordingsDirChanged();
-    }
+    const auto smart = config.scheme().smart();
+    if (assign(m_smartMode, smart.mode))
+        emit smartModeChanged();
+    if (assign(m_smartFlavour, smart.flavour))
+        emit smartFlavourChanged();
 }
 
 } // namespace caelestia::shell::config

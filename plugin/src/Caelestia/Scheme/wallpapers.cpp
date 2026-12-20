@@ -2,6 +2,7 @@
 
 #include <qrandom.h>
 
+#include <caelestia/config/config.hpp>
 #include <caelestia/wallpaper/wallpaper.hpp>
 
 #include "config/libconfig.hpp"
@@ -73,7 +74,7 @@ void Wallpapers::commit() {
     if (m_committed)
         return;
 
-    wallpaper::set(m_current).then(this, [this] {
+    wallpaper::set(m_current, ::caelestia::config::Config::instance().scheme().smart()).then(this, [this] {
         applyState(m_current, true);
     });
 }

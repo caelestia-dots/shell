@@ -2,6 +2,7 @@
 
 #include <qloggingcategory.h>
 
+#include <caelestia/config/config.hpp>
 #include <caelestia/scheme/smart.hpp>
 #include <caelestia/theme/theme.hpp>
 #include <caelestia/wallpaper/wallpaper.hpp>
@@ -11,6 +12,7 @@
 #include <numbers>
 #include <stdexcept>
 
+#include "config/libconfig.hpp"
 #include "config/rootnodes.hpp"
 #include "schemehandles.hpp"
 #include "wallpapers.hpp"
@@ -28,6 +30,7 @@ using Qt::StringLiterals::operator""_s;
 namespace {
 
 constexpr QStringView k_dynamic = u"dynamic";
+constexpr SmartSchemeOpts k_noSmart{ .mode = false, .flavour = false };
 
 qreal luminance(const QColor& colour) {
     const auto r = static_cast<qreal>(colour.redF());
@@ -93,13 +96,17 @@ QFuture<lib::SchemeData> getSchemeData(
 
 void connectResolveSchemeUpdates(const QObject* receiver, const std::function<void(bool)>& fn) {
     QObject::connect(Wallpapers::instance(), &Wallpapers::analysisDone, receiver, fn);
-    QObject::connect(
-        config::ConfigSingleton::instance()->services(), &config::ServiceConfig::smartSchemeChanged, receiver, [fn] {
-            fn(false);
-        });
+    const auto* libConfig = config::LibConfig::instance();
+    QObject::connect(libConfig, &config::LibConfig::smartModeChanged, receiver, [fn] {
+        fn(false);
+    });
+    QObject::connect(libConfig, &config::LibConfig::smartFlavourChanged, receiver, [fn] {
+        fn(false);
+    });
 }
 
-QFuture<lib::SchemeData> resolveScheme(const QString& scheme, const QString& flavour, lib::Mode mode, bool smart) {
+QFuture<lib::SchemeData> resolveScheme(
+    const QString& scheme, const QString& flavour, lib::Mode mode, SmartSchemeOpts smart) {
     if (scheme == k_dynamic) {
         const auto analysis = Wallpapers::instance()->analysis();
         if (analysis.colours.isEmpty()) {
@@ -108,8 +115,8 @@ QFuture<lib::SchemeData> resolveScheme(const QString& scheme, const QString& fla
         }
 
         const auto choice = lib::smartChoice(analysis);
-        return getSchemeData(lib::Scheme::forColour(analysis.colours.first()), smart ? choice.flavour : flavour,
-            smart ? choice.mode : mode);
+        return getSchemeData(lib::Scheme::forColour(analysis.colours.first()), smart.flavour ? choice.flavour : flavour,
+            smart.mode ? choice.mode : mode);
     }
 
     return lib::Scheme::forName(scheme)
@@ -159,8 +166,8 @@ Colours::Colours(QObject* parent)
         if (committed || m_state.name != k_dynamic)
             return;
 
-        const auto smart = config::ConfigSingleton::instance()->services()->smartScheme();
-        applyState(m_state.name, m_state.flavour, m_state.mode, false, smart);
+        applyState(
+            m_state.name, m_state.flavour, m_state.mode, false, caelestia::config::Config::instance().scheme().smart());
     });
 
     loadState();
@@ -217,15 +224,15 @@ void Colours::reset() {
 }
 
 void Colours::setScheme(const QString& scheme, const QString& flavour, bool commit) {
-    setState(scheme, flavour, m_state.mode, commit, flavour.isEmpty());
+    setState(scheme, flavour, m_state.mode, commit, k_noSmart);
 }
 
 void Colours::setFlavour(const QString& flavour, bool commit) {
-    setState(m_state.name, flavour, m_state.mode, commit, false);
+    setState(m_state.name, flavour, m_state.mode, commit, k_noSmart);
 }
 
 void Colours::setMode(Mode mode, bool commit) {
-    setState(m_state.name, m_state.flavour, static_cast<lib::Mode>(mode), commit, false);
+    setState(m_state.name, m_state.flavour, static_cast<lib::Mode>(mode), commit, k_noSmart);
 }
 
 QColor Colours::oklch(qreal l, qreal c, qreal h) {
@@ -336,7 +343,8 @@ void Colours::loadSchemes() {
     });
 }
 
-void Colours::setState(const QString& scheme, const QString& flavour, lib::Mode mode, bool commit, bool smart) {
+void Colours::setState(
+    const QString& scheme, const QString& flavour, lib::Mode mode, bool commit, SmartSchemeOpts smart) {
     applyState(scheme, flavour, mode, false, smart).then(this, [this, commit] {
         if (commit)
             this->commit();
@@ -344,7 +352,7 @@ void Colours::setState(const QString& scheme, const QString& flavour, lib::Mode 
 }
 
 QFuture<void> Colours::applyState(
-    const QString& scheme, const QString& flavour, lib::Mode mode, bool committed, bool smart) {
+    const QString& scheme, const QString& flavour, lib::Mode mode, bool committed, SmartSchemeOpts smart) {
     return resolveScheme(scheme, flavour, mode, smart)
         .then(this,
             [this, committed](const lib::SchemeData& data) {
