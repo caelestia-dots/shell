@@ -46,7 +46,7 @@ PageBase {
                 if (root.secured)
                     passwordField.isError = true;
                 // Clean up the half-created profile so a retry starts fresh.
-                Nmcli.forgetNetwork(ssid);
+                Nmcli.discardNewProfile(ssid);
             }
         });
     }
@@ -67,7 +67,7 @@ PageBase {
 
                 const ssid = ssidField.text.trim();
                 if (ssid)
-                    Nmcli.forgetNetwork(ssid);
+                    Nmcli.discardNewProfile(ssid);
             }
 
             target: root.nState
