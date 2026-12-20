@@ -94,15 +94,17 @@ StyledRect {
                     value: Strings.percentOne(Cpu.percentage)
                     fillValue: Cpu.percentage
                     colour: Colours.palette.m3primary
-                    shapeColour: Colours.palette.m3primaryContainer
+                    shapeColour: Colours.palette.m3secondaryContainer
                     fillColour: Qt.alpha(Colours.palette.m3secondary, 0.3)
                 }
 
                 Resource {
                     icon: "thermostat"
                     value: Units.formatSensorTemp(Cpu.temperature)
+                    fillValue: Cpu.temperature / 100
                     colour: Colours.palette.m3primary
-                    shapeColour: Cpu.temperature > 90 ? Colours.palette.m3errorContainer : Colours.palette.m3secondaryContainer
+                    shapeColour: Colours.palette.m3secondaryContainer
+                    fillColour: Qt.alpha(Colours.palette.m3secondary, 0.3)
                 }
 
                 Resource {
@@ -110,8 +112,8 @@ StyledRect {
                     value: Strings.percentOne(Memory.percentage)
                     fillValue: Memory.percentage
                     colour: Colours.palette.m3primary
-                    shapeColour: Colours.palette.m3onTertiary
-                    fillColour: Qt.alpha(Colours.palette.m3tertiary, 0.3)
+                    shapeColour: Colours.palette.m3secondaryContainer
+                    fillColour: Qt.alpha(Colours.palette.m3secondary, 0.3)
                 }
 
                 Resource {
@@ -120,7 +122,7 @@ StyledRect {
                     fillValue: Storage.percentage
                     colour: Colours.palette.m3primary
                     shapeColour: Colours.palette.m3secondaryContainer
-                    fillColour: Qt.alpha(Colours.palette.m3secondary, 0.4)
+                    fillColour: Qt.alpha(Colours.palette.m3secondary, 0.3)
                 }
             }
 

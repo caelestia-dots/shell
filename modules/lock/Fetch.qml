@@ -54,7 +54,7 @@ StyledRect {
 
             MonoText {
                 Layout.fillWidth: true
-                text: "Welcome back"
+                text: "Welcome back, Tyler"
                 elide: Text.ElideRight
             }
 
@@ -140,7 +140,7 @@ StyledRect {
             sourceComponent: RowLayout {
                 id: coloursRow
 
-                spacing: Tokens.spacing.largeIncreased
+                // spacing: Tokens.spacing.small
 
                 Repeater {
                     model: CUtils.clamp(Math.floor((layout.width + coloursRow.spacing) / (root.cBoxSize + coloursRow.spacing)), 0, 8)
@@ -148,10 +148,10 @@ StyledRect {
                     StyledRect {
                         required property int index
 
-                        implicitWidth: implicitHeight
+                        implicitWidth: implicitHeight * 1.2
                         implicitHeight: root.cBoxSize
                         color: Colours.palette[`term${index}`]
-                        radius: Tokens.rounding.small
+                        // radius: Tokens.rounding.small
                     }
                 }
             }
