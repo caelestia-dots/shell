@@ -2,8 +2,8 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
-import qs.services
 
 StyledRect {
     id: root
@@ -19,7 +19,7 @@ StyledRect {
         highlight.active = true;
     }
 
-    color: Colours.tPalette.m3surfaceContainer
+    color: Colours.tPalette.surfaceContainer
     topLeftRadius: first ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
     topRightRadius: first ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
     bottomLeftRadius: last ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
@@ -38,7 +38,7 @@ StyledRect {
             topRightRadius: root.topRightRadius
             bottomLeftRadius: root.bottomLeftRadius
             bottomRightRadius: root.bottomRightRadius
-            color: Colours.palette.m3primary
+            color: Colours.palette.primary
             opacity: 0
 
             SequentialAnimation {

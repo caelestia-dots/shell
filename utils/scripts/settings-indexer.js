@@ -1,5 +1,5 @@
 // Builds the settings search index by reading the nexus page sources line by line. Labels are kept
-// as marked strings (see plugin/include/util/i18n.hpp), so the entries don't depend on the language.
+// as marked strings (see plugin/src/util/i18n.hpp), so the entries don't depend on the language.
 .pragma library
 .import "nexus-config.js" as ConfigAccess
 

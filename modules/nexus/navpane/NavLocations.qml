@@ -6,6 +6,7 @@ import QtQuick.Shapes
 import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import qs.components
 import qs.components.containers
 import qs.components.controls
@@ -170,7 +171,7 @@ VerticalFadeFlickable {
                     return h % 2 === 0 ? h : h + 1;
                 }
 
-                color: isCurrentPage ? Colours.palette.m3secondaryContainer : Colours.layer(Colours.palette.m3surfaceContainerHigh, 2)
+                color: isCurrentPage ? Colours.palette.secondaryContainer : Colours.layer(Colours.palette.surfaceContainerHigh, 2)
 
                 topLeftRadius: stateLayer.pressed ? Tokens.rounding.medium : isCurrentPage ? Tokens.rounding.extraLargeIncreased : isCategoryStart ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
                 topRightRadius: stateLayer.pressed ? Tokens.rounding.medium : isCurrentPage ? Tokens.rounding.extraLargeIncreased : isCategoryStart ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
@@ -208,14 +209,14 @@ VerticalFadeFlickable {
                         implicitWidth: height
 
                         radius: Tokens.rounding.full
-                        color: item.isCurrentPage ? Colours.palette.m3primary : Colours.palette.m3secondaryContainer
+                        color: item.isCurrentPage ? Colours.palette.primary : Colours.palette.secondaryContainer
 
                         MaterialIcon {
                             anchors.centerIn: parent
                             anchors.verticalCenterOffset: 1
 
                             text: item.modelData.icon
-                            color: item.isCurrentPage ? Colours.palette.m3onPrimary : Colours.palette.m3onSecondaryContainer
+                            color: item.isCurrentPage ? Colours.palette.onPrimary : Colours.palette.onSecondaryContainer
                             fontStyle: Tokens.font.icon.builders.medium.weight(Font.Medium).build()
                             grade: 25
                             fill: item.modelData.noFill ? 0 : 1
@@ -236,7 +237,7 @@ VerticalFadeFlickable {
                         StyledText {
                             Layout.fillWidth: true
                             text: item.modelData.description
-                            color: Colours.palette.m3onSurfaceVariant
+                            color: Colours.palette.onSurfaceVariant
                             font: Tokens.font.label.small
                             elide: Text.ElideRight
                         }
@@ -297,7 +298,7 @@ VerticalFadeFlickable {
                         Layout.fillWidth: true
                         Layout.leftMargin: Tokens.padding.medium
                         text: group.info.page
-                        color: Colours.palette.m3secondary
+                        color: Colours.palette.secondary
                         font: Tokens.font.label.large
                         elide: Text.ElideRight
                     }
@@ -354,7 +355,7 @@ VerticalFadeFlickable {
                                 topRightRadius: isFirst ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
                                 bottomLeftRadius: isLast ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
                                 bottomRightRadius: isLast ? Tokens.rounding.extraLarge : Tokens.rounding.extraSmall
-                                color: Colours.layer(Colours.palette.m3surfaceContainerHigh, 2)
+                                color: Colours.layer(Colours.palette.surfaceContainerHigh, 2)
 
                                 onIsCurrentChanged: {
                                     if (isCurrent && root.followSelection)
@@ -373,14 +374,14 @@ VerticalFadeFlickable {
                                         implicitWidth: implicitHeight
                                         implicitHeight: resultIcon.implicitHeight + Tokens.padding.small * 2
                                         radius: Tokens.rounding.full
-                                        color: result.isCurrent ? Colours.palette.m3primary : Colours.palette.m3secondaryContainer
+                                        color: result.isCurrent ? Colours.palette.primary : Colours.palette.secondaryContainer
 
                                         MaterialIcon {
                                             id: resultIcon
 
                                             anchors.centerIn: parent
                                             text: result.modelData.icon
-                                            color: result.isCurrent ? Colours.palette.m3onPrimary : Colours.palette.m3onSecondaryContainer
+                                            color: result.isCurrent ? Colours.palette.onPrimary : Colours.palette.onSecondaryContainer
                                             fontStyle: Tokens.font.icon.small
                                             fill: result.isCurrent ? 1 : 0
 
@@ -405,30 +406,30 @@ VerticalFadeFlickable {
                                                 return parts.join("  \u203a  ");
                                             }
                                             visible: text.length > 0
-                                            color: Colours.palette.m3outline
+                                            color: Colours.palette.outline
                                             font: Tokens.font.label.small
                                             elide: Text.ElideRight
                                         }
 
                                         StyledText {
-                                            readonly property var highlighted: SettingsSearcher.highlight(result.modelData.title, root.search, Colours.palette.m3primary)
+                                            readonly property var highlighted: SettingsSearcher.highlight(result.modelData.title, root.search, Colours.palette.primary)
 
                                             Layout.fillWidth: true
                                             text: highlighted.text
                                             textFormat: highlighted.matched ? Text.StyledText : Text.PlainText
-                                            color: result.isCurrent ? Colours.palette.m3primary : Colours.palette.m3onSurface
+                                            color: result.isCurrent ? Colours.palette.primary : Colours.palette.onSurface
                                             font: Tokens.font.body.medium
                                             elide: Text.ElideRight
                                         }
 
                                         StyledText {
-                                            readonly property var highlighted: SettingsSearcher.highlight(result.modelData.subtext, root.search, Colours.palette.m3primary)
+                                            readonly property var highlighted: SettingsSearcher.highlight(result.modelData.subtext, root.search, Colours.palette.primary)
 
                                             Layout.fillWidth: true
                                             visible: result.modelData.subtext.length > 0
                                             text: highlighted.text
                                             textFormat: highlighted.matched ? Text.StyledText : Text.PlainText
-                                            color: Colours.palette.m3outline
+                                            color: Colours.palette.outline
                                             font: Tokens.font.label.small
                                             elide: Text.ElideRight
                                         }
@@ -529,7 +530,7 @@ VerticalFadeFlickable {
 
                         ShapePath {
                             fillColor: "transparent"
-                            strokeColor: Colours.palette.m3primary
+                            strokeColor: Colours.palette.primary
                             strokeWidth: 9
                             capStyle: ShapePath.RoundCap
 
@@ -539,8 +540,8 @@ VerticalFadeFlickable {
                         }
 
                         ShapePath {
-                            fillColor: Qt.alpha(Colours.palette.m3primary, 0.1)
-                            strokeColor: Colours.palette.m3primary
+                            fillColor: Qt.alpha(Colours.palette.primary, 0.1)
+                            strokeColor: Colours.palette.primary
                             strokeWidth: 2
 
                             PathSvg {
@@ -550,7 +551,7 @@ VerticalFadeFlickable {
 
                         ShapePath {
                             fillColor: "transparent"
-                            strokeColor: Qt.alpha(Colours.palette.m3primary, 0.55)
+                            strokeColor: Qt.alpha(Colours.palette.primary, 0.55)
                             strokeWidth: 1.5
                             strokeStyle: ShapePath.DashLine
                             dashPattern: [2, 3]
@@ -562,7 +563,7 @@ VerticalFadeFlickable {
 
                         ShapePath {
                             fillColor: "transparent"
-                            strokeColor: Colours.palette.m3primary
+                            strokeColor: Colours.palette.primary
                             strokeWidth: 2
                             capStyle: ShapePath.RoundCap
 
@@ -576,7 +577,7 @@ VerticalFadeFlickable {
                         anchors.centerIn: parent
                         visible: SettingsSearcher.initializing || !SettingsSearcher.ready
                         text: SettingsSearcher.initializing ? "hourglass_empty" : "error_outline"
-                        color: Colours.palette.m3primary
+                        color: Colours.palette.primary
                         fontStyle: Tokens.font.icon.extraLarge
                     }
                 }

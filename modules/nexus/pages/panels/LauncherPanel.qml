@@ -163,14 +163,6 @@ PageBase {
         }
 
         ToggleRow {
-            settingAnchor: "launcher-variants"
-            searchIcon: "contrast"
-            text: Tr.tr("Variants")
-            checked: GlobalConfig.launcher.useFuzzy.variants
-            onToggled: GlobalConfig.launcher.useFuzzy.variants = checked
-        }
-
-        ToggleRow {
             last: true
             settingAnchor: "launcher-wallpapers"
             searchIcon: "wallpaper"

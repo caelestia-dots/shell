@@ -2,9 +2,9 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
-import qs.services
 import qs.modules.nexus
 import qs.modules.nexus.navpane
 
@@ -47,8 +47,8 @@ ColumnLayout {
         placeholderText: Tr.tr("Search settings")
         font: Tokens.font.body.large
 
-        bg.color: Colours.tPalette.m3surfaceContainerLowest
-        bg.border.color: Colours.palette.m3outlineVariant
+        bg.color: Colours.tPalette.surfaceContainerLowest
+        bg.border.color: Colours.palette.outlineVariant
         searchIcon.fontStyle: Tokens.font.icon.medium
         searchIcon.anchors.leftMargin: Tokens.padding.largeIncreased
         clearIcon.font: Tokens.font.icon.medium
@@ -136,7 +136,7 @@ ColumnLayout {
                 width: Math.min(footer.width, naturalWidth)
                 height: Math.max(implicitHeight, navigateHint.implicitHeight)
                 text: Tr.trN("%n result", "%n results", locations.resultCount)
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
                 font: Tokens.font.label.small
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
@@ -191,7 +191,7 @@ ColumnLayout {
             width: Math.min(hint.width, implicitWidth)
             height: keyLabel.implicitHeight + Tokens.padding.extraSmall
             radius: Tokens.rounding.extraSmall
-            color: Colours.tPalette.m3surfaceContainerHigh
+            color: Colours.tPalette.surfaceContainerHigh
 
             StyledText {
                 id: keyLabel
@@ -199,7 +199,7 @@ ColumnLayout {
                 anchors.centerIn: parent
                 width: Math.min(implicitWidth, keycap.width)
                 text: hint.keyText
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
                 font: Tokens.font.label.small
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
@@ -214,7 +214,7 @@ ColumnLayout {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(0, hint.width - keycap.width - hint.spacing)
             text: hint.label
-            color: Colours.palette.m3onSurfaceVariant
+            color: Colours.palette.onSurfaceVariant
             font: Tokens.font.label.small
             elide: Text.ElideRight
         }
