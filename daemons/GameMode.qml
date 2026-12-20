@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
@@ -45,7 +44,7 @@ Scope {
         target: Hypr
     }
 
-    IpcHandler {
+    InternalIpc.Handler {
         function isEnabled(): bool {
             return RuntimeState.gameMode;
         }
