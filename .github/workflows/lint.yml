@@ -6,6 +6,10 @@ on:
       - main
   pull_request:
 
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   cpp:
     uses: caelestia-dots/.github/.github/workflows/lint-cpp.yml@main

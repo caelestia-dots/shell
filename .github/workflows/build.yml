@@ -6,6 +6,10 @@ on:
       - main
   pull_request:
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     uses: caelestia-dots/.github/.github/workflows/build.yml@main

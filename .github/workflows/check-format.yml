@@ -6,6 +6,10 @@ on:
       - main
   pull_request:
 
+concurrency:
+  group: check-format-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   cpp:
     uses: caelestia-dots/.github/.github/workflows/check-cpp-format.yml@main
