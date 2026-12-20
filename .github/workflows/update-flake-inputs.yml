@@ -36,9 +36,12 @@ jobs:
           sway &
           sway_pid=$!
           trap 'kill "${sway_pid}" 2>/dev/null || true' EXIT
+
           sleep 3  # Give Sway some time to start
           result/bin/caelestia-shell -d
-          sleep 3  # Give the shell some time to start (and die)
+          sleep 3  # Give the shell some time to start
+
+          # Test the shell by querying IPC
           result/bin/caelestia-shell ipc show
 
           result/bin/caelestia-shell kill
