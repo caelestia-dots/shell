@@ -87,6 +87,7 @@ Item {
 
             search: root.search
             screenState: root.screenState
+            maxHeight: root.maxHeight
         }
     }
 

@@ -15,8 +15,11 @@ StyledListView {
 
     required property SearchBar search
     required property ScreenState screenState
+    required property real maxHeight
 
     property string displayText
+
+    readonly property real baseHeight: (Tokens.sizes.launcher.itemHeight + spacing) * Math.min(Config.launcher.maxShown, count) - spacing
 
     readonly property string requestedState: stateForText(search.text)
     readonly property string displayState: stateForText(displayText)
@@ -56,12 +59,15 @@ StyledListView {
 
     model: ScriptModel {
         values: root.resultsForText(root.displayText)
-        onValuesChanged: root.currentIndex = 0
+        onValuesChanged: {
+            root.currentIndex = 0;
+            Apps.closeGpuMenu();
+        }
     }
 
     spacing: Tokens.spacing.small
     orientation: Qt.Vertical
-    implicitHeight: (Tokens.sizes.launcher.itemHeight + spacing) * Math.min(Config.launcher.maxShown, count) - spacing
+    implicitHeight: Math.min(root.maxHeight, root.baseHeight + (Apps.expandedGpuMenuId ? Apps.gpuPanelHeight : 0))
 
     preferredHighlightBegin: 0
     preferredHighlightEnd: height
@@ -75,9 +81,13 @@ StyledListView {
 
         y: root.currentItem?.y ?? 0
         implicitWidth: root.width
-        implicitHeight: root.currentItem?.implicitHeight ?? 0
+        implicitHeight: Math.min(Tokens.sizes.launcher.itemHeight, root.currentItem?.implicitHeight ?? 0)
 
         Behavior on y {
+            Anim {}
+        }
+
+        Behavior on implicitHeight {
             Anim {}
         }
     }
@@ -85,6 +95,7 @@ StyledListView {
     state: screenState.launcher ? requestedState : displayState
 
     onStateChanged: {
+        Apps.closeGpuMenu();
         if (state === "scheme" || state === "variant")
             Schemes.reload();
     }
