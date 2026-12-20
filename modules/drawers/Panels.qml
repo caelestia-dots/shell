@@ -23,6 +23,7 @@ Item {
 
     readonly property alias osd: osd
     readonly property alias osdWrapper: osdWrapper
+    readonly property alias micMute: micMute
     readonly property alias notifications: notifications
     readonly property alias session: session
     readonly property alias sessionWrapper: sessionWrapper
@@ -59,6 +60,16 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             anchors.right: parent.right
         }
+    }
+
+    Osd.MicMute {
+        id: micMute
+
+        screen: root.screen
+
+        anchors.bottom: parent.bottom
+        anchors.right: parent.right
+        sidebarOffset: sidebar.width * (1 - sidebar.offsetScale)
     }
 
     Notifications.Wrapper {

@@ -60,13 +60,14 @@ Item {
         }
 
         function onSourceMutedChanged(): void {
-            root.show();
+            // Mic mute feedback is delegated to the MicMute corner popup
             root.sourceMuted = Audio.sourceMuted;
         }
 
         function onSourceVolumeChanged(): void {
-            root.show();
             root.sourceVolume = Audio.sourceVolume;
+            if (Config.osd.enableMicrophone)
+                root.show();
         }
 
         target: Audio
