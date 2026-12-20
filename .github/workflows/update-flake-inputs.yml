@@ -37,9 +37,10 @@ jobs:
           sway_pid=$!
           trap 'kill "${sway_pid}" 2>/dev/null || true' EXIT
 
-          sleep 3  # Give Sway some time to start
+          # Wait for Sway to create its Wayland socket
+          timeout 15 bash -c 'until [[ -S "${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}" ]]; do sleep 0.2; done'
           result/bin/caelestia-shell -d
-          sleep 3  # Give the shell some time to start
+          sleep 3 # Catch failures shortly after startup
 
           # Test the shell by querying IPC
           result/bin/caelestia-shell ipc show
