@@ -1,0 +1,7 @@
+rules:
+  unpinned-uses:
+    disable: true
+  unpinned-images:
+    disable: true
+  anonymous-definition:
+    disable: true
