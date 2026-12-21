@@ -2,9 +2,9 @@ import QtQuick
 import Caelestia
 import Caelestia.Config
 import Caelestia.Multimedia
+import Caelestia.Scheme
 import Caelestia.Shaders
 import Caelestia.State
-import qs.services
 
 Item {
     id: root
@@ -20,6 +20,7 @@ Item {
     }
 
     property string source: Wallpapers.current
+    property bool playing: true
     property ShaderEffectSource currentCapture: capture1
     property real transitionProgress: 1
 
@@ -86,7 +87,8 @@ Item {
         id: live
 
         anchors.fill: parent
-        playing: PersistentState.wallpaperPlaying
+        playing: PersistentState.wallpaperPlaying && root.playing
+        unloadDelay: 10000
         animate: false
         layer.enabled: true
 
@@ -105,6 +107,7 @@ Item {
 
         anchors.fill: parent
         visible: root.transitionProgress < 1
+        vertexShader: Shaders.passthrough
         fragmentShader: root.shader.url
     }
 }

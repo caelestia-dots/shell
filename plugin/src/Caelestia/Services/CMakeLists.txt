@@ -21,6 +21,7 @@ qml_module(caelestia-services
         networkusage.cpp
         hyprdevices.cpp
         hyprextras.cpp
+        recorder.cpp
     LIBRARIES
         Qt::Concurrent
         Qt::DBus
@@ -29,6 +30,7 @@ qml_module(caelestia-services
         PkgConfig::Aubio
         PkgConfig::Cava
         Sensors::Sensors
+        caelestia::caelestia
         caelestia-util
         caelestia-core
         caelestia-config

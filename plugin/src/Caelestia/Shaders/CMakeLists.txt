@@ -12,6 +12,7 @@ qt_add_shaders(caelestia-shaders "shaders"
     GLSL "300es,330"
     PREFIX "/shaders"
     FILES
+        passthrough.vert
         crossfade.frag
         chromatic-bloom.frag
         colour-distance.frag
@@ -39,4 +40,6 @@ qt_add_shaders(caelestia-shaders "shaders"
         soft-warp-fade.frag
         voronoi-shatter.frag
         zoom-blur-pull.frag
+        superellipse.frag
+        occluder.frag
 )

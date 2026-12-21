@@ -5,6 +5,12 @@ on:
   schedule:
     - cron: "0 0 * * 0"
 
+permissions: {}
+
+concurrency:
+  group: update-branch-${{ github.ref }}
+  queue: max
+
 jobs:
   update-flake:
     runs-on: ubuntu-latest
@@ -17,22 +23,27 @@ jobs:
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
 
       - name: Smoke test on Sway
+        shell: bash
         env:
           XDG_RUNTIME_DIR: /home/runner/runtime
           WLR_BACKENDS: headless
           WLR_LIBINPUT_NO_DEVICES: 1
           WAYLAND_DISPLAY: wayland-1
         run: |
-          mkdir $XDG_RUNTIME_DIR
-          chown $USER $XDG_RUNTIME_DIR
-          chmod 0700 $XDG_RUNTIME_DIR
+          install -d -m 0700 "${XDG_RUNTIME_DIR}"
 
           nix profile install 'nixpkgs#sway'
           sway &
-          sleep 3  # Give Sway some time to start
+          sway_pid=$!
+          trap 'kill "${sway_pid}" 2>/dev/null || true' EXIT
+
+          # Wait for Sway to create its Wayland socket
+          timeout 15 bash -c 'until [[ -S "${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY}" ]]; do sleep 0.2; done'
           result/bin/caelestia-shell -d
-          sleep 3  # Give the shell some time to start (and die)
-          pgrep .quickshell-wra  # Fail job if shell died
+          sleep 3 # Catch failures shortly after startup
+
+          # Test the shell by querying IPC
+          result/bin/caelestia-shell ipc show
+          result/bin/caelestia-shell ipc call notifs isDndEnabled | grep -Ex 'true|false'
 
           result/bin/caelestia-shell kill
-          killall sway  # Screw using IPC

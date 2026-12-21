@@ -5,8 +5,8 @@ import Quickshell
 import M3Shapes
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import qs.components
-import qs.services
 import qs.modules.lock
 
 Item {
@@ -51,7 +51,7 @@ Item {
         text: {
             if (root.pam.passwd.active)
                 return Tr.tr("Loading...");
-            if (root.pam.howdy.active)
+            if (root.pam.face.active)
                 return Tr.tr("Scanning face...");
             if (root.pam.state === Pam.MaxTries)
                 return Tr.tr("Max tries reached");
@@ -69,7 +69,7 @@ Item {
         text: nonAnimPlaceholder.text
 
         animate: true
-        color: root.pam.passwd.active ? Colours.palette.m3secondary : Colours.palette.m3outline
+        color: root.pam.passwd.active ? Colours.palette.secondary : Colours.palette.outline
         font: Tokens.font.body.builders.medium.scale(root.centerScale).width(110).build()
 
         opacity: root.buffer ? 0 : 1
@@ -229,7 +229,7 @@ Item {
             anchors.centerIn: parent
             implicitSize: charList.implicitHeight * 1.5
             shape: root.shapeQueue[char.index % root.shapeQueue.length] ?? MaterialShape.Circle
-            color: Colours.palette.m3onSurface
+            color: Colours.palette.onSurface
 
             opacity: root.showPassword ? 0 : 1
 
