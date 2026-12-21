@@ -6,66 +6,27 @@ on:
       - main
   pull_request:
 
+permissions: {}
+
+concurrency:
+  group: check-format-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  changes:
-    uses: ./.github/workflows/detect-changes.yml
+  cpp:
+    uses: caelestia-dots/.github/.github/workflows/check-cpp-format.yml@main
     permissions:
-      pull-requests: read
+      contents: read
+      packages: read # Needed to pull the private CI image
+      pull-requests: read # Needed to retrieve the PR's changed files through the REST API
     with:
-      filter-group: format
+      image: shell-arch-env
 
-  check-qml:
-    needs: changes
-    if: needs.changes.outputs.format-qml == 'true'
-    runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/${{ github.repository_owner }}/shell-arch-env:latest
-
-    steps:
-      - name: Checkout repo
-        uses: actions/checkout@v7
-
-      - name: Check QML format
-        shell: fish {0}
-        run: |
-          /usr/lib/qt6/bin/qmlformat --version
-          for file in (string match -v 'build/*' **.qml)
-            /usr/lib/qt6/bin/qmlformat $file | diff -u $file - || exit 1
-          end
-
-  check-cpp:
-    needs: changes
-    if: needs.changes.outputs.format-cpp == 'true'
-    runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/${{ github.repository_owner }}/shell-arch-env:latest
-
-    steps:
-      - name: Checkout repo
-        uses: actions/checkout@v7
-
-      - name: Check C++ format
-        shell: fish {0}
-        run: |
-          clang-format --version
-          find plugin -name '*.cpp' -o -name '*.hpp' \
-            | xargs clang-format --dry-run --Werror
-
-  format-check:
-    if: always()
-    needs:
-      - changes
-      - check-qml
-      - check-cpp
-    runs-on: ubuntu-latest
-    permissions: {}
-    steps:
-      - name: Verify formatting results
-        uses: $/.github/actions/verify-checks
-        with:
-          needs: ${{ toJSON(needs) }}
-          checks: |
-            {
-              "check-qml": "format-qml",
-              "check-cpp": "format-cpp"
-            }
+  qml:
+    uses: caelestia-dots/.github/.github/workflows/check-qml-format.yml@main
+    permissions:
+      contents: read
+      packages: read # Needed to pull the private CI image
+      pull-requests: read # Needed to retrieve the PR's changed files through the REST API
+    with:
+      image: shell-arch-env
