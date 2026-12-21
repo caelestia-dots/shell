@@ -122,6 +122,9 @@ in
         --set FONTCONFIG_FILE "${fontconfig}" \
         --set CAELESTIA_XKB_RULES_PATH ${xkeyboard-config}/share/xkeyboard-config-2/rules/base.lst \
         --add-flags "-p $out/share/caelestia-shell"
+
+      mkdir -p $out/share/caelestia
+      ln -s ${plugin}/share/caelestia/components $out/share/caelestia/components
     '';
 
     passthru = {
