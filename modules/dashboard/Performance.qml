@@ -122,7 +122,7 @@ Item {
                         subLabel: modelData.name
                         usage: modelData.percentage
                         temperature: modelData.temperature
-                        accent: index % 2 === 0 ? Colours.palette.m3secondary : Colours.palette.m3tertiary
+                        accent: index % 2 === 0 ? Colours.palette.secondary : Colours.palette.tertiary
 
                         ServiceRef {
                             service: Gpu
