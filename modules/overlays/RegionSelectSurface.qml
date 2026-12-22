@@ -11,8 +11,8 @@ Item {
 
     required property RegionState rState
     required property ShellScreen screen
-    required property bool open
     required property real contentOpacity
+    property bool open
 
     signal selected(region: rect)
 
