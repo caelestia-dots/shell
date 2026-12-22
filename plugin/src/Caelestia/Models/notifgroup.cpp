@@ -48,9 +48,21 @@ void NotifGroup::add(NotifData* notif) {
         return n->createdAt() <= notif->createdAt();
     });
     m_notifs.insert(pos, notif);
-    QObject::connect(notif, &NotifData::imageChanged, this, &NotifGroup::sync);
-    QObject::connect(notif, &NotifData::appIconChanged, this, &NotifGroup::sync);
+
+    QObject::connect(notif, &NotifData::imageChanged, this, [this, notif] {
+        const auto* prev = m_imageSource;
+        sync();
+        if (prev == notif && m_imageSource == notif)
+            emit imageChanged();
+    });
+    QObject::connect(notif, &NotifData::appIconChanged, this, [this, notif] {
+        const auto* prev = m_iconSource;
+        sync();
+        if (prev == notif && m_iconSource == notif)
+            emit iconChanged();
+    });
     QObject::connect(notif, &NotifData::urgencyChanged, this, &NotifGroup::sync);
+
     sync();
     emit notifsChanged();
 }
