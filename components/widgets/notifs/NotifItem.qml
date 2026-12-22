@@ -127,6 +127,8 @@ StyledRect {
         anchors.topMargin: root.single && root.expanded ? summary.implicitHeight + expandedContent.anchors.topMargin : root.inset
 
         sourceComponent: StyledText {
+            animate: root.ready
+            textFormat: Text.MarkdownText
             text: root.modelData.body.replace(/\n/g, " ")
             color: root.critical ? Colours.palette.secondary : root.low ? Colours.palette.outline : Colours.palette.onSurfaceVariant
             elide: Text.ElideRight
@@ -152,6 +154,7 @@ StyledRect {
         width: root.width - root.padding * 2 - timeStr.implicitWidth - Tokens.spacing.small
 
         sourceComponent: StyledText {
+            animate: root.ready
             text: root.modelData.summary
             color: root.critical ? Colours.palette.onSecondaryContainer : root.low ? Colours.palette.onSurfaceVariant : Colours.palette.onSurface
             wrapMode: Text.WordWrap
@@ -216,6 +219,7 @@ StyledRect {
             id: bodyText
 
             Layout.fillWidth: true
+            animate: root.ready
             textFormat: Text.MarkdownText
             text: root.modelData.body.replace(/(.)\n(?!\n)/g, "$1\n\n") || Tr.tr("No body here! :/")
             color: root.critical ? Colours.palette.secondary : root.low ? Colours.palette.outline : Colours.palette.onSurfaceVariant
