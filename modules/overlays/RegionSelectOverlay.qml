@@ -74,9 +74,9 @@ LazyLoader {
                     anchors.fill: parent
                     rState: scope.rState
                     screen: win.modelData
-                    open: root.open
                     contentOpacity: root.contentOpacity
                     onSelected: region => root.selected(region)
+                    Component.onCompleted: open = Qt.binding(() => root.open)
                 }
 
                 InvertedCorners {
