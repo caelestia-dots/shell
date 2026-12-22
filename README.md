@@ -768,7 +768,6 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
             "enabled": true,
             "showPreview": true
         },
-        },
         "useFuzzy": {
             "apps": false,
             "actions": false,
