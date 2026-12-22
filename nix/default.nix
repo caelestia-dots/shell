@@ -36,7 +36,10 @@
 }: let
   version = "1.0.0";
 
-  qs = quickshell.withModules [qt6.qtimageformats qt6.qtmultimedia caelestia-lib m3shapes];
+  qs =
+    if quickshell ? withModules
+    then quickshell.withModules [qt6.qtimageformats qt6.qtmultimedia caelestia-lib m3shapes]
+    else quickshell;
 
   runtimeDeps =
     [
@@ -61,13 +64,7 @@
   cmakeBuildType =
     if debug
     then "Debug"
-    else "RelWithDebInfo";
-
-  cmakeVersionFlags = [
-    (lib.cmakeFeature "VERSION" version)
-    (lib.cmakeFeature "GIT_REVISION" rev)
-    (lib.cmakeFeature "DISTRIBUTOR" "nix-flake")
-  ];
+    else "Release";
 
   plugin = stdenv.mkDerivation {
     inherit cmakeBuildType;
@@ -81,29 +78,41 @@
     buildInputs = [caelestia-lib qt6.qtbase qt6.qtdeclarative qt6.qtmultimedia qt6.qtshadertools libqalculate pipewire aubio libcava fftw lm_sensors];
 
     dontWrapQtApps = true;
-    cmakeFlags =
-      [
-        (lib.cmakeFeature "ENABLE_MODULES" "plugin")
-        (lib.cmakeFeature "INSTALL_QMLDIR" qt6.qtbase.qtQmlPrefix)
-      ]
-      ++ cmakeVersionFlags;
+    cmakeFlags = [
+      (lib.cmakeFeature "ENABLE_MODULES" "plugin")
+      (lib.cmakeFeature "INSTALL_QMLDIR" qt6.qtbase.qtQmlPrefix)
+      (lib.cmakeFeature "VERSION" version)
+      (lib.cmakeFeature "GIT_REVISION" "cached")
+      (lib.cmakeFeature "DISTRIBUTOR" "nix-flake")
+    ];
   };
 in
   stdenv.mkDerivation {
     inherit version cmakeBuildType;
     pname = "caelestia-shell${lib.optionalString debug "-debug"}";
-    src = ./..;
+    src = lib.fileset.toSource {
+      root = ./..;
+      fileset = lib.fileset.unions [
+        ./../CMakeLists.txt
+        ./../shell.qml
+        ./../LICENSE
+        ./../assets
+        ./../components
+        ./../daemons
+        ./../modules
+        ./../services
+        ./../utils
+      ];
+    };
 
     nativeBuildInputs = [cmake ninja makeWrapper qt6.wrapQtAppsHook];
-    buildInputs = [qs plugin xkeyboard-config qt6.qtbase];
+    buildInputs = [qs plugin xkeyboard-config qt6.qtbase qt6.qtimageformats qt6.qtmultimedia caelestia-lib m3shapes];
     propagatedBuildInputs = runtimeDeps;
 
-    cmakeFlags =
-      [
-        (lib.cmakeFeature "ENABLE_MODULES" "shell")
-        (lib.cmakeFeature "INSTALL_QSCONFDIR" "${placeholder "out"}/share/caelestia-shell")
-      ]
-      ++ cmakeVersionFlags;
+    cmakeFlags = [
+      (lib.cmakeFeature "ENABLE_MODULES" "shell")
+      (lib.cmakeFeature "INSTALL_QSCONFDIR" "${placeholder "out"}/share/caelestia-shell")
+    ];
 
     dontStrip = debug;
 
@@ -123,8 +132,11 @@ in
         --set CAELESTIA_XKB_RULES_PATH ${xkeyboard-config}/share/xkeyboard-config-2/rules/base.lst \
         --add-flags "-p $out/share/caelestia-shell"
 
-      mkdir -p $out/share/caelestia
-      ln -s ${plugin}/share/caelestia/components $out/share/caelestia/components
+      mkdir -p $out/share/caelestia/components
+      for ini in ${plugin}/share/caelestia/components/*.ini; do
+        substitute "$ini" "$out/share/caelestia/components/$(basename "$ini")" \
+          --replace-fail "GitRevision=cached" "GitRevision=${rev}"
+      done
     '';
 
     passthru = {
