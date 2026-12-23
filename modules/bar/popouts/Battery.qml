@@ -6,24 +6,13 @@ import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
 import qs.components
+import qs.utils
 
 Column {
     id: root
 
     function formatSeconds(s: int): string {
-        const day = Math.floor(s / 86400);
-        const hr = Math.floor(s / 3600) % 24;
-        const min = Math.floor(s / 60) % 60;
-
-        let comps = [];
-        if (day > 0)
-            comps.push(Tr.trN("%n day", "%n days", day));
-        if (hr > 0)
-            comps.push(Tr.trN("%n hour", "%n hours", hr));
-        if (min > 0)
-            comps.push(Tr.trN("%n min", "%n mins", min));
-
-        return comps.join(Tr.trCtx(", ", "duration component separator"));
+        return Duration.format(s, Duration.Abbreviated, Duration.Minutes, Duration.Days);
     }
 
     function powerProfileToString(p: int): string {
