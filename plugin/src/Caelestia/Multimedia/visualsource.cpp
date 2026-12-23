@@ -1,5 +1,6 @@
 #include "visualsource.hpp"
 
+#include <algorithm>
 #include <qcoreevent.h>
 #include <qmimedatabase.h>
 #include <qquickwindow.h>
@@ -28,6 +29,10 @@ VisualSource::VisualSource(QObject* parent)
     m_rateAnim.setDuration(k_easeDuration);
     QObject::connect(&m_rateAnim, &QVariantAnimation::valueChanged, this, [this](const QVariant& rate) {
         m_player.setPlaybackRate(rate.toReal());
+        if (m_audioOutput) {
+            const qreal gain = std::clamp((rate.toReal() - k_minRate) / (1.0 - k_minRate), 0.0, 1.0);
+            m_audioOutput->setVolume(static_cast<float>(m_audioVolume * gain));
+        }
     });
     QObject::connect(&m_rateAnim, &QVariantAnimation::finished, this, &VisualSource::onEaseFinished);
 
@@ -133,6 +138,34 @@ void VisualSource::setPlaying(bool playing) {
     m_playing = playing;
     emit playingChanged();
     syncPlayer();
+    syncAudio();
+}
+
+bool VisualSource::audioEnabled() const {
+    return m_audioEnabled;
+}
+
+void VisualSource::setAudioEnabled(bool audioEnabled) {
+    if (m_audioEnabled == audioEnabled)
+        return;
+
+    m_audioEnabled = audioEnabled;
+    emit audioEnabledChanged();
+    syncAudio();
+}
+
+qreal VisualSource::audioVolume() const {
+    return m_audioVolume;
+}
+
+void VisualSource::setAudioVolume(qreal audioVolume) {
+    const qreal clamped = std::clamp(audioVolume, 0.0, 1.0);
+    if (qFuzzyCompare(m_audioVolume + 1.0, clamped + 1.0))
+        return;
+
+    m_audioVolume = clamped;
+    emit audioVolumeChanged();
+    syncAudio();
 }
 
 int VisualSource::unloadDelay() const {
@@ -390,11 +423,13 @@ void VisualSource::onMediaStatusChanged(QMediaPlayer::MediaStatus status) {
         m_player.setPosition(m_position);
 
     if (m_playing) {
+        syncAudio();
         m_player.setPlaybackRate(k_minRate);
         m_player.play();
         easeTo(1);
     } else {
         m_player.pause();
+        syncAudio();
     }
 }
 
@@ -403,8 +438,10 @@ void VisualSource::syncPlayer() {
     if (!m_player.source().isEmpty() && m_player.source() != url)
         unload();
 
-    if (url.isEmpty())
+    if (url.isEmpty()) {
+        releaseAudio();
         return;
+    }
 
     if (m_player.source() == url) {
         if (m_loading)
@@ -412,6 +449,7 @@ void VisualSource::syncPlayer() {
 
         if (m_playing) {
             m_unloadTimer.stop();
+            syncAudio();
             m_player.play();
             easeTo(1);
         } else if (m_videoReady) {
@@ -422,9 +460,46 @@ void VisualSource::syncPlayer() {
     }
 
     if (m_playing) {
+        syncAudio();
         m_loading = true;
         m_player.setSource(url);
     }
+}
+
+void VisualSource::syncAudio() {
+    const bool wantAudio = m_type == Type::Live && m_audioEnabled && m_audioVolume > 0.0 && m_playing;
+    if (!wantAudio) {
+        if (m_audioOutput) {
+            if (!m_audioEnabled || m_audioVolume <= 0.0 || m_type != Type::Live || m_player.source().isEmpty()) {
+                releaseAudio();
+            } else {
+                m_audioOutput->setMuted(true);
+            }
+        }
+        return;
+    }
+
+    if (m_player.source().isEmpty() && !m_loading)
+        return;
+
+    if (!m_audioOutput) {
+        m_audioOutput = std::make_unique<QAudioOutput>();
+        m_player.setAudioOutput(m_audioOutput.get());
+    }
+
+    const qreal gain = m_rateAnim.state() == QAbstractAnimation::Running
+        ? std::clamp((m_player.playbackRate() - k_minRate) / (1.0 - k_minRate), 0.0, 1.0)
+        : 1.0;
+    m_audioOutput->setMuted(false);
+    m_audioOutput->setVolume(static_cast<float>(m_audioVolume * gain));
+}
+
+void VisualSource::releaseAudio() {
+    if (!m_audioOutput)
+        return;
+
+    m_player.setAudioOutput(nullptr);
+    m_audioOutput.reset();
 }
 
 void VisualSource::easeTo(qreal rate) {
@@ -438,21 +513,28 @@ void VisualSource::easeTo(qreal rate) {
 }
 
 void VisualSource::onEaseFinished() {
-    if (m_playing)
+    if (m_playing) {
+        if (m_audioOutput)
+            m_audioOutput->setVolume(static_cast<float>(m_audioVolume));
         return;
+    }
 
     m_player.pause();
+    releaseAudio();
     m_unloadTimer.start();
 }
 
 void VisualSource::unload() {
-    if (m_player.source().isEmpty())
+    if (m_player.source().isEmpty()) {
+        releaseAudio();
         return;
+    }
 
     m_rateAnim.stop();
     m_rateAnim.setEndValue({});
     m_unloadTimer.stop();
     ++m_generation;
+    releaseAudio();
     m_player.setSource({});
 }
 
