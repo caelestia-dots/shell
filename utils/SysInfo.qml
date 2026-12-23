@@ -123,21 +123,9 @@ Singleton {
         path: "/proc/uptime"
         onLoaded: {
             const up = parseInt(text().split(" ")[0] ?? 0);
-
-            const days = Math.floor(up / 86400);
-            const hours = Math.floor((up % 86400) / 3600);
-            const minutes = Math.floor((up % 3600) / 60);
-
+            const parts = Duration.parts(up, Duration.Full, Duration.Minutes, Duration.Days);
             // TRANSLATORS: joins uptime components, e.g. "2 days, 3 hours"
             const sep = Tr.trCtx(", ", "uptime component separator");
-
-            const parts = [];
-            if (days > 0)
-                parts.push(Tr.trN("%n day", "%n days", days));
-            if (hours > 0)
-                parts.push(Tr.trN("%n hour", "%n hours", hours));
-            if (minutes > 0 || parts.length === 0)
-                parts.push(Tr.trN("%n minute", "%n minutes", minutes));
 
             root.uptime = parts.join(sep);
             root.uptimeShort = parts.slice(0, 2).join(sep);
