@@ -171,6 +171,7 @@ Singleton {
         readonly property string busNum: ddcInfo?.busNum ?? ""
         readonly property bool isAppleDisplay: root.appleDisplayPresent && modelData.model.startsWith("StudioDisplay")
         property real brightness
+        property int ddcMax: 100
         property real queuedBrightness: NaN
 
         readonly property Process initProc: Process {
@@ -179,6 +180,14 @@ Singleton {
                     if (monitor.isAppleDisplay) {
                         const val = parseInt(text.trim());
                         monitor.brightness = val / 101;
+                    } else if (monitor.isDdc) {
+                        const [, , , cur, max] = text.trim().split(/\s+/);
+                        const current = Number(cur);
+                        const maximum = Number(max);
+                        if (Number.isInteger(current) && Number.isInteger(maximum) && maximum > 0 && current >= 0 && current <= maximum) {
+                            monitor.ddcMax = maximum;
+                            monitor.brightness = current / maximum;
+                        }
                     } else {
                         const [, , , cur, max] = text.split(" ");
                         monitor.brightness = parseInt(cur) / parseInt(max);
@@ -199,8 +208,9 @@ Singleton {
 
         function setBrightness(value: real): void {
             value = Math.max(0, Math.min(1, value));
-            const rounded = Math.round(value * 100);
-            if (Math.round(brightness * 100) === rounded)
+            const scale = isDdc && !isAppleDisplay ? ddcMax : 100;
+            const rounded = Math.round(value * scale);
+            if (Math.round(brightness * scale) === rounded)
                 return;
 
             if (isDdc && timer.running) {
