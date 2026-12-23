@@ -9,6 +9,10 @@
 #include <qquickwindow.h>
 #include <qregularexpression.h>
 #include <qtconcurrentrun.h>
+#include <qtextcursor.h>
+#include <qtextdocument.h>
+#include <qtextlayout.h>
+#include <qtextobject.h>
 
 #include "util/metaenum.hpp"
 
@@ -20,6 +24,8 @@ Q_LOGGING_CATEGORY(lcCUtils, "caelestia.cutils", QtInfoMsg)
 
 namespace caelestia::shell {
 
+using Qt::StringLiterals::operator""_s;
+
 void CUtils::dependency(const QVariant& value) {
     Q_UNUSED(value);
 }
@@ -27,6 +33,58 @@ void CUtils::dependency(const QVariant& value) {
 bool CUtils::matchesGlob(const QString& text, const QString& pattern, bool caseSensitive) {
     const auto re = QRegularExpression::fromWildcard(pattern, caseSensitive ? Qt::CaseSensitive : Qt::CaseInsensitive);
     return re.match(text).hasMatch();
+}
+
+QString CUtils::elideMarkdown(const QString& markdown, const QFont& font, qreal width) {
+    QTextDocument source;
+    source.setMarkdown(markdown);
+
+    QTextDocument line;
+    line.setDefaultFont(font);
+    line.setDocumentMargin(0);
+
+    QTextCursor cursor(&line);
+    for (auto block = source.begin(); block.isValid(); block = block.next()) {
+        if (!line.isEmpty())
+            cursor.insertText(u" "_s, {});
+
+        for (auto it = block.begin(); !it.atEnd(); ++it) {
+            const auto fragment = it.fragment();
+            auto format = fragment.charFormat();
+            if (format.isImageFormat())
+                continue;
+
+            format.clearProperty(QTextFormat::FontSizeAdjustment);
+            cursor.insertText(fragment.text().replace(QChar::LineSeparator, u' '), format);
+        }
+    }
+
+    if (line.isEmpty() || line.idealWidth() <= width)
+        return line.toHtml();
+
+    auto option = line.defaultTextOption();
+    option.setWrapMode(QTextOption::WrapAnywhere);
+    line.setDefaultTextOption(option);
+    line.setTextWidth(qMax(0.0, width));
+    // Forces a layout
+    line.size();
+
+    cursor.setPosition(line.firstBlock().layout()->lineAt(0).textLength());
+    cursor.movePosition(QTextCursor::End, QTextCursor::KeepAnchor);
+    cursor.removeSelectedText();
+    line.setTextWidth(-1);
+
+    while (!cursor.atStart()) {
+        cursor.insertText(u"\u2026"_s, cursor.charFormat());
+        if (line.idealWidth() <= width)
+            return line.toHtml();
+
+        // Remove the ellipsis and the character before it
+        cursor.movePosition(QTextCursor::PreviousCharacter, QTextCursor::KeepAnchor, 2);
+        cursor.removeSelectedText();
+    }
+
+    return {};
 }
 
 void CUtils::saveItem(QQuickItem* target, const QUrl& path, const QJSValue& onSaved, const QJSValue& onFailed) {

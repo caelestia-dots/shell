@@ -1,5 +1,6 @@
 #pragma once
 
+#include <qfont.h>
 #include <qlist.h>
 #include <qobject.h>
 #include <qqmlintegration.h>
@@ -21,6 +22,9 @@ public:
     Q_INVOKABLE static void dependency(const QVariant& value);
 
     Q_INVOKABLE static bool matchesGlob(const QString& text, const QString& pattern, bool caseSensitive = true);
+
+    // Flattens markdown to a single line of rich text
+    Q_INVOKABLE static QString elideMarkdown(const QString& markdown, const QFont& font, qreal width);
 
     Q_INVOKABLE void saveItem(
         QQuickItem* target, const QUrl& path, const QJSValue& onSaved = {}, const QJSValue& onFailed = {});
