@@ -132,7 +132,7 @@ ColumnLayout {
 
                     onClicked: {
                         if (networkItem.modelData.active) {
-                            Nmcli.disconnectFromNetwork();
+                            Nmcli.disconnectWifiDevice(networkItem.modelData.iface);
                         } else {
                             root.connectingToSsid = networkItem.modelData.ssid;
                             NetworkConnection.handleConnect(networkItem.modelData, null, network => {
