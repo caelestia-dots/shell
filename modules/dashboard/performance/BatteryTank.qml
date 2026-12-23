@@ -95,17 +95,7 @@ ClipRect {
                     return Tr.trCtx("Charging", "battery state");
 
                 const s = UPower.displayDevice.timeToEmpty;
-                if (s === 0)
-                    return "...";
-
-                const hr = Math.floor(s / 3600);
-                const min = Math.floor((s % 3600) / 60);
-                if (hr > 0)
-                    // TRANSLATORS: %1 = hours, %2 = minutes
-                    return Tr.trCtx("%1h %2m", "battery time remaining").arg(hr).arg(min);
-
-                // TRANSLATORS: %1 = minutes
-                return Tr.trCtx("%1m", "battery time remaining").arg(min);
+                return s === 0 ? "..." : Duration.format(s, Duration.Compact, Duration.Minutes, Duration.Hours);
             }
             color: contents.subTextColour
             font: Tokens.font.body.small
