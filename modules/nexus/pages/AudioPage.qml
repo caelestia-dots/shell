@@ -23,6 +23,8 @@ PageBase {
         SliderRow {
             first: true
             icon: Icons.getVolumeIcon(Audio.volume, Audio.muted)
+            settingAnchor: "audio-output"
+            searchIcon: "speaker"
             label: Tr.trCtx("Output", "audio output")
             valueLabel: Strings.percentOne(value)
             value: Audio.volume
@@ -50,6 +52,8 @@ PageBase {
             Layout.topMargin: Tokens.spacing.large - parent.spacing
             first: true
             icon: Icons.getMicVolumeIcon(Audio.sourceVolume, Audio.sourceMuted)
+            settingAnchor: "audio-input"
+            searchIcon: "mic"
             label: Tr.trCtx("Input", "audio input")
             valueLabel: Strings.percentOne(value)
             value: Audio.sourceVolume
@@ -79,9 +83,10 @@ PageBase {
             last: true
 
             icon: "tune"
+            settingAnchor: "audio-app-volumes"
             text: Tr.tr("App volumes")
             subtext: Audio.streams.length === 0 ? Tr.tr("No apps playing audio") : Tr.trN("%n app playing audio", "%n apps playing audio", Audio.streams.length)
-            onClicked: root.nState.openSubPage(1)
+            onClicked: root.openSubPage(1)
         }
     }
 }

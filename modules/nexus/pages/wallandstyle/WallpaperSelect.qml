@@ -46,7 +46,7 @@ PageBase {
                     filters: FileSystemModel.Images | FileSystemModel.Videos
                     onAccepted: path => {
                         Wallpapers.setWallpaper(path);
-                        root.nState.closeSubPage();
+                        root.closeSubPage();
                     }
                 }
             }
@@ -61,8 +61,8 @@ PageBase {
                 verticalPadding: Tokens.padding.medium
                 type: IconTextButton.Tonal
                 onClicked: {
-                    Wallpapers.setRandom(); // TODO: add random
-                    root.nState.closeSubPage();
+                    Wallpapers.setRandom();
+                    root.closeSubPage();
                 }
             }
         }
@@ -75,7 +75,7 @@ PageBase {
             fillLabel: false
             onClicked: {
                 Wallpapers.setWallpaper(Wallpapers.defaultWallpaper());
-                root.nState.closeSubPage();
+                root.closeSubPage();
             }
         }
 
@@ -137,11 +137,13 @@ PageBase {
                     }
                     onClicked: {
                         if (modelData.parentDir !== LibConfig.wallpapersDir) {
+                            if (!root.ownsNavigation)
+                                return;
                             root.nState.selectedWallpaperCategory = Wallpapers.categoryFor(modelData);
-                            root.nState.openSubPage(2); // Category page
+                            root.openSubPage(2); // Category page
                         } else {
                             Wallpapers.setWallpaper(modelData.path);
-                            root.nState.closeSubPage();
+                            root.closeSubPage();
                         }
                     }
                 }

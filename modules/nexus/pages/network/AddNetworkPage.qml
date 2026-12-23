@@ -41,7 +41,7 @@ PageBase {
             root.connecting = false;
             if (result && result.success) {
                 root.success = true;
-                root.nState.closeSubPage();
+                root.closeSubPage();
             } else {
                 root.failed = true;
                 if (root.secured)
@@ -62,8 +62,8 @@ PageBase {
         spacing: Tokens.spacing.large
 
         Connections {
-            function onSubPageClosed(): void {
-                if (root.success)
+            function onSubPageClosed(item: Item): void {
+                if (item !== root || root.success)
                     return;
 
                 const ssid = ssidField.text.trim();
@@ -103,6 +103,8 @@ PageBase {
             id: hiddenToggle
 
             first: true
+            settingAnchor: "add-network-hidden"
+            searchIcon: "visibility_off"
             text: Tr.tr("Hidden network")
             subtext: Tr.tr("Actively probe for a network that doesn't broadcast its name")
             checked: true
@@ -113,6 +115,8 @@ PageBase {
 
             Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             last: !root.secured
+            settingAnchor: "add-network-security"
+            searchIcon: "lock"
             label: Tr.tr("Security")
             // TRANSLATORS: WPA/WPA2/WPA3 are protocol names, leave them untranslated
             fallbackText: Tr.tr("WPA/WPA2/WPA3 Personal")
@@ -198,7 +202,7 @@ PageBase {
                 horizontalPadding: Tokens.padding.extraLarge
                 type: TextButton.Tonal
                 text: Tr.trCtx("Cancel", "button")
-                onClicked: root.nState.closeSubPage()
+                onClicked: root.closeSubPage()
             }
 
             // Connect button — swaps to a loading spinner while connecting,
