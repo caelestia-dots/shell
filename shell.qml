@@ -7,6 +7,7 @@
 import QtQuick
 import Quickshell
 import Caelestia.Config
+import Caelestia.Services
 import qs.services
 import qs.modules.background
 import qs.modules.drawers
@@ -57,4 +58,8 @@ ShellRoot {
     GameMode {}
     IdleInhibit {}
     IdleMonitors {}
+
+    ServiceRef {
+        service: GlobalConfig.dashboard.enabled && GlobalConfig.dashboard.showPerformance && GlobalConfig.dashboard.performance.showNetwork ? NetworkUsage : null
+    }
 }
