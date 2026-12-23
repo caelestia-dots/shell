@@ -21,6 +21,8 @@ Item {
 
     property string source: Wallpapers.current
     property bool playing: true
+    property bool audioEnabled: false
+    property real audioVolume: 0.0
     property ShaderEffectSource currentCapture: capture1
     property real transitionProgress: 1
 
@@ -88,6 +90,8 @@ Item {
 
         anchors.fill: parent
         playing: PersistentState.wallpaperPlaying && root.playing
+        audioEnabled: root.audioEnabled
+        audioVolume: root.audioVolume
         unloadDelay: 10000
         animate: false
         layer.enabled: true
