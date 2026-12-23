@@ -40,6 +40,11 @@ Item {
     visible: width > Config.border.thickness
     implicitWidth: fullscreen ? 0 : Config.border.thickness
 
+    onShouldBeVisibleChanged: {
+        if (!shouldBeVisible && popouts.currentName === "fileShelf")
+            popouts.hasCurrent = false;
+    }
+
     states: State {
         name: "visible"
         when: root.shouldBeVisible
