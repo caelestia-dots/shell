@@ -114,6 +114,88 @@ PageBase {
             onClicked: root.nState.openSubPage(2) // Add network sub-page
         }
 
+        // ---- Hotspot ---------------------------------------------------------
+        ToggleRow {
+            Layout.topMargin: Tokens.spacing.large
+            first: true
+            text: Tr.tr("Hotspot")
+            subtext: {
+                if (Hotspot.active)
+                    // TRANSLATORS: %1 = hotspot network name
+                    return Tr.tr("Sharing as %1").arg(Hotspot.ssid);
+                if (Hotspot.dropsWifi)
+                    return Tr.tr("Turning this on disconnects you from Wi-Fi");
+                return Tr.tr("Share your connection with other devices");
+            }
+            font: Tokens.font.body.medium
+            horizontalPadding: Tokens.padding.largeIncreased
+            checked: Hotspot.active
+            disabled: Hotspot.busy || !Hotspot.available
+            onToggled: Hotspot.toggle()
+
+            Timer {
+                running: root.visible && Hotspot.active
+                repeat: true
+                triggeredOnStart: true
+                interval: 5000
+                onTriggered: Hotspot.refreshClients()
+            }
+        }
+
+        ItemList {
+            id: clientList
+
+            visible: Hotspot.active
+            showList: true
+            placeholderIcon: "devices"
+            placeholderText: Tr.tr("No devices connected")
+
+            model: ScriptModel {
+                values: [...Hotspot.clients]
+            }
+
+            delegate: RowLayout {
+                id: client
+
+                required property var modelData
+
+                anchors.left: clientList.list.contentItem.left
+                anchors.right: clientList.list.contentItem.right
+                anchors.leftMargin: Tokens.padding.largeIncreased
+                anchors.rightMargin: Tokens.padding.largeIncreased
+                height: implicitHeight + Tokens.padding.medium * 2
+                spacing: Tokens.spacing.medium
+
+                MaterialIcon {
+                    text: "devices"
+                    color: Colours.palette.onSurfaceVariant
+                    fontStyle: Tokens.font.icon.medium
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: client.modelData.ip || Tr.tr("Connecting...")
+                    font: Tokens.font.body.medium
+                    elide: Text.ElideRight
+                }
+
+                StyledText {
+                    text: client.modelData.mac
+                    color: Colours.palette.outline
+                    font: Tokens.font.label.small
+                }
+            }
+        }
+
+        RowButton {
+            last: true
+            icon: "wifi_tethering"
+            text: Tr.tr("Hotspot settings")
+            trailingIcon: "chevron_right"
+            disabled: !Hotspot.available
+            onClicked: root.nState.openSubPage(7) // Hotspot sub-page
+        }
+
         // ---- VPN -------------------------------------------------------------
         ToggleRow {
             Layout.topMargin: Tokens.spacing.large
