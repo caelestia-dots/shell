@@ -8,6 +8,7 @@ import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
+import qs.utils
 
 ColumnLayout {
     id: root
@@ -191,6 +192,39 @@ ColumnLayout {
                     Players.active.loopState = MprisLoopState.None;
             }
             implicitWidth: Math.round(implicitHeight * 0.9)
+        }
+    }
+
+    RowLayout {
+        Layout.topMargin: Tokens.spacing.small
+        Layout.fillWidth: true
+        spacing: Tokens.spacing.small
+        visible: !!Players.active?.volumeSupported && Players.active.canControl
+
+        MaterialIcon {
+            // MPRIS has no separate mute state
+            text: Icons.getVolumeIcon(Players.active?.volume ?? 0, false)
+            color: Colours.palette.m3onSurfaceVariant
+        }
+
+        StyledSlider {
+            // The player the slider was pressed for: if the active player changes
+            // while dragging, the new one must not get the old one's volume.
+            property MprisPlayer pressedPlayer: null
+
+            Layout.fillWidth: true
+            value: Players.active?.volume ?? 0
+            interactionOnMove: false
+            onDraggingChanged: {
+                if (dragging)
+                    pressedPlayer = Players.active;
+            }
+            onInteraction: value => {
+                const active = Players.active;
+                if (active && active === pressedPlayer && active.volumeSupported && active.canControl)
+                    active.volume = value;
+                pressedPlayer = null;
+            }
         }
     }
 }
