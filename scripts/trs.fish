@@ -36,10 +36,12 @@ function gen_trs
     gen JavaScript **.qml
     gen C++ **.cpp **.hpp
 
-    # Strip js format then tag qt-format, with qt-plural-format for the %n count
+    # Strip js and c formats then tag qt-format, with qt-plural-format for the %n count
     perl -00 -i -pe '
-        s/^#, javascript-format\n//m;
-        s/, javascript-format//;
+        for my $fmt ("javascript-format", "c-format") {
+            s/^#, $fmt\n//m;
+            s/, $fmt//;
+        }
 
         my @fmts;
         push @fmts, "qt-format" if /%L?[1-9]/;
