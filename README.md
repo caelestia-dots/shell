@@ -105,32 +105,38 @@ Build dependencies:
 > The commands below (and in the "Updating" section) assume `$XDG_CONFIG_HOME` is set.
 > If it is unset, substitute it with the path to your config folder (typically `~/.config`).
 
-To install the shell manually, install all dependencies and clone this repo to `$XDG_CONFIG_HOME/quickshell/caelestia`.
-Then build and install using CMake.
+After installing the dependencies, clone the repo into Quickshell's config directory.
+Quickshell loads the shell directly from the checkout and automatically reloads it when
+you edit the QML files. Only the QML plugin needs to be built and installed system-wide.
 
 ```sh
 cd $XDG_CONFIG_HOME/quickshell
-git clone https://github.com/caelestia-dots/shell.git caelestia
+git clone https://github.com/caelestia-dots/shell.git "$XDG_CONFIG_HOME/quickshell/caelestia"
 
-cd caelestia
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/
+cd "$XDG_CONFIG_HOME/quickshell/caelestia"
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/ -DENABLE_MODULES=plugin
 cmake --build build
 sudo cmake --install build
 ```
 
 > [!TIP]
-> You can customise the installation location via the CMake flags `INSTALL_QMLDIR` and
-> `INSTALL_QSCONFDIR` for the QML plugin and Quickshell config directories respectively.
->
-> For example, installing to `~/.config/quickshell/caelestia` for easy local changes:
+> To install the shell for all users instead, clone the repo outside Quickshell's config
+> directory and omit `-DENABLE_MODULES=plugin`. CMake installs both the plugin and the
+> shell by default. The installed shell has automatic reloading disabled.
 >
 > ```sh
-> mkdir -p ~/.config/quickshell/caelestia
-> cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/ -DINSTALL_QSCONFDIR="$HOME/.config/quickshell/caelestia"
+> git clone https://github.com/caelestia-dots/shell.git ~/src/caelestia-shell
+> cd ~/src/caelestia-shell
+>
+> cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/
 > cmake --build build
 > sudo cmake --install build
-> sudo chown -R $USER ~/.config/quickshell/caelestia
 > ```
+>
+> With this prefix, the shell is installed to `/etc/xdg/quickshell/caelestia`.
+> You can customise the shell destination with `-DINSTALL_QSCONFDIR=...` and the QML
+> plugin destination with `-DINSTALL_QMLDIR=...`. Keep the shell destination separate
+> from the checkout to avoid overwriting `shell.qml`.
 
 ## Usage
 
@@ -180,15 +186,18 @@ Otherwise, if you installed the shell on its own, update your system using your 
 
 ### Manual install
 
-If you installed the shell manually by cloning the repo, you can update by pulling the changes from git
-in the local checkout.
-
-For example, if you installed to `$XDG_CONFIG_HOME/quickshell/caelestia`:
+From your local checkout (`$XDG_CONFIG_HOME/quickshell/caelestia` or `$HOME/src/caelestia-shell` in the examples above),
+pull the latest changes and reuse your existing build directory to keep the same installation options.
 
 ```sh
-cd $XDG_CONFIG_HOME/quickshell/caelestia
 git pull
+cmake -S . -B build
+cmake --build build
+sudo cmake --install build
 ```
+
+If you run the shell directly from the checkout and only the shell configuration changed,
+`git pull` is enough. Restart the shell after updating the plugin or the system-wide installation.
 
 ## Configuring
 
