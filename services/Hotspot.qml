@@ -29,8 +29,9 @@ Singleton {
     property string password
     property bool use5GHz
 
-    // Connected devices as { mac, ip }, refreshed on demand by the UI via refreshClients()
-    property list<var> clients: []
+    // Refreshed on demand by the UI via refresh()
+    property bool noInternet
+    property list<var> clients: [] // { mac, ip, name }
 
     function toggle(): void {
         const wasActive = active;
@@ -99,14 +100,20 @@ Singleton {
         });
     }
 
-    function refreshClients(): void {
-        if (active)
-            clientsProc.running = true;
+    function refresh(): void {
+        if (!active)
+            return;
+
+        clientsProc.running = true;
+        // "connected (local only)" means there's no other connection to share
+        Nmcli.executeCommand(["-g", "STATE", "general"], result => noInternet = active && result.output.includes("local only"));
     }
 
     onActiveChanged: {
-        if (!active)
+        if (!active) {
             clients = [];
+            noInternet = false;
+        }
     }
 
     Component.onCompleted: {
@@ -117,22 +124,28 @@ Singleton {
     Process {
         id: clientsProc
 
-        command: ["sh", "-c", 'iw dev "$1" station dump; ip -4 neigh show dev "$1"', "sh", root.adapter?.device ?? ""]
+        // The DHCP leases are only readable by root, so get device names from dnsmasq's log
+        command: ["sh", "-c", 'iw dev "$1" station dump; ip -4 neigh show dev "$1"; journalctl -t dnsmasq-dhcp --since -1h -o cat -g "DHCPACK\\($1\\)"', "sh", root.adapter?.device ?? ""]
         stdout: StdioCollector {
             onStreamFinished: {
                 const ips = {};
+                const names = {};
                 const macs = [];
                 for (const line of text.split("\n")) {
                     const station = line.match(/^Station (\S+)/);
                     const neighbour = line.match(/^(\S+) .*lladdr (\S+)/);
+                    const lease = line.match(/^DHCPACK\S+ \S+ (\S+) (\S+)/);
                     if (station)
                         macs.push(station[1]);
                     else if (neighbour)
                         ips[neighbour[2]] = neighbour[1];
+                    else if (lease)
+                        names[lease[1]] = lease[2];
                 }
                 const clients = macs.map(mac => ({
                             mac,
-                            ip: ips[mac] ?? ""
+                            ip: ips[mac] ?? "",
+                            name: names[mac] ?? ""
                         }));
 
                 // Only update on change so the list doesn't get rebuilt every refresh

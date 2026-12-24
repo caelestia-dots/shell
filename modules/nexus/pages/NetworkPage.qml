@@ -120,6 +120,8 @@ PageBase {
             first: true
             text: Tr.tr("Hotspot")
             subtext: {
+                if (Hotspot.noInternet)
+                    return Tr.tr("No internet connection to share");
                 if (Hotspot.active)
                     // TRANSLATORS: %1 = hotspot network name
                     return Tr.tr("Sharing as %1").arg(Hotspot.ssid);
@@ -138,7 +140,7 @@ PageBase {
                 repeat: true
                 triggeredOnStart: true
                 interval: 5000
-                onTriggered: Hotspot.refreshClients()
+                onTriggered: Hotspot.refresh()
             }
         }
 
@@ -174,13 +176,13 @@ PageBase {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: client.modelData.ip || Tr.tr("Connecting...")
+                    text: client.modelData.name || client.modelData.ip || Tr.tr("Connecting...")
                     font: Tokens.font.body.medium
                     elide: Text.ElideRight
                 }
 
                 StyledText {
-                    text: client.modelData.mac
+                    text: client.modelData.name ? client.modelData.ip : client.modelData.mac
                     color: Colours.palette.outline
                     font: Tokens.font.label.small
                 }
