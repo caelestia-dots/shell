@@ -143,7 +143,7 @@ sudo cmake --install build
 
 ## Usage
 
-You can start the shell by running `caelestia shell -d` (preferred) or `qs -c caelestia -n -d`.
+You can start the shell by running `caelestia shell start -d` (preferred) or `qs -c caelestia -n -d`.
 You may omit `-d` from the command to keep the shell attached to the current terminal if necessary,
 though you likely want it to be detached (so it doesn't close when the terminal is closed).
 
@@ -157,13 +157,13 @@ If using the [Caelestia dotfiles][dots-repo], the keybinds are already configure
 Otherwise, the [`keybinds.lua`](https://github.com/caelestia-dots/caelestia/blob/main/hypr/hyprland/keybinds.lua#L63-L67) file
 contains an example of how to use global shortcuts.
 
-All IPC commands can be accessed via `caelestia shell ...`, for example:
+All IPC commands can be accessed via `caelestia shell ipc ...`, for example:
 
 ```sh
-caelestia shell mpris getActive trackTitle
+caelestia shell ipc mpris getActive trackTitle
 ```
 
-You can view the list of available IPC commands by running `caelestia shell -s`.
+You can view the list of available IPC commands by running `caelestia shell ipc show`.
 
 ### PFP/Wallpapers
 
@@ -176,7 +176,7 @@ The dynamic scheme's light/dark mode and flavour follow the wallpaper unless
 `scheme.smart.mode` or `scheme.smart.flavour` is set to `false` in the same file.
 
 To set the wallpaper, you can type `>wallpaper` in the launcher to open the wallpaper switcher.
-Alternatively, you can also use `caelestia wallpaper -f <path_to_wallpaper>` to set the wallpaper directly.
+Alternatively, you can also use `caelestia wallpaper set <path_to_wallpaper>` to set the wallpaper directly.
 Use `caelestia wallpaper -h` for more info about this command.
 
 ## Updating
