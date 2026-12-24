@@ -46,7 +46,7 @@ class AudioCollector;
 
 class PipeWireWorker {
 public:
-    explicit PipeWireWorker(std::stop_token token, AudioCollector* collector);
+    explicit PipeWireWorker(const std::stop_token& token, AudioCollector* collector);
 
     void run();
 
@@ -56,9 +56,9 @@ private:
     spa_source* m_timer;
     bool m_idle;
 
-    std::stop_token m_token;
     AudioCollector* m_collector;
 
+    static void handleStop(void* data, uint64_t count);
     static void handleTimeout(void* data, uint64_t expirations);
     void streamStateChanged(pw_stream_state state);
     void processStream();
