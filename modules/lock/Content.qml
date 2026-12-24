@@ -9,10 +9,17 @@ RowLayout {
 
     required property var lock
 
+    readonly property real centerScale: Math.min(1, (root.lock.screen?.height ?? 1440) / 1440)
+    readonly property int centerWidth: Tokens.sizes.lock.centerWidth * centerScale
+    readonly property real sideWidth: Math.max(0, (root.width - root.centerWidth - root.spacing * 2) / 2)
+
     spacing: Tokens.spacing.largeIncreased * 2
 
     ColumnLayout {
-        Layout.fillWidth: true
+        Layout.preferredWidth: root.sideWidth
+        Layout.minimumWidth: root.sideWidth
+        Layout.maximumWidth: root.sideWidth
+        Layout.fillWidth: false
         spacing: Tokens.spacing.medium
 
         WeatherInfo {
@@ -37,7 +44,10 @@ RowLayout {
     }
 
     ColumnLayout {
-        Layout.fillWidth: true
+        Layout.preferredWidth: root.sideWidth
+        Layout.minimumWidth: root.sideWidth
+        Layout.maximumWidth: root.sideWidth
+        Layout.fillWidth: false
         spacing: Tokens.spacing.medium
 
         Resources {
