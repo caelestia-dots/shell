@@ -102,18 +102,17 @@ Build dependencies:
 - `qt6-shadertools`
 
 > [!IMPORTANT]
-> The commands below (and in the "Updating" section) assume `$XDG_CONFIG_HOME` is set.
-> If it is unset, substitute it with the path to your config folder (typically `~/.config`).
+> If you set `$XDG_CONFIG_HOME` to a custom config directory, replace `~/.config` with
+> `"$XDG_CONFIG_HOME"` in the commands below.
 
 After installing the dependencies, clone the repo into Quickshell's config directory.
 Quickshell loads the shell directly from the checkout and automatically reloads it when
 you edit the QML files. Only the QML plugin needs to be built and installed system-wide.
 
 ```sh
-cd $XDG_CONFIG_HOME/quickshell
-git clone https://github.com/caelestia-dots/shell.git "$XDG_CONFIG_HOME/quickshell/caelestia"
+git clone https://github.com/caelestia-dots/shell.git ~/.config/quickshell/caelestia
 
-cd "$XDG_CONFIG_HOME/quickshell/caelestia"
+cd ~/.config/quickshell/caelestia
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/ -DENABLE_MODULES=plugin
 cmake --build build
 sudo cmake --install build
@@ -186,7 +185,7 @@ Otherwise, if you installed the shell on its own, update your system using your 
 
 ### Manual install
 
-From your local checkout (`$XDG_CONFIG_HOME/quickshell/caelestia` or `$HOME/src/caelestia-shell` in the examples above),
+From your local checkout (`~/.config/quickshell/caelestia` or `~/src/caelestia-shell` in the examples above),
 pull the latest changes and reuse your existing build directory to keep the same installation options.
 
 ```sh
