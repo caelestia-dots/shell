@@ -14,6 +14,8 @@ ColumnLayout {
     readonly property int centerWidth: Tokens.sizes.lock.centerWidth * centerScale
 
     Layout.preferredWidth: centerWidth
+    Layout.minimumWidth: centerWidth
+    Layout.maximumWidth: centerWidth
     Layout.fillWidth: false
     Layout.fillHeight: true
 
@@ -23,6 +25,7 @@ ColumnLayout {
         Layout.alignment: Qt.AlignHCenter
         Layout.topMargin: Tokens.padding.large
         centerScale: root.centerScale
+        maxWidth: root.centerWidth
     }
 
     StyledText {
