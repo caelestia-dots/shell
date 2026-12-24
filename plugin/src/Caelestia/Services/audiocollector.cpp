@@ -8,7 +8,6 @@
 #include <mutex>
 #include <span>
 #include <stop_token>
-#include <utility>
 #include <vector>
 
 #include "service.hpp"
@@ -21,12 +20,11 @@ Q_LOGGING_CATEGORY(lcAcWorker, "caelestia.services.ac.worker", QtInfoMsg)
 
 namespace caelestia::shell::services {
 
-PipeWireWorker::PipeWireWorker(std::stop_token token, AudioCollector* collector)
+PipeWireWorker::PipeWireWorker(const std::stop_token& token, AudioCollector* collector)
     : m_loop(nullptr)
     , m_stream(nullptr)
     , m_timer(nullptr)
     , m_idle(true)
-    , m_token(std::move(token))
     , m_collector(collector) {
     pw_init(nullptr, nullptr);
 
@@ -46,6 +44,14 @@ PipeWireWorker::PipeWireWorker(std::stop_token token, AudioCollector* collector)
         return;
     }
     pw_loop_update_timer(pw_main_loop_get_loop(m_loop), m_timer, &timeout, &timeout, false);
+
+    auto* const stopEvent = pw_loop_add_event(pw_main_loop_get_loop(m_loop), handleStop, this);
+    if (!stopEvent) {
+        qCWarning(lcAcWorker) << "init: failed to create stop event";
+        pw_main_loop_destroy(m_loop);
+        pw_deinit();
+        return;
+    }
 
     auto* props = pw_properties_new(
         PW_KEY_MEDIA_TYPE, "Audio", PW_KEY_MEDIA_CATEGORY, "Capture", PW_KEY_MEDIA_ROLE, "Music", nullptr);
@@ -98,20 +104,26 @@ PipeWireWorker::PipeWireWorker(std::stop_token token, AudioCollector* collector)
         return;
     }
 
-    pw_main_loop_run(m_loop);
+    {
+        // Stays pending if signalled before the loop runs. Leaving the scope waits for a signal in progress, so the
+        // loop outlives it.
+        const std::stop_callback wakeOnStop(token, [this, stopEvent] {
+            pw_loop_signal_event(pw_main_loop_get_loop(m_loop), stopEvent);
+        });
+        pw_main_loop_run(m_loop);
+    }
 
     pw_stream_destroy(m_stream);
     pw_main_loop_destroy(m_loop);
     pw_deinit();
 }
 
+void PipeWireWorker::handleStop(void* data, uint64_t /*count*/) {
+    pw_main_loop_quit(static_cast<PipeWireWorker*>(data)->m_loop);
+}
+
 void PipeWireWorker::handleTimeout(void* data, uint64_t expirations) {
     auto* self = static_cast<PipeWireWorker*>(data);
-
-    if (self->m_token.stop_requested()) {
-        pw_main_loop_quit(self->m_loop);
-        return;
-    }
 
     if (!self->m_idle) {
         if (expirations < 10) {
@@ -144,11 +156,6 @@ void PipeWireWorker::streamStateChanged(pw_stream_state state) {
 }
 
 void PipeWireWorker::processStream() {
-    if (m_token.stop_requested()) {
-        pw_main_loop_quit(m_loop);
-        return;
-    }
-
     pw_buffer* const buffer = pw_stream_dequeue_buffer(m_stream);
     if (buffer == nullptr) {
         return;
@@ -239,8 +246,8 @@ void AudioCollector::start() {
 
     clearBuffer();
 
-    m_thread = std::jthread([this](std::stop_token token) {
-        const PipeWireWorker worker(std::move(token), this);
+    m_thread = std::jthread([this](const std::stop_token& token) {
+        const PipeWireWorker worker(token, this);
     });
 }
 
