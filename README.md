@@ -78,6 +78,8 @@ Dependencies:
 - [`brightnessctl`](https://github.com/Hummer12007/brightnessctl)
 - [`libcava`](https://github.com/LukashonakV/cava)
 - [`networkmanager`](https://gitlab.freedesktop.org/NetworkManager/NetworkManager)
+- [`dnsmasq`](https://thekelleys.org.uk/dnsmasq/doc.html) (optional, for the hotspot)
+- [`iw`](https://wireless.docs.kernel.org/en/latest/en/users/documentation/iw.html) (optional, for listing hotspot devices)
 - [`lm_sensors`](https://github.com/lm-sensors/lm-sensors)
 - [`aubio`](https://github.com/aubio/aubio)
 - [`libpipewire`](https://github.com/PipeWire/pipewire)
