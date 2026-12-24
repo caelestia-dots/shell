@@ -3,9 +3,11 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components.controls
 import qs.services
 import qs.modules.launcher.items
+import qs.modules.launcher.services
 
 PathView {
     id: root
@@ -36,7 +38,7 @@ PathView {
             return 0;
 
         const maxItemsOnScreen = Math.floor(maxWidth / itemWidth);
-        const visible = Math.min(maxItemsOnScreen, Config.launcher.maxWallpapers, scriptModel.values.length);
+        const visible = Math.min(maxItemsOnScreen, Config.launcher.maxWallpapers, count);
 
         if (visible === 2)
             return 1;
@@ -46,7 +48,7 @@ PathView {
     }
 
     function resetSelection(): void {
-        const wallpaper = Wallpapers.actualForScreen(launcherScreen);
+        const wallpaper = WorkspaceWallpapers.actualForScreen(launcherScreen);
         currentIndex = scriptModel.search ? 0 : scriptModel.values.findIndex(w => w.path === wallpaper);
     }
 
@@ -55,17 +57,20 @@ PathView {
 
         readonly property string search: root.search.text.split(" ").slice(1).join(" ")
 
-        values: Wallpapers.query(search)
+        values: WallpaperSearch.query(search)
         onValuesChanged: root.resetSelection()
     }
 
     // Completing under an asynchronous Loader resets the index to 0, so select again
     Component.onCompleted: resetSelection()
-    Component.onDestruction: Wallpapers.stopPreview()
+    Component.onDestruction: {
+        Wallpapers.reset();
+        Colours.reset();
+    }
 
     onCurrentItemChanged: {
         if (currentItem)
-            Wallpapers.preview((currentItem as WallpaperItem).modelData.path);
+            Wallpapers.setWallpaper((currentItem as WallpaperItem).modelData.path, false);
     }
 
     implicitWidth: Math.min(numItems, count) * itemWidth

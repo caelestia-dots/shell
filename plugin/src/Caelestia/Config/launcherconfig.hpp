@@ -21,7 +21,6 @@ class LauncherUseFuzzy : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, apps, false)
     CONFIG_PROPERTY(bool, actions, false)
     CONFIG_PROPERTY(bool, schemes, false)
-    CONFIG_PROPERTY(bool, variants, false)
     CONFIG_PROPERTY(bool, wallpapers, false)
 };
 
@@ -73,16 +72,10 @@ class LauncherConfig : public settings::ObjectNode {
                 { u"command"_s, QStringList{ u"autocomplete"_s, u"wallpaper"_s } },
             }),
             vmap({
-                { u"name"_s, markCtx(u"Variant"_s, u"launcher action"_s) },
-                { u"icon"_s, u"colors"_s },
-                { u"description"_s, mark(u"Change the current scheme variant"_s) },
-                { u"command"_s, QStringList{ u"autocomplete"_s, u"variant"_s } },
-            }),
-            vmap({
                 { u"name"_s, markCtx(u"Random"_s, u"launcher action"_s) },
                 { u"icon"_s, u"casino"_s },
                 { u"description"_s, mark(u"Switch to a random wallpaper"_s) },
-                { u"command"_s, QStringList{ u"caelestia"_s, u"wallpaper"_s, u"-r"_s } },
+                { u"command"_s, QStringList{ u"ipc"_s, u"wallpaper"_s, u"random"_s } },
             }),
             vmap({
                 { u"name"_s, markCtx(u"Light"_s, u"launcher action"_s) },
@@ -133,7 +126,7 @@ class LauncherConfig : public settings::ObjectNode {
                 { u"name"_s, markCtx(u"Settings"_s, u"launcher action"_s) },
                 { u"icon"_s, u"settings"_s },
                 { u"description"_s, mark(u"Configure the shell"_s) },
-                { u"command"_s, QStringList{ u"caelestia"_s, u"shell"_s, u"nexus"_s, u"open"_s } },
+                { u"command"_s, QStringList{ u"ipc"_s, u"nexus"_s, u"open"_s } },
             }),
         }))
 };
