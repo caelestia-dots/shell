@@ -1,12 +1,14 @@
 #include "util/mediatypes.hpp"
 
 #include <qimagereader.h>
-#include <qmediaformat.h>
 #include <qmimedatabase.h>
 #include <qset.h>
 
+#include <array>
+
 namespace util::media {
 
+using Qt::StringLiterals::operator""_L1;
 using Qt::StringLiterals::operator""_s;
 
 namespace {
@@ -18,11 +20,24 @@ struct VideoTypes {
 
 const VideoTypes& videoTypes() {
     static const VideoTypes k_types = [] {
+        // QMediaFormat would load the FFmpeg backend and probe Vulkan just to list these
+        static constexpr std::array k_mimeTypes{
+            "video/mp4"_L1,
+            "video/webm"_L1,
+            "video/x-matroska"_L1,
+            "video/quicktime"_L1,
+            "video/x-msvideo"_L1,
+            "video/x-ms-wmv"_L1,
+            "video/ogg"_L1,
+            "video/mpeg"_L1,
+        };
+
         VideoTypes types;
-        const auto formats = QMediaFormat().supportedFileFormats(QMediaFormat::Decode);
-        for (const auto format : formats) {
-            const auto mimeType = QMediaFormat(format).mimeType();
-            if (!mimeType.name().startsWith(u"video/"))
+        const QMimeDatabase db;
+        for (const auto name : k_mimeTypes) {
+            // Resolves aliases, since canonical names differ between database versions
+            const auto mimeType = db.mimeTypeForName(name);
+            if (!mimeType.isValid())
                 continue;
 
             types.mimeTypes << mimeType.name();
