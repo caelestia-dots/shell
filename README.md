@@ -71,6 +71,7 @@ For home-manager, you can also use Caelestia's Home Manager module (explained in
 Dependencies:
 
 - [`caelestia-cli`](https://github.com/caelestia-dots/cli)
+- [`caelestia-lib`](https://github.com/caelestia-dots/lib)
 - [`quickshell-git`](https://git.outfoxxed.me/quickshell/quickshell) - this has to be the git version, not the latest tagged version
 - `glibc`
 - `gcc-libs`
@@ -97,8 +98,11 @@ Dependencies:
 
 Build dependencies:
 
+- [`clang`](https://clang.llvm.org) (or another C++20-compatible compiler)
 - [`cmake`](https://gitlab.kitware.com/cmake/cmake)
+- [`git`](https://git-scm.com)
 - [`ninja`](https://github.com/ninja-build/ninja)
+- [`pkg-config`](https://wiki.freedesktop.org/Software/pkg-config) (`pkgconf` on Arch Linux)
 - `qt6-shadertools`
 
 > [!IMPORTANT]
