@@ -177,6 +177,13 @@ PageBase {
         }
 
         ToggleRow {
+            text: Tr.tr("Launcher copies")
+            subtext: Tr.tr("Show a confirmation when copying from clipboard history or an image preview")
+            checked: GlobalConfig.utilities.toasts.launcherCopy
+            onToggled: GlobalConfig.utilities.toasts.launcherCopy = checked
+        }
+
+        ToggleRow {
             text: Tr.tr("VPN changes")
             checked: GlobalConfig.utilities.toasts.vpnChanged
             onToggled: GlobalConfig.utilities.toasts.vpnChanged = checked
