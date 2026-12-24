@@ -114,12 +114,10 @@ PageBase {
             subtext: Tr.tr("5 GHz is faster but not supported by every device")
             fallbackText: Tr.tr("2.4 GHz")
             fallbackIcon: "wifi"
-            active: Hotspot.use5GHz ? band5Item : band24Item
+            active: menuItems[Hotspot.use5GHz ? 1 : 0]
 
             menuItems: [
                 MenuItem {
-                    id: band24Item
-
                     icon: "wifi"
                     text: Tr.tr("2.4 GHz")
                 },
