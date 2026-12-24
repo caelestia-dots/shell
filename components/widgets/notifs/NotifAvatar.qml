@@ -211,7 +211,7 @@ Item {
             VisualAnalyser {
                 id: analyser
 
-                source: fadeIcon.source
+                source: fadeIcon.status === Image.Ready ? fadeIcon.source : ""
             }
         }
     }

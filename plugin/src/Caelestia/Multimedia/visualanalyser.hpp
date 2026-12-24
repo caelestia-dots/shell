@@ -8,6 +8,7 @@
 #include <qurl.h>
 
 #include <caelestia/media/analysis.hpp>
+#include <private/qquickpixmap_p.h>
 
 namespace caelestia::shell::multimedia {
 
@@ -37,8 +38,12 @@ signals:
     void dominantColourChanged();
     void luminanceChanged();
 
+private slots:
+    void analysePixmap();
+
 private:
     QString m_source;
+    QQuickPixmap m_pixmap;
     media::Analysis m_analysis;
     bool m_complete = false;
 

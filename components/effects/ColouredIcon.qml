@@ -19,7 +19,7 @@ IconImage {
         VisualAnalyser {
             id: analyser
 
-            source: root.source
+            source: root.status === Image.Ready ? root.source : ""
         }
     }
 }
