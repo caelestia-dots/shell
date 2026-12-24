@@ -188,6 +188,14 @@ Scope {
             return PersistentState.wallpaperPlaying;
         }
 
+        function clearWorkspace(name: string): void {
+            WorkspaceWallpapers.clearWorkspace(name);
+        }
+
+        function clearWorkspaces(): void {
+            WorkspaceWallpapers.clearWorkspaces();
+        }
+
         target: "wallpaper"
     }
 

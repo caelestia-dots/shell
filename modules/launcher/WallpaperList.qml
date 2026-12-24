@@ -5,6 +5,7 @@ import Quickshell
 import Caelestia.Config
 import Caelestia.Scheme
 import qs.components.controls
+import qs.services
 import qs.modules.launcher.items
 import qs.modules.launcher.services
 
@@ -16,10 +17,11 @@ PathView {
     required property var panels
     required property var content
 
+    readonly property ShellScreen launcherScreen: (QsWindow.window as QsWindow)?.screen ?? null
     readonly property int itemWidth: Tokens.sizes.launcher.wallpaperWidth * 0.8 + Tokens.padding.medium * 2
 
     readonly property int numItems: {
-        const screen = (QsWindow.window as QsWindow)?.screen;
+        const screen = launcherScreen;
         if (!screen)
             return 0;
 
@@ -45,16 +47,22 @@ PathView {
         return visible;
     }
 
+    function resetSelection(): void {
+        const wallpaper = WorkspaceWallpapers.actualForScreen(launcherScreen);
+        currentIndex = scriptModel.search ? 0 : scriptModel.values.findIndex(w => w.path === wallpaper);
+    }
+
     model: ScriptModel {
         id: scriptModel
 
         readonly property string search: root.search.text.split(" ").slice(1).join(" ")
 
         values: WallpaperSearch.query(search)
-        onValuesChanged: root.currentIndex = search ? 0 : values.findIndex(w => w.path === Wallpapers.currentCommitted)
+        onValuesChanged: root.resetSelection()
     }
 
-    Component.onCompleted: currentIndex = Wallpapers.model.entries.findIndex(w => w.path === Wallpapers.currentCommitted)
+    // Completing under an asynchronous Loader resets the index to 0, so select again
+    Component.onCompleted: resetSelection()
     Component.onDestruction: {
         Wallpapers.reset();
         Colours.reset();

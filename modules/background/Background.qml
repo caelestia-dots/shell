@@ -50,6 +50,7 @@ Variants {
                 active: Config.background.wallpaperEnabled
 
                 sourceComponent: WallpaperImpl {
+                    source: WorkspaceWallpapers.forScreen(win.screen)
                     playing: {
                         if (SessionManager.locked)
                             return false;

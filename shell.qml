@@ -24,6 +24,7 @@ ShellRoot {
         Players;
         Brightness;
         LibConfig;
+        WorkspaceWallpapers;
         Weather.reload();
 
         if (GlobalConfig.utilities.vpn.enabled)
