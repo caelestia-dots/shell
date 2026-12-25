@@ -1,7 +1,6 @@
 #include "visualanalyser.hpp"
 
 #include <qqmlengine.h>
-#include <qquickimageprovider.h>
 #include <qsize.h>
 #include <qtconcurrentrun.h>
 
@@ -46,6 +45,13 @@ void VisualAnalyser::componentComplete() {
 }
 
 void VisualAnalyser::resolve() {
+    // Drop any pending load for the previous source
+    m_pixmap.clear(this);
+
+    // Callers clear the source while their image loads, so keep the last analysis until there is a new one
+    if (m_source.isEmpty())
+        return;
+
     const QUrl url(m_source);
     if (RemoteCache::isRemote(url)) {
         RemoteCache::instance()->fetch(url).then(this, [this, url](const QUrl& file) {
@@ -64,31 +70,24 @@ void VisualAnalyser::analyse(const QString& path) {
 }
 
 void VisualAnalyser::analyseProvider(const QUrl& url) {
-    const auto* engine = qmlEngine(this);
+    auto* const engine = qmlEngine(this);
     if (!engine)
         return;
 
-    auto* const base = engine->imageProvider(url.host());
-    if (!base)
-        return;
+    // Providers may not be thread-safe, so never call them directly. This queues the request on the same
+    // reader thread that serves every async Image, which keeps the two from overlapping.
+    m_pixmap.load(engine, url, QRect(), k_providerSize, QQuickPixmap::Asynchronous);
+    if (m_pixmap.isLoading())
+        m_pixmap.connectFinished(this, SLOT(analysePixmap()));
+    else
+        analysePixmap();
+}
 
-    // Keep the ?path= / ?fallback= query, drop only scheme, host and leading slash
-    const auto id = url.toString(QUrl::RemoveScheme | QUrl::RemoveAuthority).mid(1);
-
-    if (base->imageType() == QQmlImageProviderBase::Image) {
-        auto* const provider = static_cast<QQuickImageProvider*>(base);
-        apply(QtConcurrent::run([provider, id] {
-            QSize size;
-            return media::analyseImage(provider->requestImage(id, &size, k_providerSize));
-        }));
-    } else if (base->imageType() == QQmlImageProviderBase::Pixmap) {
-        auto* const provider = static_cast<QQuickImageProvider*>(base);
-        QSize size;
-        auto image = provider->requestPixmap(id, &size, k_providerSize).toImage();
-        apply(QtConcurrent::run([image = std::move(image)] {
-            return media::analyseImage(image);
-        }));
-    }
+void VisualAnalyser::analysePixmap() {
+    apply(QtConcurrent::run([image = m_pixmap.image()] {
+        return media::analyseImage(image);
+    }));
+    m_pixmap.clear();
 }
 
 void VisualAnalyser::apply(QFuture<media::Analysis> future) {
