@@ -34,9 +34,11 @@ qml_module(caelestia-config
         caelestia::caelestia
     DEPENDENCIES
         Caelestia.Settings
+        M3Shapes
 )
 target_link_libraries(caelestia-config PUBLIC
     Qt::Gui
+    M3Shapes::M3Shapes
     caelestia-util
     caelestia-core
     caelestia-settings
