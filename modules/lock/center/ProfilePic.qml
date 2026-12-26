@@ -16,14 +16,6 @@ Item {
     required property int centerWidth
     readonly property color bgColour: Colours.tPalette.surfaceContainerHighest
 
-    function resolveShape(name: string): int {
-        if (typeof MaterialShape[name] === "number" && MaterialShape[name] >= 0)
-            return MaterialShape[name];
-
-        console.warn(lc, `Unknown shape "${name}" for pfpShape; falling back to "ClamShell"`);
-        return MaterialShape.ClamShell;
-    }
-
     implicitWidth: Math.round(centerWidth * 0.7)
     implicitHeight: {
         // Force update when the shape or its height changes
@@ -39,7 +31,14 @@ Item {
         anchors.centerIn: parent
         implicitSize: root.implicitWidth
 
-        shape: root.resolveShape(Config.lock.pfpShape)
+        shape: {
+            if (Config.lock.pfpShape === MaterialShape.Custom) {
+                console.warn(lc, `"Custom" cannot be used for pfpShape; falling back to "ClamShell"`);
+                return MaterialShape.ClamShell;
+            }
+
+            return Config.lock.pfpShape;
+        }
         color: Qt.alpha(root.bgColour, 1)
         opacity: root.bgColour.a
         layer.enabled: true

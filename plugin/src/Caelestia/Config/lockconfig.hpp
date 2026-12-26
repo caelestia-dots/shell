@@ -1,14 +1,12 @@
 #pragma once
 
-#include <qstring.h>
+#include <m3shapes/qml/materialshapeitem.hpp>
 
 #include "settings/objectnode.hpp"
 #include "common.hpp"
 #include "enums.hpp"
 
 namespace caelestia::shell::config {
-
-using Qt::StringLiterals::operator""_s;
 
 class LockConfig : public settings::ObjectNode {
     CONFIG_NODE(LockConfig, settings::ObjectNode)
@@ -25,7 +23,7 @@ class LockConfig : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(bool, triggerFaceAuthOnWake, true)
     CONFIG_PROPERTY(bool, hideNotifs, false)
     CONFIG_GLOBAL_PROPERTY(bool, enableSessionControls, false)
-    CONFIG_PROPERTY(QString, pfpShape, u"ClamShell"_s)
+    CONFIG_PROPERTY(m3shapes::MaterialShapeItem::Shape, pfpShape, m3shapes::MaterialShapeItem::ClamShell)
 };
 
 } // namespace caelestia::shell::config
