@@ -41,8 +41,10 @@ PageBase {
 
                 StateLayer {
                     onClicked: {
+                        if (!root.ownsNavigation)
+                            return;
                         root.nState.selectedApp = appItem.modelData;
-                        root.nState.openSubPage(2);
+                        root.openSubPage(2);
                     }
                 }
 

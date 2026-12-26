@@ -26,6 +26,14 @@ PageBase {
     title: Tr.tr("Pair new device")
     isSubPage: true
 
+    onOwnsNavigationChanged: {
+        if (ownsNavigation && !adapter?.enabled)
+            Qt.callLater(() => {
+                if (root.ownsNavigation && !root.adapter?.enabled)
+                    root.closeSubPage();
+            });
+    }
+
     Component.onCompleted: setScan(true)
     Component.onDestruction: setScan(false)
     onVisibleChanged: setScan(visible)
@@ -39,7 +47,7 @@ PageBase {
         Connections {
             function onEnabledChanged(): void {
                 if (root.adapter && !root.adapter.enabled)
-                    root.nState.closeSubPage();
+                    root.closeSubPage();
             }
 
             target: root.adapter
@@ -48,7 +56,7 @@ PageBase {
         Connections {
             function onPairedChanged(): void {
                 if (root.pairingDevice.paired)
-                    root.nState.closeSubPage();
+                    root.closeSubPage();
             }
 
             target: root.pairingDevice

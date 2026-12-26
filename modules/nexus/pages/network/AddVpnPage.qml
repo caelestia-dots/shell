@@ -72,7 +72,7 @@ PageBase {
             VPN.addProvider(data);
         }
 
-        nState.closeSubPage();
+        root.closeSubPage();
     }
 
     title: editing ? Tr.tr("Edit VPN provider") : Tr.tr("Add VPN provider")
@@ -192,7 +192,7 @@ PageBase {
                     if (root.existing.id === VPN.selectedProvider && VPN.connected)
                         VPN.disconnect();
                     VPN.deleteProvider(root.editIndex);
-                    root.nState.closeSubPage();
+                    root.closeSubPage();
                 }
             }
 
@@ -210,7 +210,7 @@ PageBase {
                     verticalPadding: Tokens.padding.medium
                     type: TextButton.Tonal
                     text: Tr.trCtx("Cancel", "button")
-                    onClicked: root.nState.closeSubPage()
+                    onClicked: root.closeSubPage()
                 }
 
                 TextButton {

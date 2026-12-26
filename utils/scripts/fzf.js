@@ -260,7 +260,24 @@ function toInt(number) {
 function maxInt16(num1, num2) {
   return num1 > num2 ? num1 : num2;
 }
-const strToRunes = (str) => str.split("").map((s) => s.codePointAt(0));
+// Match positions are rune offsets. Decode UTF-16 explicitly because QML's
+// Array.from on primitive strings can iterate code units rather than code points.
+function strToRunes(str) {
+  const runes = [];
+  for (let i = 0; i < str.length; ++i) {
+    const high = str.charCodeAt(i);
+    if (high >= 0xD800 && high <= 0xDBFF && i + 1 < str.length) {
+      const low = str.charCodeAt(i + 1);
+      if (low >= 0xDC00 && low <= 0xDFFF) {
+        runes.push(0x10000 + (high - 0xD800) * 0x400 + (low - 0xDC00));
+        ++i;
+        continue;
+      }
+    }
+    runes.push(high);
+  }
+  return runes;
+}
 const runesToStr = (runes) => runes.map((r) => String.fromCodePoint(r)).join("");
 const whitespaceRunes = new Set(
   " \f\n\r	\v\xA0\u1680\u2028\u2029\u202F\u205F\u3000\uFEFF".split("").map((v) => v.codePointAt(0))
@@ -889,7 +906,7 @@ const equalMatch = (caseSensitive, normalize, forward, text, pattern, withPos, s
       }
     }
   } else {
-    let runesStr = runesToStr(text).substring(trimmedLen, text.length - trimmedEndLen);
+    let runesStr = runesToStr(text.slice(trimmedLen, text.length - trimmedEndLen));
     if (!caseSensitive) {
       runesStr = runesStr.toLowerCase();
     }
@@ -1249,7 +1266,7 @@ const defaultOpts = {
 };
 class Finder {
   constructor(list, ...optionsTuple) {
-    this.opts = Object.assign(defaultOpts, optionsTuple[0]);
+    this.opts = Object.assign({}, defaultOpts, optionsTuple[0]);
     this.items = list;
     this.runesList = list.map((item) => strToRunes(this.opts.selector(item).normalize()));
     this.algoFn = exactMatchNaive;

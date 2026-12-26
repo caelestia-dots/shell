@@ -23,6 +23,10 @@ Item {
     implicitWidth: Math.round(implicitHeight * Tokens.sizes.nexus.ratio)
     implicitHeight: Math.round(nState.screen.height * Tokens.sizes.nexus.heightMult)
 
+    // Also clear a query when focus has moved from the search field to a result or page.
+    // Otherwise let the containing popout handle Escape as before.
+    Keys.onEscapePressed: event => event.accepted = navPane.clearSearch()
+
     Behavior on blobColour {
         CAnim {}
     }

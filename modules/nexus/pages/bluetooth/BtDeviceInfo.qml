@@ -30,10 +30,18 @@ PageBase {
         return device.paired ? Tr.trCtx("Paired", "bluetooth device state") : Tr.trCtx("Not paired", "bluetooth device state");
     }
 
+    onOwnsNavigationChanged: {
+        if (ownsNavigation && !device)
+            Qt.callLater(() => {
+                if (root.ownsNavigation && !root.device)
+                    root.closeSubPage();
+            });
+    }
+
     onDeviceChanged: {
         // Auto close when device lost
         if (!device)
-            nState.closeSubPage();
+            root.closeSubPage();
     }
 
     title: device?.name ?? Tr.trCtx("Device", "unnamed bluetooth device")
@@ -67,7 +75,7 @@ PageBase {
 
                 onClicked: {
                     root.device?.forget();
-                    root.nState.closeSubPage();
+                    root.closeSubPage();
                 }
 
                 ColumnLayout {
