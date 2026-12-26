@@ -18,7 +18,7 @@ Item {
         id: placeholder
 
         anchors.centerIn: parent
-        active: !Config.dashboard.performance.showCpu && !(Config.dashboard.performance.showGpu && Gpu.type !== GpuType.None) && !Config.dashboard.performance.showMemory && !Config.dashboard.performance.showStorage && !Config.dashboard.performance.showNetwork && !(UPower.displayDevice.isLaptopBattery && Config.dashboard.performance.showBattery)
+        active: !(Config.dashboard.performance.showCpu && Cpu.devices.length > 0) && !(Config.dashboard.performance.showGpu && Gpu.devices.length > 0) && !Config.dashboard.performance.showMemory && !Config.dashboard.performance.showStorage && !Config.dashboard.performance.showNetwork && !(UPower.displayDevice.isLaptopBattery && Config.dashboard.performance.showBattery)
         asynchronous: true
 
         sourceComponent: ColumnLayout {
@@ -64,42 +64,60 @@ Item {
 
             RowLayout {
                 spacing: Tokens.spacing.medium
-                visible: cpuCard.active || gpuCard.active
+                visible: cpuRepeater.count > 0 || gpuRepeater.count > 0
 
-                WrappedLoader {
-                    id: cpuCard
+                Repeater {
+                    id: cpuRepeater
 
-                    active: Config.dashboard.performance.showCpu
+                    model: Config.dashboard.performance.showCpu ? Cpu.devices : []
 
-                    sourceComponent: HeroCard {
-                        icon: "memory"
-                        label: Tr.tr("CPU")
-                        subLabel: Cpu.name
-                        usage: Cpu.percentage
-                        temperature: Cpu.temperature
-                        accent: Colours.palette.primary
+                    delegate: Loader {
+                        required property var modelData
 
-                        ServiceRef {
-                            service: Cpu
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        visible: active
+                        active: true
+
+                        sourceComponent: HeroCard {
+                            icon: "memory"
+                            label: Cpu.devices.length > 1 ? Tr.tr("CPU %1").arg(modelData.socket + 1) : Tr.tr("CPU")
+                            subLabel: modelData.name
+                            usage: modelData.percentage
+                            temperature: modelData.temperature
+                            accent: Colours.palette.primary
+
+                            ServiceRef {
+                                service: Cpu
+                            }
                         }
                     }
                 }
 
-                WrappedLoader {
-                    id: gpuCard
+                Repeater {
+                    id: gpuRepeater
 
-                    active: Config.dashboard.performance.showGpu && Gpu.type !== GpuType.None
+                    model: Config.dashboard.performance.showGpu ? Gpu.devices : []
 
-                    sourceComponent: HeroCard {
-                        icon: "desktop_windows"
-                        label: Tr.tr("GPU")
-                        subLabel: Gpu.name || (Gpu.detecting ? Tr.tr("Detecting GPU...") : Tr.trCtx("None", "GPU name"))
-                        usage: Gpu.percentage
-                        temperature: Gpu.temperature
-                        accent: Colours.palette.secondary
+                    delegate: Loader {
+                        required property var modelData
 
-                        ServiceRef {
-                            service: Gpu
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        visible: active
+                        active: true
+
+                        sourceComponent: HeroCard {
+                            icon: "desktop_windows"
+                            label: Tr.tr("GPU")
+                            subLabel: modelData.name || (modelData.detecting ? Tr.tr("Detecting GPU...") : Tr.trCtx("None", "GPU name"))
+                            usage: modelData.percentage
+                            temperature: modelData.temperature
+                            accent: Colours.palette.secondary
+
+                            ServiceRef {
+                                service: Gpu
+                            }
                         }
                     }
                 }
