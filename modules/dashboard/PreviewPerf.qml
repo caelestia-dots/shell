@@ -112,6 +112,7 @@ RowLayout {
             slot: root.rateSlot
         }
     }
+
     component Metric: RowLayout {
         id: metric
 

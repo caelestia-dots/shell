@@ -173,6 +173,7 @@ Item {
             fontStyle: Tokens.font.icon.builders.medium.build()
         }
     }
+
     component Separator: StyledRect {
         Layout.fillHeight: true
         Layout.topMargin: Tokens.spacing.small
