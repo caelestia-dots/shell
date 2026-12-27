@@ -9,6 +9,8 @@ PersistentProperties {
     property bool session
     property bool launcher
     property bool dashboard
+    property bool dashboardCompact // only a hover opens the dashboard compact
+    property int dashboardCompactWidth: 0
     property bool utilities
     property bool sidebar
 

@@ -47,6 +47,7 @@ Item {
 
     readonly property real nonAnimWidth: dashboardTabs.length > 0 ? view.implicitWidth + viewWrapper.anchors.margins * 2 : 0
     readonly property real nonAnimHeight: dashboardTabs.length > 0 ? tabs.implicitHeight + tabs.anchors.topMargin + view.implicitHeight + viewWrapper.anchors.margins * 2 : 0
+    property bool animateSize: false
 
     implicitWidth: nonAnimWidth
     implicitHeight: nonAnimHeight
@@ -193,10 +194,12 @@ Item {
     }
 
     Behavior on implicitWidth {
+        enabled: root.animateSize
         Anim {}
     }
 
     Behavior on implicitHeight {
+        enabled: root.animateSize
         Anim {}
     }
 }

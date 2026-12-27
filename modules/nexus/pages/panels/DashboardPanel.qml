@@ -39,6 +39,15 @@ PageBase {
         }
 
         ToggleRow {
+            text: Tr.tr("2-stage dashboard")
+            subtext: Tr.tr("Compact dashboard on hover, click to expand")
+            enabled: Config.dashboard.enabled && Config.dashboard.showOnHover
+            opacity: enabled ? 1 : 0.5
+            checked: Config.dashboard.twoStage
+            onToggled: GlobalConfig.dashboard.twoStage = checked
+        }
+
+        ToggleRow {
             last: true
             text: Tr.tr("Show clock seconds")
             subtext: Tr.tr("Display seconds for the clock in the main panel")
@@ -118,6 +127,46 @@ PageBase {
             text: Tr.tr("Network")
             checked: Config.dashboard.performance.showNetwork
             onToggled: GlobalConfig.dashboard.performance.showNetwork = checked
+        }
+
+        // Performance widgets (compact)
+        SectionHeader {
+            text: Tr.tr("Performance widgets (compact)")
+        }
+
+        ToggleRow {
+            first: true
+            text: Tr.tr("CPU")
+            enabled: Config.dashboard.enabled && Config.dashboard.showOnHover && Config.dashboard.twoStage && Config.dashboard.showPerformance
+            opacity: enabled ? 1 : 0.5
+            checked: Config.dashboard.preview.showCpu
+            onToggled: GlobalConfig.dashboard.preview.showCpu = checked
+        }
+
+        ToggleRow {
+            text: Tr.tr("Memory")
+            enabled: Config.dashboard.enabled && Config.dashboard.showOnHover && Config.dashboard.twoStage && Config.dashboard.showPerformance
+            opacity: enabled ? 1 : 0.5
+            checked: Config.dashboard.preview.showMemory
+            onToggled: GlobalConfig.dashboard.preview.showMemory = checked
+        }
+
+        ToggleRow {
+            text: Tr.tr("Battery")
+            enabled: Config.dashboard.enabled && Config.dashboard.showOnHover && Config.dashboard.twoStage && Config.dashboard.showPerformance
+            opacity: enabled ? 1 : 0.5
+            checked: Config.dashboard.preview.showBattery
+            onToggled: GlobalConfig.dashboard.preview.showBattery = checked
+        }
+
+        ToggleRow {
+            last: true
+            text: Tr.tr("Network speed")
+            subtext: Tr.tr("Show upload and download rates")
+            enabled: Config.dashboard.enabled && Config.dashboard.showOnHover && Config.dashboard.twoStage && Config.dashboard.showPerformance
+            opacity: enabled ? 1 : 0.5
+            checked: Config.dashboard.preview.showNetwork
+            onToggled: GlobalConfig.dashboard.preview.showNetwork = checked
         }
 
         // Behaviour

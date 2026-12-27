@@ -18,8 +18,8 @@ Item {
     readonly property real maxHeight: {
         let max = screen.height - Config.border.thickness * 2 + Tokens.padding.extraLarge;
         if (screenState.dashboard)
-            max -= panels.dashboard.nonAnimHeight;
-        return max;
+            max -= panels.dashboard.expanded ? panels.dashboard.nonAnimHeight : panels.dashboard.previewHeight;
+        return Math.max(0, max);
     }
 
     property real offsetScale: shouldBeActive ? 0 : 1
@@ -32,6 +32,7 @@ Item {
     }
 
     visible: offsetScale < 1
+    clip: true
     anchors.bottomMargin: (-implicitHeight - 5) * offsetScale
     implicitHeight: content.implicitHeight
     implicitWidth: content.implicitWidth || 630 // Hard coded fallback for first open
