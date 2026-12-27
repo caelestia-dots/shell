@@ -7,8 +7,9 @@
 #include <qquickitem.h>
 #include <qrect.h>
 #include <qsize.h>
+#include <qtimer.h>
 #include <qurl.h>
-#include <qvideoframe.h>
+#include <qvariantanimation.h>
 
 #include <atomic>
 
@@ -29,6 +30,8 @@ class VisualSource : public QObject {
     Q_PROPERTY(QUrl imagePath READ imagePath NOTIFY imagePathChanged)
     Q_PROPERTY(QString source READ source WRITE setSource NOTIFY sourceChanged)
     Q_PROPERTY(bool playing READ playing WRITE setPlaying NOTIFY playingChanged)
+    // How long a paused video stays loaded, in milliseconds
+    Q_PROPERTY(int unloadDelay READ unloadDelay WRITE setUnloadDelay NOTIFY unloadDelayChanged)
     Q_PROPERTY(caelestia::shell::multimedia::VisualSource::FillMode fillMode READ fillMode WRITE setFillMode NOTIFY
             fillModeChanged)
     // A QML VideoOutput element from QtMultimedia
@@ -65,6 +68,9 @@ public:
     [[nodiscard]] bool playing() const;
     void setPlaying(bool playing);
 
+    [[nodiscard]] int unloadDelay() const;
+    void setUnloadDelay(int unloadDelay);
+
     [[nodiscard]] FillMode fillMode() const;
     void setFillMode(FillMode fillMode);
 
@@ -84,6 +90,7 @@ signals:
     void imagePathChanged();
     void sourceChanged();
     void playingChanged();
+    void unloadDelayChanged();
     void fillModeChanged();
     void videoOutputChanged();
     void sizeSourceChanged();
@@ -94,14 +101,18 @@ private:
     void setSourceSize(const QSize& sourceSize);
     void updateImageRect();
     void setImagePath(const QUrl& imagePath);
+    void load();
+    void setLocalPath(const QString& path);
     void refresh();
     void loadBucket(const QSize& bucket);
     void watchWindow(QQuickWindow* window);
-    void onVideoFrame(const QVideoFrame& frame);
+    void onPreviewStored();
+    void onVideoFrame();
     void onMediaStatusChanged(QMediaPlayer::MediaStatus status);
     void syncPlayer();
+    void easeTo(qreal rate);
+    void onEaseFinished();
     void unload();
-    [[nodiscard]] QString localPath() const;
     [[nodiscard]] QUrl rawUrl() const;
     [[nodiscard]] Qt::AspectRatioMode aspectMode() const;
 
@@ -112,6 +123,7 @@ private:
     bool m_scalable = false;
     QUrl m_imagePath;
     QString m_source;
+    QString m_localPath;
     bool m_playing = false;
     FillMode m_fillMode = FillMode::PreserveAspectCrop;
     QObject* m_videoOutput = nullptr;
@@ -127,6 +139,8 @@ private:
     QMetaObject::Connection m_windowConn;
     QMetaObject::Connection m_sinkConn;
     QMediaPlayer m_player;
+    QVariantAnimation m_rateAnim;
+    QTimer m_unloadTimer;
 };
 
 } // namespace caelestia::shell::multimedia

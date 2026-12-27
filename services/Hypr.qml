@@ -56,6 +56,15 @@ Singleton {
         return workspaceByAddress(mon?.lastIpcObject.specialWorkspace?.address ?? "");
     }
 
+    function hasFullscreenWindowOnWs(ws: HyprlandWorkspace): bool {
+        return ws?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false;
+    }
+
+    function hasFullscreenWindow(mon: HyprlandMonitor): bool {
+        const special = specialWorkspaceFor(mon);
+        return special ? hasFullscreenWindowOnWs(special) : hasFullscreenWindowOnWs(mon?.activeWorkspace);
+    }
+
     // Defensive escaping since Hyprland doesn't perform sanitization
     function luaString(value: string): string {
         return '"' + value.replace(/[\x00-\x1f\\"]/g, c => "\\" + c.charCodeAt(0).toString().padStart(3, "0")) + '"';
@@ -121,7 +130,10 @@ Singleton {
     }
 
     function reloadDynamicConfs(): void {
-        extras.batchMessage(['eval hl.bind("Caps_Lock", hl.dsp.global("caelestia:refreshDevices"), { locked = true, non_consuming = true, ignore_mods = true, release = true })', 'eval hl.bind("Num_Lock", hl.dsp.global("caelestia:refreshDevices"), { locked = true, non_consuming = true, ignore_mods = true, release = true })', 'eval hl.bind("code:66", hl.dsp.global("caelestia:refreshDevices"), { locked = true, non_consuming = true, ignore_mods = true, release = true })']);
+        const keys = ["Caps_Lock", "Num_Lock", "code:66"];
+        const flags = "{ locked = true, non_consuming = true, ignore_mods = true, release = true, transparent = true, submap_universal = true }";
+
+        extras.batchMessage(keys.map(key => `eval hl.bind(${luaString(key)}, hl.dsp.global("caelestia:refreshDevices"), ${flags})`));
     }
 
     onFocusedSpecialWorkspaceChanged: {
@@ -190,7 +202,7 @@ Singleton {
         }
     }
 
-    IpcHandler {
+    InternalIpc.Handler {
         function refreshDevices(): void {
             extras.refreshDevices();
         }

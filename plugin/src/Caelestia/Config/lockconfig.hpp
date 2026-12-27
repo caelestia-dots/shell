@@ -9,7 +9,8 @@ namespace caelestia::shell::config {
 class LockConfig : public settings::ObjectNode {
     CONFIG_NODE(LockConfig, settings::ObjectNode)
 
-    CONFIG_PROPERTY(bool, enabled, true)
+    CONFIG_GLOBAL_PROPERTY(bool, enabled, true)
+    CONFIG_PROPERTY(bool, hidden, false)
     CONFIG_PROPERTY(bool, useWallpaper, false)
     CONFIG_PROPERTY(bool, recolourLogo, true)
     CONFIG_GLOBAL_PROPERTY(bool, enableFprint, true)

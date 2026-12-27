@@ -7,7 +7,7 @@ lock
 nexus
 notifs
 osd
-picker
+overlays
 toasts
 session
 sidebar
@@ -19,10 +19,10 @@ components
 config
 core
 daemons
-images
 models
 multimedia
 plugins
+scheme
 services
 settings
 shaders
