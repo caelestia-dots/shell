@@ -15,20 +15,22 @@ Item {
 
     required property int centerWidth
     readonly property color bgColour: Colours.tPalette.surfaceContainerHighest
-
-    implicitWidth: Math.round(centerWidth * 0.7)
-    implicitHeight: {
-        // Force update when the shape or its height changes
+    readonly property rect bounds: {
+        // Force update when the shape, its height, or its progress changes
         CUtils.dependency(shape.height);
         CUtils.dependency(shape.shape);
         CUtils.dependency(shape.morphProgress);
-        return shape.pathBounds().height;
+        return shape.pathBounds();
     }
+
+    implicitWidth: Math.round(centerWidth * 0.7)
+    implicitHeight: bounds.height
 
     MaterialShape {
         id: shape
 
         anchors.centerIn: parent
+        anchors.verticalCenterOffset: (height - root.bounds.height) / 2 - root.bounds.y
         implicitSize: root.implicitWidth
 
         shape: {
