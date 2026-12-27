@@ -38,8 +38,10 @@ Item {
     property real lastFullHeight: 0
     readonly property real fullWidth: liveFullWidth > 0 ? liveFullWidth : lastFullWidth
     readonly property real fullHeight: liveFullHeight > 0 ? liveFullHeight : lastFullHeight
-    onLiveFullWidthChanged: if (liveFullWidth > 0) lastFullWidth = liveFullWidth
-    onLiveFullHeightChanged: if (liveFullHeight > 0) lastFullHeight = liveFullHeight
+    onLiveFullWidthChanged: if (liveFullWidth > 0)
+        lastFullWidth = liveFullWidth
+    onLiveFullHeightChanged: if (liveFullHeight > 0)
+        lastFullHeight = liveFullHeight
     readonly property real previewWidth: preview.item?.implicitWidth ?? 0
     readonly property real previewHeight: preview.item?.implicitHeight ?? 0
     readonly property real liveNonAnimHeight: (content.item as Content)?.nonAnimHeight ?? 0
@@ -105,9 +107,8 @@ Item {
         NumberAnimation {
             duration: Tokens.anim.durations.expressiveDefaultSpatial
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: offsetBehavior.targetValue === 1 && !root.expanded
-                ? [0.38, 1.65, 0.22, 1, 1, 1]    // compact, closing
-                : [0.38, 1.21, 0.22, 1, 1, 1]    // everything else
+            easing.bezierCurve: offsetBehavior.targetValue === 1 && !root.expanded ? [0.38, 1.65, 0.22, 1, 1, 1]    // compact, closing
+            : [0.38, 1.21, 0.22, 1, 1, 1]    // everything else
         }
     }
 

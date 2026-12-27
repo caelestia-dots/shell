@@ -23,7 +23,10 @@ Item {
 
     function numericFont(base) {
         const f = Qt.font(base);
-        f.features = Object.assign({}, f.features, { "tnum": 0, "pnum": 1 });
+        f.features = Object.assign({}, f.features, {
+            "tnum": 0,
+            "pnum": 1
+        });
         return f;
     }
 
