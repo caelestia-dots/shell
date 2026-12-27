@@ -31,7 +31,11 @@ ShellRoot {
     }
 
     FontLoader {
-        source: Quickshell.shellPath("assets/google-sans-flex/GoogleSansFlex-VariableFont_GRAD,ROND,opsz,slnt,wdth,wght.ttf")
+        // Don't shadow a system-installed Google Sans Flex: two different builds of the
+        // same family have different glyph orders, which garbles text on reload/start.
+        readonly property bool systemProvidesFamily: Qt.fontFamilies().includes("Google Sans Flex")
+
+        source: systemProvidesFamily ? "" : Quickshell.shellPath("assets/google-sans-flex/GoogleSansFlex-VariableFont_GRAD,ROND,opsz,slnt,wdth,wght.ttf")
     }
 
     Binding {
