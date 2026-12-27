@@ -3,7 +3,9 @@
 #include <qdir.h>
 #include <qdiriterator.h>
 #include <qfile.h>
+#include <qfileinfo.h>
 #include <qregularexpression.h>
+#include <qset.h>
 
 #include "config/rootnodes.hpp"
 #include "config/serviceconfig.hpp"
@@ -31,6 +33,106 @@ QStringList gpuBusyFiles() {
         }
     }
     return files;
+}
+
+std::optional<qint64> readIntFile(const QString& path) {
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return std::nullopt;
+    }
+    bool ok = false;
+    const qint64 value = f.readAll().trimmed().toLongLong(&ok);
+    return ok ? std::optional<qint64>(value) : std::nullopt;
+}
+
+std::optional<qreal> readRealFile(const QString& path) {
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return std::nullopt;
+    }
+    bool ok = false;
+    const qreal value = f.readAll().trimmed().toDouble(&ok);
+    return ok ? std::optional<qreal>(value) : std::nullopt;
+}
+
+// The i915/xe render engines, as /sys/class/drm/card*/gt/gt* -- plus the gt root itself on
+// kernels that put the counters there directly rather than under a per-tile subdirectory.
+QStringList intelGtDirs() {
+    QStringList dirs;
+    const QStringList cards = QDir(u"/sys/class/drm"_s).entryList({ u"card*"_s }, QDir::Dirs | QDir::NoDotAndDotDot);
+
+    for (const QString& card : cards) {
+        const QDir gtRoot(u"/sys/class/drm/%1/gt"_s.arg(card));
+        if (!gtRoot.exists()) {
+            continue;
+        }
+
+        const QStringList gts = gtRoot.entryList({ u"gt*"_s }, QDir::Dirs | QDir::NoDotAndDotDot);
+        for (const QString& gt : gts) {
+            dirs.append(gtRoot.absoluteFilePath(gt));
+        }
+
+        if (QFile::exists(gtRoot.absoluteFilePath(u"rc6_residency_ms"_s)) ||
+            QFile::exists(gtRoot.absoluteFilePath(u"rps_cur_freq_mhz"_s))) {
+            dirs.append(gtRoot.absolutePath());
+        }
+    }
+    return dirs;
+}
+
+// Fallback for hardware exposing no rc6 counter: where the GPU sits between its minimum
+// and maximum frequency. Used only when rc6 is absent or has not yet been seen to advance.
+qreal intelFrequencyUsage() {
+    qreal sum = 0.0;
+    int count = 0;
+
+    const QStringList gtDirs = intelGtDirs();
+    for (const QString& gtDir : gtDirs) {
+        auto cur = readRealFile(gtDir + u"/rps_act_freq_mhz"_s);
+        if (!cur) {
+            cur = readRealFile(gtDir + u"/rps_cur_freq_mhz"_s);
+        }
+
+        auto min = readRealFile(gtDir + u"/rps_min_freq_mhz"_s);
+        if (!min) {
+            min = readRealFile(gtDir + u"/rps_RPn_freq_mhz"_s);
+        }
+
+        auto max = readRealFile(gtDir + u"/rps_max_freq_mhz"_s);
+        if (!max) {
+            max = readRealFile(gtDir + u"/rps_RP0_freq_mhz"_s);
+        }
+
+        if (!cur || !min || !max || *max <= *min) {
+            continue;
+        }
+
+        sum += std::clamp((*cur - *min) / (*max - *min), 0.0, 1.0);
+        ++count;
+    }
+
+    return count > 0 ? sum / static_cast<qreal>(count) : 0.0;
+}
+
+// "/sys/class/drm/card0/device/gpu_busy_percent" -> "/sys/class/drm/card0"
+QString cardDirFor(const QString& busyFile) {
+    return busyFile.left(busyFile.lastIndexOf(u"/device/"_s));
+}
+
+// Connectors are siblings in /sys/class/drm named after their card (card1-LVDS-1, etc.).
+// A card owning no connectors drives no display; in a muxless hybrid laptop the dGPU owns
+// none and stays suspended unless DRI_PRIME targets it.
+bool cardDrivesDisplay(const QString& cardDir) {
+    const QString card = cardDir.mid(cardDir.lastIndexOf(u'/') + 1);
+    return !QDir(u"/sys/class/drm"_s).entryList({ card + u"-*"_s }, QDir::AllEntries | QDir::NoDotAndDotDot).isEmpty();
+}
+
+// The PCI slot as lspci prints it: "0000:01:00.0" -> "01:00.0".
+QString pciSlotFor(const QString& cardDir) {
+    const QString target = QFileInfo(cardDir + u"/device"_s).canonicalFilePath();
+    const QString slot = target.mid(target.lastIndexOf(u'/') + 1);
+    const qsizetype colon = slot.indexOf(u':');
+    return colon >= 0 ? slot.mid(colon + 1) : slot;
 }
 
 QString cleanName(QString s) {
@@ -69,12 +171,30 @@ QString parseGlxinfoName(const QByteArray& out) {
     return {};
 }
 
+// Set while a Generic card is selected, so the lspci parse can name that device instead of
+// the first display controller it sees. Empty means no preference.
+QString& preferredPciSlot() {
+    static QString s_slot;
+    return s_slot;
+}
+
 QString parseLspciName(const QByteArray& out) {
     static const QRegularExpression k_lineRe(u"vga|3d controller|display"_s, QRegularExpression::CaseInsensitiveOption);
 
     const QStringList lines = QString::fromUtf8(out).split(u'\n');
     QString match;
+    if (!preferredPciSlot().isEmpty()) {
+        for (const QString& line : lines) {
+            if (line.startsWith(preferredPciSlot())) {
+                match = line;
+                break;
+            }
+        }
+    }
     for (const QString& line : lines) {
+        if (!match.isEmpty()) {
+            break;
+        }
         if (k_lineRe.match(line).hasMatch()) {
             match = line;
             break;
@@ -208,6 +328,9 @@ void Gpu::tick() {
     if (m_type == GpuType::Generic) {
         readGenericUsage();
         readGpuTemperature();
+    } else if (m_type == GpuType::Intel) {
+        readIntelUsage();
+        readGpuTemperature();
     } else if (m_type == GpuType::Nvidia) {
         startNvidiaUsage();
     } else {
@@ -231,7 +354,8 @@ void Gpu::resolveGpu() {
 
     setName({});
     setDetecting(true);
-    tryNameSource(m_userType == GpuType::Generic ? k_firstGenericSource : k_nvidiaSource, generation);
+    const bool skipNvidiaProbe = m_userType == GpuType::Generic || m_userType == GpuType::Intel;
+    tryNameSource(skipNvidiaProbe ? k_firstGenericSource : k_nvidiaSource, generation);
 }
 
 int Gpu::probeEnd() const {
@@ -253,10 +377,34 @@ void Gpu::finishNameSource(int index, int generation, QString name) {
     // Under Auto the NVIDIA name probe doubles as the type probe: a non-empty result
     // means an NVIDIA GPU is present and queryable.
     if (m_userType == GpuType::Auto && index == k_nvidiaSource) {
-        if (!name.isEmpty())
+        if (!name.isEmpty()) {
             setType(GpuType::Nvidia);
-        else
-            setType(m_busyFiles.isEmpty() ? GpuType::None : GpuType::Generic);
+        } else {
+            // Prefer the card driving the screen. On a muxless hybrid laptop gpu_busy_percent
+            // exists only on the discrete card, which owns no display connector and stays
+            // suspended unless DRI_PRIME targets it.
+            QStringList display;
+            for (const QString& f : std::as_const(m_busyFiles)) {
+                if (cardDrivesDisplay(cardDirFor(f))) {
+                    display << f;
+                }
+            }
+
+            if (!display.isEmpty()) {
+                m_busyFiles = display;
+                setType(GpuType::Generic);
+                preferredPciSlot() = pciSlotFor(cardDirFor(m_busyFiles.first()));
+            } else if (!intelGtDirs().isEmpty()) {
+                preferredPciSlot().clear();
+                setType(GpuType::Intel);
+            } else if (!m_busyFiles.isEmpty()) {
+                setType(GpuType::Generic);
+                preferredPciSlot() = pciSlotFor(cardDirFor(m_busyFiles.first()));
+            } else {
+                preferredPciSlot().clear();
+                setType(GpuType::None);
+            }
+        }
 
         if (m_type == GpuType::None) {
             setName({});
@@ -329,6 +477,54 @@ void Gpu::readGenericUsage() {
     }
 }
 
+void Gpu::readIntelUsage() {
+    const QStringList gtDirs = intelGtDirs();
+    const qint64 elapsedMs = m_intelUsageTimer.isValid() ? m_intelUsageTimer.elapsed() : 0;
+    qreal sum = 0.0;
+    int count = 0;
+    QSet<QString> seen;
+
+    for (const QString& gtDir : gtDirs) {
+        const QString path = gtDir + u"/rc6_residency_ms"_s;
+        const auto current = readIntFile(path);
+        if (!current) {
+            continue;
+        }
+
+        seen.insert(path);
+        const auto lastIt = m_lastIntelRc6Residency.constFind(path);
+        // The first sample only seeds the baseline: a total is not a rate until there are two.
+        if (lastIt != m_lastIntelRc6Residency.constEnd() && elapsedMs > 0) {
+            // Clamped at zero because the counter resets across suspend or driver reload.
+            const qint64 delta = std::max<qint64>(0, *current - *lastIt);
+            if (delta > 0) {
+                m_intelRc6Advanced = true;
+            }
+            const qreal idle = std::clamp(static_cast<qreal>(delta) / static_cast<qreal>(elapsedMs), 0.0, 1.0);
+            sum += 1.0 - idle;
+            ++count;
+        }
+        m_lastIntelRc6Residency.insert(path, *current);
+    }
+
+    const auto keys = m_lastIntelRc6Residency.keys();
+    for (const QString& key : keys) {
+        if (!seen.contains(key)) {
+            m_lastIntelRc6Residency.remove(key);
+        }
+    }
+
+    m_intelUsageTimer.restart();
+
+    // Trust rc6 only once it has been observed to advance; frozen counters on some iGPUs
+    // would otherwise report 100% load while idle. Fall back to frequency ratio until then.
+    const qreal newPerc = (m_intelRc6Advanced && count > 0) ? sum / static_cast<qreal>(count) : intelFrequencyUsage();
+    if (std::abs(newPerc - m_percentage) > 0.0001) {
+        m_percentage = newPerc;
+        emit percentageChanged();
+    }
+}
+
 void Gpu::startNvidiaUsage() {
     if (m_nvidiaQuerying) {
         return;
@@ -365,7 +561,11 @@ void Gpu::startNvidiaUsage() {
 }
 
 void Gpu::readGpuTemperature() {
-    const auto t = sensorslib::gpuPciAverageTemp();
+    auto t = sensorslib::gpuPciAverageTemp();
+    if (!t && m_type == GpuType::Intel) {
+        // Integrated Intel GPUs share the CPU die and usually expose no separate hwmon sensor.
+        t = sensorslib::cpuPackageTemp();
+    }
     const qreal newTemp = t.value_or(0.0);
     if (std::abs(newTemp - m_temperature) > 0.05) {
         m_temperature = newTemp;
