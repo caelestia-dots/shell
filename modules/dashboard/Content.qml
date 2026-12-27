@@ -195,11 +195,13 @@ Item {
 
     Behavior on implicitWidth {
         enabled: root.animateSize
+
         Anim {}
     }
 
     Behavior on implicitHeight {
         enabled: root.animateSize
+
         Anim {}
     }
 }

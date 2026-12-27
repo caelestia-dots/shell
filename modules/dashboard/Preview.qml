@@ -1,8 +1,8 @@
 import QtQuick
-import Caelestia.Scheme
 import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import qs.components
 import qs.services
 
@@ -52,15 +52,6 @@ Item {
         id: metrics
 
         font: root.numFont
-    }
-
-    component Separator: StyledRect {
-        Layout.fillHeight: true
-        Layout.topMargin: Tokens.spacing.small
-        Layout.bottomMargin: Tokens.spacing.small
-        implicitWidth: 1
-        color: Colours.palette.outlineVariant
-        opacity: 0.5
     }
 
     RowLayout {
@@ -181,5 +172,13 @@ Item {
             color: Colours.palette.onSurfaceVariant
             fontStyle: Tokens.font.icon.builders.medium.build()
         }
+    }
+    component Separator: StyledRect {
+        Layout.fillHeight: true
+        Layout.topMargin: Tokens.spacing.small
+        Layout.bottomMargin: Tokens.spacing.small
+        implicitWidth: 1
+        color: Colours.palette.outlineVariant
+        opacity: 0.5
     }
 }

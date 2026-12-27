@@ -38,12 +38,8 @@ Item {
     property real lastFullHeight: 0
     readonly property real fullWidth: liveFullWidth > 0 ? liveFullWidth : lastFullWidth
     readonly property real fullHeight: liveFullHeight > 0 ? liveFullHeight : lastFullHeight
-    onLiveFullWidthChanged: if (liveFullWidth > 0)
-        lastFullWidth = liveFullWidth
-    onLiveFullHeightChanged: if (liveFullHeight > 0)
-        lastFullHeight = liveFullHeight
-    readonly property real previewWidth: preview.item?.implicitWidth ?? 0
-    readonly property real previewHeight: preview.item?.implicitHeight ?? 0
+    readonly property real previewWidth: (preview.item as Preview)?.implicitWidth ?? 0
+    readonly property real previewHeight: (preview.item as Preview)?.implicitHeight ?? 0
     readonly property real liveNonAnimHeight: (content.item as Content)?.nonAnimHeight ?? 0
     readonly property real nonAnimHeight: liveNonAnimHeight > 0 ? liveNonAnimHeight : fullHeight
     property real offsetScale: shouldBeActive ? 0 : 1
@@ -53,19 +49,11 @@ Item {
     // its text is rasterised after fonts/tokens have settled.
     property bool previewLoaded: false
 
-    onShouldBeActiveChanged: {
-        if (shouldBeActive)
-            previewLoaded = true;
-    }
-
     // The hidden notch can't be relied on for its width, so remember the last one shown
     function rememberWidth(): void {
         if (twoStageActive && root.visible && preview.visible && previewWidth > 0)
             screenState.dashboardCompactWidth = Math.ceil(previewWidth);
     }
-
-    onPreviewWidthChanged: rememberWidth()
-    onVisibleChanged: rememberWidth()
 
     function tabIndexFor(section: string): int {
         const sections = ["dashboard", "media", "performance", "weather"];
@@ -82,10 +70,11 @@ Item {
     }
 
     function previewTabAt(wrapperX: real): int {
-        if (!preview.item)
+        const item = preview.item as Preview;
+        if (!item)
             return 0;
-        const localX = root.mapToItem(preview.item, wrapperX, 0).x;
-        return tabIndexFor(preview.item.sectionAt(localX));
+        const localX = root.mapToItem(item, wrapperX, 0).x;
+        return tabIndexFor(item.sectionAt(localX));
     }
 
     visible: offsetScale < 1
@@ -93,6 +82,22 @@ Item {
     anchors.topMargin: (-implicitHeight - 5) * offsetScale
     implicitWidth: previewWidth + (fullWidth - previewWidth) * expandProgress
     opacity: 1 - offsetScale
+
+    onLiveFullWidthChanged: if (liveFullWidth > 0)
+        lastFullWidth = liveFullWidth
+    onLiveFullHeightChanged: if (liveFullHeight > 0)
+        lastFullHeight = liveFullHeight
+    onShouldBeActiveChanged: {
+        if (shouldBeActive)
+            previewLoaded = true;
+    }
+    onPreviewWidthChanged: rememberWidth()
+    onVisibleChanged: rememberWidth()
+    // Fully closed, so the next open is expanded unless a hover says otherwise
+    onOffsetScaleChanged: {
+        if (offsetScale === 1)
+            screenState.dashboardCompact = false;
+    }
 
     // Follows the content while open and keeps the last value while closing
     Binding on implicitHeight {
@@ -113,15 +118,9 @@ Item {
     }
 
     Behavior on expandProgress {
-        enabled: offsetScale < 1
+        enabled: root.offsetScale < 1
 
         Anim {}
-    }
-
-    // Fully closed, so the next open is expanded unless a hover says otherwise
-    onOffsetScaleChanged: {
-        if (offsetScale === 1)
-            screenState.dashboardCompact = false;
     }
 
     Loader {

@@ -1,10 +1,10 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Caelestia.Scheme
 import QtQuick.Layouts
 import Quickshell.Services.UPower
 import Caelestia.Config
+import Caelestia.Scheme
 import Caelestia.Services
 import qs.components
 import qs.utils
@@ -70,34 +70,6 @@ RowLayout {
         service: NetworkUsage
     }
 
-    component Metric: RowLayout {
-        id: metric
-
-        required property string icon
-        required property string value
-        required property color colour
-        required property real slot
-
-        spacing: Tokens.spacing.extraSmall
-
-        MaterialIcon {
-            Layout.alignment: Qt.AlignVCenter
-            animate: true
-            text: metric.icon
-            color: metric.colour
-            fontStyle: Tokens.font.icon.builders.medium.build()
-        }
-
-        StyledText {
-            Layout.alignment: Qt.AlignVCenter
-            Layout.preferredWidth: Math.ceil(metric.slot)
-            horizontalAlignment: Text.AlignLeft
-            text: metric.value
-            color: metric.colour
-            font: root.numFont
-        }
-    }
-
     Metric {
         visible: root.showCpu
         icon: "memory"
@@ -138,6 +110,33 @@ RowLayout {
             value: root.rateText(NetworkUsage.uploadSpeed ?? 0)
             colour: Colours.palette.secondary
             slot: root.rateSlot
+        }
+    }
+    component Metric: RowLayout {
+        id: metric
+
+        required property string icon
+        required property string value
+        required property color colour
+        required property real slot
+
+        spacing: Tokens.spacing.extraSmall
+
+        MaterialIcon {
+            Layout.alignment: Qt.AlignVCenter
+            animate: true
+            text: metric.icon
+            color: metric.colour
+            fontStyle: Tokens.font.icon.builders.medium.build()
+        }
+
+        StyledText {
+            Layout.alignment: Qt.AlignVCenter
+            Layout.preferredWidth: Math.ceil(metric.slot)
+            horizontalAlignment: Text.AlignLeft
+            text: metric.value
+            color: metric.colour
+            font: root.numFont
         }
     }
 }
