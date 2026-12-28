@@ -69,7 +69,7 @@ in {
         extraConfig = mkOption {
           type = types.str;
           default = "";
-          description = "Caelestia CLI extra configs written to cli.json";
+          description = "Caelestia CLI extra configs written to config.json";
         };
       };
     };
@@ -126,7 +126,7 @@ in {
         "caelestia/shell.json" = lib.mkIf (shouldGenerate cfg) {
           text = mkConfig cfg;
         };
-        "caelestia/cli.json" = lib.mkIf (shouldGenerate cfg.cli) {
+        "caelestia/config.json" = lib.mkIf (shouldGenerate cfg.cli) {
           text = mkConfig cfg.cli;
         };
       };
