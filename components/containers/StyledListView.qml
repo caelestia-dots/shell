@@ -28,4 +28,9 @@ ListView {
         interval: 10
         onTriggered: root.doneFakeFlick = false
     }
+
+    SmoothWheelHandler {
+        flickable: root
+        horizontalOnly: root.orientation === ListView.Horizontal
+    }
 }
