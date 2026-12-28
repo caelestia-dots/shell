@@ -202,7 +202,7 @@ Singleton {
         }
     }
 
-    IpcHandler {
+    InternalIpc.Handler {
         function refreshDevices(): void {
             extras.refreshDevices();
         }

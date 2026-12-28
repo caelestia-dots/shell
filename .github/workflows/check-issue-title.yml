@@ -9,8 +9,7 @@ on:
       - labeled
       - unlabeled
 
-permissions:
-  issues: write
+permissions: {}
 
 jobs:
   check-issue-title:
@@ -19,6 +18,8 @@ jobs:
     concurrency:
       group: check-issue-title-${{ github.event.issue.number }}
       cancel-in-progress: true
+    permissions:
+      issues: write # Needed to update issue titles and CRUD for comments
     with:
       prefixes: >-
         [["crash","CRASH"],["bug","BUG"],["enhancement","FEATURE"]]

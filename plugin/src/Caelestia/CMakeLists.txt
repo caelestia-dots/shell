@@ -12,6 +12,7 @@ qml_module(caelestia-core
         Qt::Quick
         Qt::Concurrent
         PkgConfig::Qalculate
+        caelestia::caelestia
 )
 target_link_libraries(caelestia-core PUBLIC caelestia-util)
 
@@ -30,9 +31,9 @@ add_subdirectory(Components)
 add_subdirectory(Config)
 add_subdirectory(State)
 add_subdirectory(Models)
+add_subdirectory(Scheme)
 add_subdirectory(Services)
 add_subdirectory(Blobs)
-add_subdirectory(Images)
 add_subdirectory(I18n)
 add_subdirectory(Multimedia)
 add_subdirectory(Shaders)

@@ -14,4 +14,5 @@ qml_module(caelestia-settings
         changebatcher.cpp
     LIBRARIES
         caelestia-util
+        caelestia::caelestia
 )

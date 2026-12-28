@@ -5,37 +5,17 @@ on:
     tags:
       - "v*"
 
+permissions: {}
+
+# All release tags update the same stable branch.
+concurrency:
+  group: release
+  queue: max
+
 jobs:
   build-and-release:
-    runs-on: ubuntu-latest
-
+    uses: caelestia-dots/.github/.github/workflows/release.yml@main
     permissions:
-      contents: write
-
-    env:
-      RELEASE_NAME: caelestia-shell-${{ github.ref_name }}
-
-    steps:
-      - name: Checkout source
-        uses: actions/checkout@v7
-
-      - name: Build release archive
-        run: |
-          mkdir -p ".release/$RELEASE_NAME"
-          rsync -av --exclude={'.*',nix,flake.lock,flake.nix} . ".release/$RELEASE_NAME"
-          echo "$GITHUB_SHA" > ".release/$RELEASE_NAME/REVISION"
-          tar -C .release -czf "$RELEASE_NAME.tar.gz" "$RELEASE_NAME"
-          cp "$RELEASE_NAME.tar.gz" caelestia-shell-latest.tar.gz
-
-      - name: Publish GitHub release
-        uses: softprops/action-gh-release@v3
-        with:
-          files: |
-            ${{ env.RELEASE_NAME }}.tar.gz
-            caelestia-shell-latest.tar.gz
-          generate_release_notes: true
-
-      - name: Update stable branch
-        run: |
-          git branch -f stable "$GITHUB_SHA"
-          git push origin stable --force
+      contents: write # Needed to create releases and update stable
+    with:
+      package: shell
