@@ -3,10 +3,12 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Wayland
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
 import qs.components
+import qs.components.containers
 import qs.components.controls
 import qs.services
 import qs.modules.nexus.common
@@ -21,6 +23,7 @@ PageBase {
     property bool canUndo: false
     property string statusBannerText: ""
     property bool statusBannerError: false
+    property bool identifyActive: false
 
     // Drag state isolated from draftMonitors so monitor delegates are never recreated mid-drag
     property bool isDragging: false
@@ -465,6 +468,11 @@ PageBase {
         commitDraft(next);
     }
 
+    function triggerIdentify(): void {
+        identifyActive = true;
+        identifyTimer.restart();
+    }
+
     function autoAlignRow(): void {
         const next = cloneMonitors(draftMonitors);
         const active = next.filter(m => !m.disabled && !m.mirrorOf);
@@ -479,6 +487,8 @@ PageBase {
         }
         normalizePositions(next);
         commitDraft(next);
+        statusBannerError = false;
+        statusBannerText = hasChanges ? Tr.tr("Displays aligned — click Apply to commit") : Tr.tr("Displays are already aligned");
     }
 
     function resetDraft(): void {
@@ -565,6 +575,87 @@ PageBase {
             }
         }
 
+        Timer {
+            id: identifyTimer
+
+            interval: 3000
+            onTriggered: root.identifyActive = false
+        }
+
+        Variants {
+            model: root.identifyActive ? Quickshell.screens : []
+
+            StyledWindow {
+                id: identifyWin
+
+                required property ShellScreen modelData
+
+                readonly property var monInfo: {
+                    const list = root.draftMonitors;
+                    for (let i = 0; i < list.length; i++) {
+                        if (list[i].name === modelData.name)
+                            return list[i];
+                    }
+                    return null;
+                }
+
+                screen: modelData
+                name: "display-identify"
+                WlrLayershell.layer: WlrLayer.Overlay
+                WlrLayershell.exclusionMode: ExclusionMode.Ignore
+                WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+                anchors.bottom: true
+                anchors.left: true
+                implicitWidth: badgeCard.implicitWidth + 48
+                implicitHeight: badgeCard.implicitHeight + 48
+                mask: Region {}
+
+                StyledRect {
+                    id: badgeCard
+
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    implicitWidth: badgeRow.implicitWidth + Tokens.padding.extraLarge * 2
+                    implicitHeight: badgeRow.implicitHeight + Tokens.padding.large * 2
+                    radius: Tokens.rounding.extraLarge
+                    color: Colours.palette.primaryContainer
+                    border.width: 2
+                    border.color: Colours.palette.primary
+
+                    RowLayout {
+                        id: badgeRow
+
+                        anchors.centerIn: parent
+                        spacing: Tokens.spacing.large
+
+                        StyledText {
+                            text: identifyWin.monInfo ? String(identifyWin.monInfo.index) : "?"
+                            color: Colours.palette.onPrimaryContainer
+                            font.pixelSize: 56
+                            font.bold: true
+                        }
+
+                        ColumnLayout {
+                            spacing: 2
+
+                            StyledText {
+                                text: identifyWin.monInfo ? identifyWin.monInfo.shortLabel : identifyWin.modelData.name
+                                color: Colours.palette.onPrimaryContainer
+                                font: Tokens.font.title.large
+                            }
+
+                            StyledText {
+                                text: identifyWin.monInfo ? `${identifyWin.monInfo.name} · ${identifyWin.monInfo.width}×${identifyWin.monInfo.height}` : ""
+                                color: Colours.palette.onPrimaryContainer
+                                opacity: 0.8
+                                font: Tokens.font.body.medium
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         SectionHeader {
             first: true
             text: Tr.tr("Arrangement (drag displays to reposition)")
@@ -587,14 +678,16 @@ PageBase {
                     id: canvasArea
 
                     readonly property var bounds: {
-                        const list = root.draftMonitors;
-                        if (!list || list.length === 0)
+                        const all = root.draftMonitors;
+                        if (!all || all.length === 0)
                             return {
                                 minX: 0,
                                 minY: 0,
                                 maxX: 1920,
                                 maxY: 1080
                             };
+                        const active = all.filter(m => !m.disabled);
+                        const list = active.length > 0 ? active : all;
                         let minX = Infinity;
                         let minY = Infinity;
                         let maxX = -Infinity;
@@ -718,6 +811,7 @@ PageBase {
                             readonly property real targetW: Math.max(58, sz.w * canvasArea.activeScale)
                             readonly property real targetH: Math.max(46, sz.h * canvasArea.activeScale)
 
+                            visible: !isDisabled
                             x: targetX
                             y: targetY
                             width: targetW
@@ -1037,8 +1131,11 @@ PageBase {
                                     return root.statusBannerText;
                                 if (root.hasChanges)
                                     return Tr.tr("Unsaved changes — click Apply to commit");
-                                if (root.selectedMonitor)
+                                if (root.selectedMonitor) {
+                                    if (root.selectedMonitor.disabled)
+                                        return Tr.tr("%1: Disabled (enable below to arrange)").arg(root.selectedMonitor.name);
                                     return Tr.tr("%1: Position (%2, %3)").arg(root.selectedMonitor.name).arg(root.selectedMonitor.x).arg(root.selectedMonitor.y);
+                                }
                                 return Tr.tr("Ready");
                             }
                             color: {
@@ -1070,8 +1167,17 @@ PageBase {
                         onClicked: root.undoLastApply()
                     }
 
+                    IconTextButton {
+                        visible: root.monitorCount > 0
+                        type: TextButton.Tonal
+                        isRound: true
+                        icon: "badge"
+                        text: Tr.tr("Identify")
+                        onClicked: root.triggerIdentify()
+                    }
+
                     TextButton {
-                        visible: root.monitorCount > 1 && !root.hasChanges
+                        visible: root.monitorCount > 1
                         type: TextButton.Tonal
                         isRound: true
                         text: Tr.tr("Auto-align")
