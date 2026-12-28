@@ -108,6 +108,16 @@ test("route preflight accepts only possible submenus and refresh checks current 
     assert.equal(menu.buildMenu(tree, {available: true, busy: true}, options)["tools.capture"], undefined);
 });
 
+test("capture actions use CLI 2 and stopping cannot start a recording", () => {
+    const action = id => defaults["trigger.capture." + id].action;
+    assert.equal(action("screenshot"), "caelestia screenshot region -e");
+    assert.equal(action("screenrecord.stop"), "caelestia record stop");
+    for (const [id, target] of [["fullscreen", "screen"], ["region", "region"]]) {
+        assert.equal(action("screenrecord." + id), "caelestia record start " + target);
+        assert.equal(action("screenrecord." + id + "-sound"), "caelestia record start " + target + " -s");
+    }
+});
+
 test("a rejected open cancels an earlier request waiting on guards", () => {
     // Run the actual IPC functions with guard completion deliberately held back.
     const source = fs.readFileSync(__dirname + "/../daemons/Shortcuts.qml", "utf8");
