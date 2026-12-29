@@ -32,6 +32,8 @@ PageBase {
 
         ToggleRow {
             last: true
+            enabled: GlobalConfig.missionControl.sequentialNumbering
+            opacity: enabled ? 1 : 0.5
             text: Tr.tr("Auto Compaction")
             subtext: Tr.tr("Automatically delete gaps between workspaces. Off: emptied workspaces are kept")
             checked: GlobalConfig.missionControl.dynamicWorkspaces
@@ -126,7 +128,7 @@ PageBase {
             subtext: Tr.tr("Controlled by Auto Compaction")
             enabled: false
             opacity: 0.5
-            checked: !GlobalConfig.missionControl.dynamicWorkspaces
+            checked: !(GlobalConfig.missionControl.sequentialNumbering && GlobalConfig.missionControl.dynamicWorkspaces)
         }
 
         ToggleRow {

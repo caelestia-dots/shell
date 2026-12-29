@@ -18,7 +18,9 @@ import qs.services
 Singleton {
     id: root
 
-    readonly property bool compaction: GlobalConfig.missionControl.dynamicWorkspaces
+    // Auto compaction manages IDs that sequential numbering then presents; it
+    // only runs while sequential numbering is on.
+    readonly property bool compaction: GlobalConfig.missionControl.sequentialNumbering && GlobalConfig.missionControl.dynamicWorkspaces
     property int _passes: 0
     property var _keep: ({}) // workspace ID -> monitor, while compaction is off
     property var _dropped: ({}) // workspace IDs closed on purpose, until reused
