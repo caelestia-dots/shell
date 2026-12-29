@@ -24,8 +24,9 @@ ColumnLayout {
         return WorkspaceGroups.groups.find(g => g.name === monName) ?? null;
     }
 
-    // Hidden when moving to a new workspace would be a no-op: the window is
-    // already alone on the monitor group's last workspace.
+    // Only a no-op under gapless numbering, where the emptied source closes up
+    // and compaction renumbers the window back where it was; under vanilla
+    // numbering it is a real "next workspace", so the chip stays.
     readonly property bool aloneOnLastWs: {
         const wss = root.group?.workspaces ?? [];
         const clientWs = String(root.client?.workspace?.address ?? "");
@@ -153,7 +154,6 @@ ColumnLayout {
 
                 readonly property string wsId: modelData
                 readonly property bool isCurrent: root.client?.workspace?.address === wsId
-                readonly property int ordinal: WorkspaceGroups.ordinalFor(wsId)
 
                 onClicked: {
                     if (root.client)
@@ -162,13 +162,13 @@ ColumnLayout {
 
                 color: isCurrent ? Colours.tPalette.surfaceContainerHighest : Colours.palette.tertiaryContainer
                 textColor: isCurrent ? Colours.palette.onSurface : Colours.palette.onTertiaryContainer
-                text: ordinal > 0 ? String(ordinal) : wsId
+                text: WorkspaceGroups.labelFor(wsId)
                 disabled: isCurrent
             }
         }
 
         WButton {
-            visible: root.smartWs && root.newWsId > 0 && !root.aloneOnLastWs
+            visible: root.smartWs && root.newWsId > 0 && (GlobalConfig.missionControl.dynamicWorkspaces || !root.aloneOnLastWs)
             text: Tr.tr("New")
 
             onClicked: {
