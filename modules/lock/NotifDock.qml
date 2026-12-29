@@ -51,6 +51,9 @@ ColumnLayout {
                 spacing: Tokens.spacing.largeIncreased
 
                 Image {
+                    Layout.preferredWidth: clipRect.width * 0.8
+                    Layout.preferredHeight: Layout.preferredWidth * implicitHeight / Math.max(1, implicitWidth)
+
                     asynchronous: true
                     source: Paths.absolutePath(Config.paths.lockNoNotifsPic)
                     fillMode: Image.PreserveAspectFit
