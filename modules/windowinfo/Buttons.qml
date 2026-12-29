@@ -14,11 +14,10 @@ ColumnLayout {
     required property var client
     property bool moveToWsExpanded
 
-    // The matching grid is needed whenever numbering is managed (auto
-    // compaction folds decade-grid targets back down) or the overview's
-    // per-monitor model is active; the decade grid remains for full vanilla,
-    // where created IDs stay put.
-    readonly property bool smartWs: GlobalConfig.missionControl.enabled || GlobalConfig.missionControl.dynamicWorkspaces
+    // The group grid is the sequential-numbering surface: ordinals over the
+    // monitor's own workspaces plus the New chip. With sequential numbering
+    // off, windowinfo reverts to the classic 1-10 decade grid of raw IDs.
+    readonly property bool smartWs: GlobalConfig.missionControl.sequentialNumbering
     readonly property var group: {
         if (!root.smartWs)
             return null;

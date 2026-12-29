@@ -127,6 +127,9 @@ Column {
             id: label
 
             anchors.verticalCenter: parent.verticalCenter
+            // Cards carry no numbering at all under vanilla numbering: raw IDs
+            // with gaps are noise on the strip, so the label drops instead.
+            visible: GlobalConfig.missionControl.sequentialNumbering
             text: WorkspaceGroups.labelFor(String(root.modelData))
             color: {
                 if (root.isDropHovered)
