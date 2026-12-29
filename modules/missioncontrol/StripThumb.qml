@@ -46,9 +46,42 @@ Item {
 
         modelData: root.modelData
         screen: root.screen
+        // Fixed MC-open tiled work area (monitor minus the reserved zones from
+        // Exclusions.qml: bar exclusive zone + strip height on top,
+        // border+edgePad elsewhere) mapped onto the card as the fixed rect.
+        // Geometry may be pre-push (MC closed layout, lastIpcObject stale for
+        // hidden workspaces) or post-push, so tiled windows map their own
+        // workspace's current bounding box onto that rect — identical from
+        // the first frame either way. Floating windows use real coordinates
+        // through the fixed transform, clipped to the card (root clip), on
+        // top via z. Fullscreen windows fill the card.
         geom: {
             if (!root.hostCard || !ipc?.at || !ipc?.size || !root.screen || root.screen.width <= 0 || root.screen.height <= 0)
                 return Qt.rect(0, 0, 0, 0);
+            const pad = 4;
+            const availW = Math.max(1, root.hostCard.areaWidth - pad * 2);
+            const availH = Math.max(1, root.hostCard.areaHeight - pad * 2);
+            if (ipc.fullscreen > 1)
+                return Qt.rect(pad, pad, availW, availH);
+            const comps = ShellState.componentsFor(root.screen);
+            const border = Config.border.thickness;
+            const edgePad = 25; // mirrors Drawers.qml MC-open edgePad
+            const stripH = comps?.panels?.missionControl?.implicitHeight ?? 0;
+            const workX = (comps?.bar?.exclusiveZone ?? border) + edgePad;
+            const workY = border + stripH + edgePad;
+            const workW = Math.max(1, root.screen.width - workX - border - edgePad);
+            const workH = Math.max(1, root.screen.height - workY - border - edgePad);
+            const scale = Math.min(availW / workW, availH / workH);
+            const rectX = (root.hostCard.areaWidth - workW * scale) / 2;
+            const rectY = (root.hostCard.areaHeight - workH * scale) / 2;
+            const rectW = workW * scale;
+            const rectH = workH * scale;
+            if (ipc.floating) {
+                return Qt.rect(rectX + (ipc.at[0] - workX) * scale, rectY + (ipc.at[1] - workY) * scale,
+                    Math.max(0, ipc.size[0] * scale), Math.max(0, ipc.size[1] * scale));
+            }
+            // Tiled: bounding box of this workspace's tiled windows as
+            // currently reported, mapped onto the fixed rect
             const ws = String(root.modelData?.workspace?.address ?? "");
             const ignoredTags = GlobalConfig.bar.workspaces.ignoredTags;
             const list = Hypr.toplevels.values;
@@ -58,7 +91,7 @@ Item {
                 if (!t || String(t.workspace?.address ?? "") !== ws || Hypr.isToplevelIgnored(t, ignoredTags))
                     continue;
                 const ti = t.lastIpcObject;
-                if (!ti?.at || !ti?.size || ti.size[0] <= 0 || ti.size[1] <= 0)
+                if (!ti?.at || !ti?.size || ti.size[0] <= 0 || ti.size[1] <= 0 || ti.floating || ti.fullscreen > 1)
                     continue;
                 minX = Math.min(minX, ti.at[0]);
                 minY = Math.min(minY, ti.at[1]);
@@ -67,19 +100,13 @@ Item {
             }
             if (!Number.isFinite(minX) || maxX <= minX || maxY <= minY)
                 return Qt.rect(0, 0, 0, 0);
-            const pad = 4;
-            const availW = Math.max(1, root.hostCard.areaWidth - pad * 2);
-            const availH = Math.max(1, root.hostCard.areaHeight - pad * 2);
             const bboxW = maxX - minX;
             const bboxH = maxY - minY;
-            const scale = Math.min(availW / bboxW, availH / bboxH);
-            const offsetX = (root.hostCard.areaWidth - bboxW * scale) / 2;
-            const offsetY = (root.hostCard.areaHeight - bboxH * scale) / 2;
-            const rx = offsetX + (ipc.at[0] - minX) * scale;
-            const ry = offsetY + (ipc.at[1] - minY) * scale;
-            const rw = ipc.size[0] * scale;
-            const rh = ipc.size[1] * scale;
-            return Qt.rect(rx, ry, Math.max(0, rw), Math.max(0, rh));
+            const s2 = Math.min(rectW / bboxW, rectH / bboxH);
+            const ox = rectX + (rectW - bboxW * s2) / 2;
+            const oy = rectY + (rectH - bboxH * s2) / 2;
+            return Qt.rect(ox + (ipc.at[0] - minX) * s2, oy + (ipc.at[1] - minY) * s2,
+                Math.max(0, ipc.size[0] * s2), Math.max(0, ipc.size[1] * s2));
         }
         backdrop: root.hostCard ? root.hostCard.blurredBackdrop : null
         backdropRect: Qt.rect(x, y, width, height)
