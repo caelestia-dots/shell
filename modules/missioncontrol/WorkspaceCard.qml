@@ -127,9 +127,10 @@ Column {
             id: label
 
             anchors.verticalCenter: parent.verticalCenter
-            // Cards carry no numbering at all under vanilla numbering: raw IDs
-            // with gaps are noise on the strip, so the label drops instead.
-            visible: GlobalConfig.missionControl.sequentialNumbering
+            // Cards carry no numbering under vanilla numbering — raw IDs with
+            // gaps are noise on the strip — but the label keeps its size (opacity
+            // only, text stays non-empty) so the footer geometry never jumps.
+            opacity: GlobalConfig.missionControl.sequentialNumbering ? 1 : 0
             text: WorkspaceGroups.labelFor(String(root.modelData))
             color: {
                 if (root.isDropHovered)
