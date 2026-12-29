@@ -14,9 +14,11 @@ ColumnLayout {
     required property var client
     property bool moveToWsExpanded
 
-    // Mission control renumbers workspaces (per-monitor ordinals, compaction),
-    // so its move grid mirrors the monitor's strip instead of raw IDs.
-    readonly property bool smartWs: GlobalConfig.missionControl.enabled
+    // The matching grid is needed whenever numbering is managed (auto
+    // compaction folds decade-grid targets back down) or the overview's
+    // per-monitor model is active; the decade grid remains for full vanilla,
+    // where created IDs stay put.
+    readonly property bool smartWs: GlobalConfig.missionControl.enabled || GlobalConfig.missionControl.dynamicWorkspaces
     readonly property var group: {
         if (!root.smartWs)
             return null;
@@ -24,7 +26,7 @@ ColumnLayout {
         return WorkspaceGroups.groups.find(g => g.name === monName) ?? null;
     }
 
-    // Only a no-op under gapless numbering, where the emptied source closes up
+    // Only a no-op with auto compaction on, where the emptied source closes up
     // and compaction renumbers the window back where it was; under vanilla
     // numbering it is a real "next workspace", so the chip stays.
     readonly property bool aloneOnLastWs: {
