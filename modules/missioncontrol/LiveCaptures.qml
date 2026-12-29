@@ -44,7 +44,6 @@ Item {
     }
 
     function refreshAll(): void {
-        console.log("[MCcapture] refreshAll count=", repeater.count);
         for (let i = 0; i < repeater.count; i++)
             repeater.itemAt(i)?.refresh();
     }
@@ -140,10 +139,14 @@ Item {
             property var grab: null // must stay referenced or grab.url dies
             readonly property url grabUrl: grab ? grab.url : ""
             readonly property bool hasContent: grab !== null
-            readonly property size thumbSize: Qt.size(
-                Math.max(1, Math.round((modelData?.lastIpcObject.size?.[0] ?? 4) * 0.25)),
-                Math.max(1, Math.round((modelData?.lastIpcObject.size?.[1] ?? 4) * 0.25))
-            )
+            // Sole reader of lastIpcObject.size: 0x0 until the real size exists,
+            // so thumbSize and sized can never disagree (stale 1x1 grab)
+            readonly property size thumbSize: {
+                const s = modelData?.lastIpcObject.size;
+                return s?.[0] > 0 && s?.[1] > 0
+                    ? Qt.size(Math.max(1, Math.round(s[0] * 0.25)), Math.max(1, Math.round(s[1] * 0.25)))
+                    : Qt.size(0, 0);
+            }
             readonly property string normAddress: String(modelData?.address ?? "").replace(/^0x/, "").toLowerCase()
             // Null while this window is being closed
             readonly property var target: (closing || WorkspaceCloser.releasing.includes(String(modelData?.address))) ? null : (modelData?.wayland ?? null)
@@ -159,8 +162,7 @@ Item {
             // A new window has no lastIpcObject.size yet: thumbSize would fall
             // back to 1x1 and a 1x1 grab would be stored as success. Never
             // capture until the real size exists.
-            readonly property bool sized: (modelData?.lastIpcObject.size?.[0] ?? 0) > 0
-                && (modelData?.lastIpcObject.size?.[1] ?? 0) > 0
+            readonly property bool sized: thumbSize.width > 0
             readonly property bool ready: !!target && sized
             property int sizeTries: 0
             // A refresh requested mid-grab is replayed once the grab finishes,
@@ -174,7 +176,6 @@ Item {
             // All capture requests go through the root queue (cap: one at a
             // time, visible workspace first); retries included.
             function refresh(): void {
-                console.log("[MCcapture]", modelData?.lastIpcObject?.title ?? "", `${thumbSize.width}x${thumbSize.height}`, `grabbing=${grabbing}`, `hasContent=${view.hasContent}`, `grab=${!!grab}`);
                 if (!ready || closing)
                     return;
                 if (grabbing || inflight) {

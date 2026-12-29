@@ -31,17 +31,12 @@ ClippingRectangle {
     property bool seen
 
     onHasContentChanged: {
-        console.log("[MCthumb]", toplevel?.address ?? "", `source=${source !== null}`, `hasContent=${hasContent}`, `grabUrl=${grabUrl}`);
         if (hasContent)
             seen = true;
     }
     onToplevelChanged: seen = hasContent
 
-    // Temporary diagnostics: is the LiveCaptures item found, and does it have a grab?
-    onSourceChanged: console.log("[MCthumb]", toplevel?.address ?? "", `source=${source !== null}`, `hasContent=${hasContent}`, `grabUrl=${grabUrl}`)
-
     Component.onCompleted: {
-        console.log("[MCthumb] created", toplevel?.address ?? "", `source=${source !== null}`, `hasContent=${hasContent}`, `grabUrl=${grabUrl}`);
         seen = seen || hasContent;
         Qt.callLater(() => root.armed = true);
     }

@@ -87,6 +87,7 @@ Singleton {
         _captureRevision++;
     }
 
+
     // Shared scaled-rect layout helper for both small cards and fullscreen preview stage
     function scaledRect(ipc: var, screen: ShellScreen, containerW: real, containerH: real): rect {
         if (!ipc?.at || !ipc?.size || !screen || screen.width <= 0 || screen.height <= 0 || containerW <= 0 || containerH <= 0)
