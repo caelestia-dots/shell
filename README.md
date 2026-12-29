@@ -148,11 +148,13 @@ If using the [Caelestia dotfiles][dots-repo], the keybinds are already configure
 Otherwise, the [`keybinds.lua`](https://github.com/caelestia-dots/caelestia/blob/main/hypr/hyprland/keybinds.lua#L63-L67) file
 contains an example of how to use global shortcuts.
 
-Run `caelestia shell ipc` to list the available IPC commands. For example, to get the current track title, run:
+All IPC commands can be accessed via `caelestia shell ipc ...`. For example, to get the active track title:
 
 ```sh
 caelestia shell ipc mpris getActive trackTitle
 ```
+
+You can view the list of available IPC commands by running `caelestia shell ipc show`.
 
 ### PFP/Wallpapers
 
