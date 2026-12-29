@@ -60,7 +60,19 @@ Singleton {
 
     function captureFor(screen: ShellScreen, toplevel: HyprlandToplevel, pool: string): Item {
         void _captureRevision;
-        return screen && toplevel ? _captures[`${pool}/${screen.name}/${toplevel.address}`] ?? null : null;
+        if (!screen || !toplevel)
+            return null;
+        const exact = _captures[`${pool}/${screen.name}/${toplevel.address}`];
+        if (exact)
+            return exact;
+        // LiveCaptures instances only capture their own monitor's windows;
+        // fall back to another screen's capture (e.g. cross-monitor drag clone)
+        const suffix = `/${toplevel.address}`;
+        for (const key in _captures) {
+            if (key.startsWith(`${pool}/`) && key.endsWith(suffix))
+                return _captures[key];
+        }
+        return null;
     }
 
     function setCapture(key: string, item: Item): void {
