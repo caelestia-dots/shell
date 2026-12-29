@@ -16,6 +16,62 @@ Item {
     property string pool
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
 
+    // Capture queue: at most _maxGrabs captures in flight (each holds a native
+    // DMA-BUF until its grab lands), visible workspace first. Every refresh()
+    // goes through enqueue(), including retries, so nothing bypasses the cap.
+    property var _queue: []
+    property int _activeGrabs: 0
+    readonly property int _maxGrabs: 1
+
+    function refreshAll(): void {
+        for (let i = 0; i < repeater.count; i++)
+            repeater.itemAt(i)?.refresh(); // qmllint disable missing-property
+    }
+
+    function _isActiveWs(wsAddr: string): bool {
+        const active = root.monitor?.activeWorkspace;
+        return !!active && wsAddr !== "" && wsAddr === String(active.address ?? "");
+    }
+
+    function pump(): void {
+        while (_activeGrabs < _maxGrabs && _queue.length > 0) {
+            let idx = _queue.findIndex(c => c && !c.closing && _isActiveWs(String(c.modelData?.workspace?.address ?? "")));
+            if (idx < 0)
+                idx = 0;
+            const cell = _queue.splice(idx, 1)[0];
+            cell.queued = false;
+            if (!cell || cell.closing || !cell.ready)
+                continue;
+            cell.inflight = true;
+            cell.inflightAt = Date.now();
+            _activeGrabs++;
+            cell.startCapture();
+        }
+    }
+
+    function enqueue(cell): void {
+        if (!cell || cell.queued || cell.inflight || cell.closing)
+            return;
+        cell.queued = true;
+        _queue.push(cell);
+        pump();
+    }
+
+    function dequeue(cell): void {
+        const idx = _queue.indexOf(cell);
+        if (idx >= 0)
+            _queue.splice(idx, 1);
+        cell.queued = false;
+    }
+
+    function releaseSlot(cell): void {
+        if (!cell.inflight)
+            return;
+        cell.inflight = false;
+        _activeGrabs = Math.max(0, _activeGrabs - 1);
+        pump();
+    }
+
     opacity: 0
 
     Component.onCompleted: Hyprland.refreshToplevels()
@@ -44,62 +100,6 @@ Item {
         target: Hyprland
     }
 
-    function refreshAll(): void {
-        for (let i = 0; i < repeater.count; i++)
-            repeater.itemAt(i)?.refresh();
-    }
-
-    // Capture queue: at most _maxGrabs captures in flight (each holds a native
-    // DMA-BUF until its grab lands), visible workspace first. Every refresh()
-    // goes through enqueue(), including retries, so nothing bypasses the cap.
-    property var _queue: []
-    property int _activeGrabs: 0
-    readonly property int _maxGrabs: 1
-
-    function _isActiveWs(wsAddr: string): bool {
-        const active = root.monitor?.activeWorkspace;
-        return !!active && wsAddr !== "" && wsAddr === String(active.address ?? "");
-    }
-
-    function pump(): void {
-        while (_activeGrabs < _maxGrabs && _queue.length > 0) {
-            let idx = _queue.findIndex(c => c && !c.closing && _isActiveWs(String(c.modelData?.workspace?.address ?? "")));
-            if (idx < 0)
-                idx = 0;
-            const cell = _queue.splice(idx, 1)[0];
-            cell.queued = false;
-            if (!cell || cell.closing || !cell.ready)
-                continue;
-            cell.inflight = true;
-            cell.inflightAt = Date.now();
-            _activeGrabs++;
-            cell.startCapture();
-        }
-    }
-
-    function enqueue(cell: Item): void {
-        if (!cell || cell.queued || cell.inflight || cell.closing)
-            return;
-        cell.queued = true;
-        _queue.push(cell);
-        pump();
-    }
-
-    function dequeue(cell: Item): void {
-        const idx = _queue.indexOf(cell);
-        if (idx >= 0)
-            _queue.splice(idx, 1);
-        cell.queued = false;
-    }
-
-    function releaseSlot(cell: Item): void {
-        if (!cell.inflight)
-            return;
-        cell.inflight = false;
-        _activeGrabs = Math.max(0, _activeGrabs - 1);
-        pump();
-    }
-
     Timer {
         id: settle
 
@@ -119,6 +119,7 @@ Item {
 
     Repeater {
         id: repeater
+
         // One LiveCaptures per screen: only capture windows whose workspace is
         // on this screen's monitor (captureFor falls back across screens for
         // cross-monitor drag clones, so nothing is lost by filtering here).
@@ -143,18 +144,14 @@ Item {
             // so thumbSize and sized can never disagree (stale 1x1 grab)
             readonly property size thumbSize: {
                 const s = modelData?.lastIpcObject.size;
-                return s?.[0] > 0 && s?.[1] > 0
-                    ? Qt.size(Math.max(1, Math.round(s[0] * 0.25)), Math.max(1, Math.round(s[1] * 0.25)))
-                    : Qt.size(0, 0);
+                return s?.[0] > 0 && s?.[1] > 0 ? Qt.size(Math.max(1, Math.round(s[0] * 0.25)), Math.max(1, Math.round(s[1] * 0.25))) : Qt.size(0, 0);
             }
             // Size the capture view and grabToImage from the actual buffer dimensions
             // (view.sourceSize), falling back to thumbSize — avoids baking transparent
             // letterbox bars when lastIpcObject.size lags behind Hyprland's layout.
             readonly property size grabSize: {
                 const s = view.sourceSize;
-                return s && s.width > 0 && s.height > 0
-                    ? Qt.size(Math.max(1, Math.round(s.width * 0.25)), Math.max(1, Math.round(s.height * 0.25)))
-                    : thumbSize;
+                return s && s.width > 0 && s.height > 0 ? Qt.size(Math.max(1, Math.round(s.width * 0.25)), Math.max(1, Math.round(s.height * 0.25))) : thumbSize;
             }
             readonly property string normAddress: String(modelData?.address ?? "").replace(/^0x/, "").toLowerCase()
             // Null while this window is being closed
@@ -238,7 +235,8 @@ Item {
                 MissionControlState.removeCapture(key, cell);
             }
 
-            onReadyChanged: if (ready) refresh()
+            onReadyChanged: if (ready)
+                refresh()
 
             Connections {
                 function onIsOpenChanged(): void {

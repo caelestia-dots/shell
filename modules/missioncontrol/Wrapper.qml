@@ -61,16 +61,16 @@ Item {
         active: root.shouldBeActive || root.visible
         opacity: root.shouldBeActive ? 1 : 0
 
+        sourceComponent: Content {
+            screen: root.screen
+            screenState: root.screenState
+        }
+
         Behavior on opacity {
             NumberAnimation {
                 duration: Math.max(180, Tokens.anim.durations.normal)
                 easing.type: Easing.OutCubic
             }
-        }
-
-        sourceComponent: Content {
-            screen: root.screen
-            screenState: root.screenState
         }
     }
 }

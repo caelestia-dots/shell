@@ -27,23 +27,31 @@ Item {
             opacity: MissionControlState.shiftHeld ? 0.95 : 0.7
         }
 
-        HintText { text: "·" }
+        HintText {
+            text: "·"
+        }
 
         KeyChip {
             key: "Super"
             held: MissionControlState.closeComboHeld
         }
 
-        HintText { text: "+" }
+        HintText {
+            text: "+"
+        }
 
         KeyChip {
             key: "Backspace"
             held: MissionControlState.closeComboHeld
         }
 
-        HintText { text: Tr.tr("to close the current workspace") }
+        HintText {
+            text: Tr.tr("to close the current workspace")
+        }
 
-        HintText { text: Tr.tr("·  3-finger swipe right for new") }
+        HintText {
+            text: Tr.tr("·  3-finger swipe right for new")
+        }
     }
 
     component KeyChip: Rectangle {
@@ -62,11 +70,15 @@ Item {
         border.color: held ? Colours.palette.primary : Colours.palette.outlineVariant
 
         Behavior on color {
-            CAnim { duration: chip.fadeDuration }
+            CAnim {
+                duration: chip.fadeDuration
+            }
         }
 
         Behavior on border.color {
-            CAnim { duration: chip.fadeDuration }
+            CAnim {
+                duration: chip.fadeDuration
+            }
         }
 
         StyledText {
@@ -78,7 +90,9 @@ Item {
             color: chip.held ? Colours.palette.primary : Colours.palette.onSurfaceVariant
 
             Behavior on color {
-                CAnim { duration: chip.fadeDuration }
+                CAnim {
+                    duration: chip.fadeDuration
+                }
             }
         }
     }

@@ -77,8 +77,7 @@ Item {
             const rectW = workW * scale;
             const rectH = workH * scale;
             if (ipc.floating) {
-                return Qt.rect(rectX + (ipc.at[0] - workX) * scale, rectY + (ipc.at[1] - workY) * scale,
-                    Math.max(0, ipc.size[0] * scale), Math.max(0, ipc.size[1] * scale));
+                return Qt.rect(rectX + (ipc.at[0] - workX) * scale, rectY + (ipc.at[1] - workY) * scale, Math.max(0, ipc.size[0] * scale), Math.max(0, ipc.size[1] * scale));
             }
             // Tiled: bounding box of this workspace's tiled windows as
             // currently reported, mapped onto the fixed rect
@@ -104,8 +103,7 @@ Item {
             const bboxH = maxY - minY;
             const sx = rectW / bboxW;
             const sy = rectH / bboxH;
-            return Qt.rect(rectX + (ipc.at[0] - minX) * sx, rectY + (ipc.at[1] - minY) * sy,
-                Math.max(0, ipc.size[0] * sx), Math.max(0, ipc.size[1] * sy));
+            return Qt.rect(rectX + (ipc.at[0] - minX) * sx, rectY + (ipc.at[1] - minY) * sy, Math.max(0, ipc.size[0] * sx), Math.max(0, ipc.size[1] * sy));
         }
         backdrop: root.hostCard ? root.hostCard.blurredBackdrop : null
         backdropRect: Qt.rect(x, y, width, height)
@@ -169,15 +167,7 @@ Item {
                 const p = mapToItem(null, e.x, e.y);
                 if (!dragging && Math.hypot(p.x - start.x, p.y - start.y) > drag.threshold) {
                     dragging = true;
-                    MissionDrag.beginInternalDrag(
-                        thumb.modelData,
-                        thumb.wsAddr,
-                        "strip",
-                        root.screen,
-                        p,
-                        Qt.size(thumb.width, thumb.height),
-                        grab
-                    );
+                    MissionDrag.beginInternalDrag(thumb.modelData, thumb.wsAddr, "strip", root.screen, p, Qt.size(thumb.width, thumb.height), grab);
                 }
                 if (dragging)
                     MissionDrag.updateInternalDrag(root.screen, p);

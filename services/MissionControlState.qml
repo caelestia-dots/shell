@@ -59,6 +59,9 @@ Singleton {
     property var _captures: ({})
     property int _captureRevision
 
+    property int _savedGapsIn: -1
+    property int _savedNoWarps: -1
+
     function captureFor(screen: ShellScreen, toplevel: HyprlandToplevel, pool: string): Item {
         void _captureRevision;
         if (!screen || !toplevel)
@@ -88,7 +91,6 @@ Singleton {
         _captureRevision++;
     }
 
-
     // Shared scaled-rect layout helper for both small cards and fullscreen preview stage
     function scaledRect(ipc: var, screen: ShellScreen, containerW: real, containerH: real): rect {
         if (!ipc?.at || !ipc?.size || !screen || screen.width <= 0 || screen.height <= 0 || containerW <= 0 || containerH <= 0)
@@ -96,12 +98,7 @@ Singleton {
         const scale = Math.min(containerW / screen.width, containerH / screen.height);
         const offsetX = (containerW - screen.width * scale) / 2;
         const offsetY = (containerH - screen.height * scale) / 2;
-        return Qt.rect(
-            offsetX + (ipc.at[0] - screen.x) * scale,
-            offsetY + (ipc.at[1] - screen.y) * scale,
-            ipc.size[0] * scale,
-            ipc.size[1] * scale
-        );
+        return Qt.rect(offsetX + (ipc.at[0] - screen.x) * scale, offsetY + (ipc.at[1] - screen.y) * scale, ipc.size[0] * scale, ipc.size[1] * scale);
     }
 
     function focusWindowAndClose(address: string, state: ScreenState): void {
@@ -142,9 +139,6 @@ Singleton {
         else
             Quickshell.execDetached(["rm", "-f", openFlagPath]);
     }
-
-    property int _savedGapsIn: -1
-    property int _savedNoWarps: -1
 
     function _syncGaps(open: bool): void {
         if (open) {

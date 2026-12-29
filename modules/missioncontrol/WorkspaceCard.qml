@@ -92,12 +92,7 @@ Column {
                 const pRoot = mapToItem(root.strip, e.x, e.y);
                 if (!dragging && Math.hypot(pWin.x - startWin.x, pWin.y - startWin.y) > drag.threshold) {
                     dragging = true;
-                    WorkspaceReorder.beginWsReorder(
-                        root.modelData,
-                        root.screen,
-                        pWin,
-                        Qt.size(area.width, area.height)
-                    );
+                    WorkspaceReorder.beginWsReorder(root.modelData, root.screen, pWin, Qt.size(area.width, area.height));
                 }
                 if (dragging) {
                     const hitCard = root.strip.cardItemAt(pRoot.x, pRoot.y);

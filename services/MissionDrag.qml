@@ -37,6 +37,12 @@ Singleton {
     // Real Hyprland window currently dimmed to 40% opacity during a drag
     property string _dimmedAddress: ""
 
+    // Registered card and stage hit-testers per screen name: fn(globalX, globalY) -> wsId string
+    property var _hitTesters: ({
+            card: {},
+            stage: {}
+        })
+
     function _setDimmed(address: string, opacity: real): void {
         const clean = String(address ?? "").replace(/^0x/, "");
         if (!clean) {
@@ -52,12 +58,6 @@ Singleton {
         Hypr.dispatch(`hl.dsp.window.set_prop({ window = "address:0x${clean}", prop = "opacity", value = "${val} ${val}" })`);
         _dimmedAddress = clean;
     }
-
-    // Registered card and stage hit-testers per screen name: fn(globalX, globalY) -> wsId string
-    property var _hitTesters: ({
-        card: {},
-        stage: {}
-    })
 
     // kind is "card" or "stage"
     function registerHitTester(kind: string, screenName: string, fn: var): void {
@@ -118,11 +118,7 @@ Singleton {
 
     // Pill hover dwell (external SUPER + drag)
     function updatePillHover(screen: ShellScreen, screenState: ScreenState, inside: bool): void {
-        const eligible = GlobalConfig.missionControl.enabled
-            && GlobalConfig.missionControl.onDrag
-            && WindowDrag.active
-            && WindowDrag.address !== ""
-            && !cloneMorphed;
+        const eligible = GlobalConfig.missionControl.enabled && GlobalConfig.missionControl.onDrag && WindowDrag.active && WindowDrag.address !== "" && !cloneMorphed;
 
         if (!inside || !eligible) {
             pillDwellTimer.stop();
@@ -145,10 +141,7 @@ Singleton {
         root.draggedAddress = addr;
         root.draggedToplevel = tl;
         root.dragOriginWs = String(WindowDrag.originWs ?? "");
-        root.dragInitialSize = Qt.size(
-            Math.max(1, WindowDrag.winWidth || tl?.lastIpcObject?.size?.[0] || 0),
-            Math.max(1, WindowDrag.winHeight || tl?.lastIpcObject?.size?.[1] || 0)
-        );
+        root.dragInitialSize = Qt.size(Math.max(1, WindowDrag.winWidth || tl?.lastIpcObject?.size?.[0] || 0), Math.max(1, WindowDrag.winHeight || tl?.lastIpcObject?.size?.[1] || 0));
         root.dragActive = true;
         root.cloneMorphed = true;
         root._setDimmed(addr, 0.0);
@@ -299,6 +292,8 @@ Singleton {
         stagePreviewTimer.restart();
     }
 
+    Component.onDestruction: _setDimmed("", 1.0)
+
     Timer {
         id: stagePreviewTimer
 
@@ -346,8 +341,6 @@ Singleton {
                 Hypr.dispatch(`hl.dsp.focus({ window = "address:0x${address}" })`);
         }
     }
-
-    Component.onDestruction: _setDimmed("", 1.0)
 
     Connections {
         // Real physical LMB release reported by Hyprland (survives releaseAllMouseButtons on workspace switch)

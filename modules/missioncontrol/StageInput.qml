@@ -89,10 +89,7 @@ MouseArea {
             winSize = Qt.size(ipc.size[0], ipc.size[1]);
             const gx = root.screen.x + root.x + mouse.x;
             const gy = root.screen.y + root.y + mouse.y;
-            grab = Qt.point(
-                Math.max(0, Math.min(1, (gx - ipc.at[0]) / Math.max(1, ipc.size[0]))),
-                Math.max(0, Math.min(1, (gy - ipc.at[1]) / Math.max(1, ipc.size[1])))
-            );
+            grab = Qt.point(Math.max(0, Math.min(1, (gx - ipc.at[0]) / Math.max(1, ipc.size[0]))), Math.max(0, Math.min(1, (gy - ipc.at[1]) / Math.max(1, ipc.size[1]))));
         } else {
             winSize = Qt.size(0, 0);
             grab = Qt.point(0.5, 0.5);

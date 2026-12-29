@@ -19,15 +19,10 @@ Item {
     // Floating window clone state
     readonly property bool isExternalMorph: MissionDrag.dragSource === "external" && MissionDrag.cloneMorphed
     readonly property bool isInternalDrag: MissionDrag.dragSource === "strip" || MissionDrag.dragSource === "stage"
-    readonly property bool showClone: MissionControlState.activeScreen === screen
-        && MissionDrag.draggedToplevel !== null
-        && (isExternalMorph || isInternalDrag)
+    readonly property bool showClone: MissionControlState.activeScreen === screen && MissionDrag.draggedToplevel !== null && (isExternalMorph || isInternalDrag)
 
     // Floating workspace reorder card state
-    readonly property bool showWsCard: WorkspaceReorder.dragWsFrom !== ""
-        && WorkspaceReorder.dragWsScreen === screen.name
-        && WorkspaceReorder.dragWsSize.width > 0
-        && WorkspaceReorder.dragWsSize.height > 0
+    readonly property bool showWsCard: WorkspaceReorder.dragWsFrom !== "" && WorkspaceReorder.dragWsScreen === screen.name && WorkspaceReorder.dragWsSize.width > 0 && WorkspaceReorder.dragWsSize.height > 0
 
     readonly property real cloneScale: 1.294 // +15% then +12.5%
     readonly property real maxCloneH: Math.max(1, stripHeight * 0.68 * cloneScale)

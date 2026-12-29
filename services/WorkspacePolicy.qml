@@ -41,11 +41,16 @@ Singleton {
             if (w.id === next)
                 continue;
             for (const addr of w.wins)
-                ops.push({ move: addr, to: next });
+                ops.push({
+                    move: addr,
+                    to: next
+                });
             // A workspace on screen is followed at once, otherwise its emptied
             // number stays on that monitor and could swallow a later move
             if (shown.includes(w.id)) {
-                ops.push({ focus: next });
+                ops.push({
+                    focus: next
+                });
                 switched = true;
             }
             if (w.id === focused)
@@ -54,25 +59,22 @@ Singleton {
 
         // Put focus back where it was
         if (switched)
-            ops.push({ focus: focusedTo || focused });
+            ops.push({
+                focus: focusedTo || focused
+            });
         return ops;
     }
 
     function _snapshot(): var {
         const tops = Array.from(Hypr.toplevels?.values ?? []);
         return {
-            wss: Array.from(Hypr.workspaces?.values ?? [])
-                .filter(w => Number(w?.address) > 0 && !Hypr.isSpecialWorkspace(w))
-                .map(w => ({
-                    id: Number(w.address),
-                    mon: String(w.monitor?.name ?? ""),
-                    persistent: w.lastIpcObject?.ispersistent === true,
-                    wins: tops.filter(t => t.workspace?.address === w.address)
-                        .map(t => String(t.address).replace(/^0x/, ""))
-                })),
-            shown: Array.from(Hypr.monitors?.values ?? [])
-                .filter(m => WorkspaceGroups.monitorOnline(m))
-                .map(m => Number(m.activeWorkspace?.address ?? 0)),
+            wss: Array.from(Hypr.workspaces?.values ?? []).filter(w => Number(w?.address) > 0 && !Hypr.isSpecialWorkspace(w)).map(w => ({
+                        id: Number(w.address),
+                        mon: String(w.monitor?.name ?? ""),
+                        persistent: w.lastIpcObject?.ispersistent === true,
+                        wins: tops.filter(t => t.workspace?.address === w.address).map(t => String(t.address).replace(/^0x/, ""))
+                    })),
+            shown: Array.from(Hypr.monitors?.values ?? []).filter(m => WorkspaceGroups.monitorOnline(m)).map(m => Number(m.activeWorkspace?.address ?? 0)),
             focused: Number(Hypr.focusedMonitor?.activeWorkspace?.address ?? 0)
         };
     }

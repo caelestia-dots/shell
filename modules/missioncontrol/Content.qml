@@ -172,24 +172,6 @@ Item {
         }
     }
 
-    focus: screenState.missionControl
-
-    Keys.onPressed: event => {
-        if (event.key === Qt.Key_Shift) {
-            MissionControlState.setQmlShift(true);
-        } else if (event.key === Qt.Key_Escape) {
-            if (MissionDrag.dragActive && MissionDrag.dragSource !== "external")
-                MissionDrag.cancelInternalDrag();
-            else
-                root.screenState.missionControl = false;
-        }
-    }
-
-    Keys.onReleased: event => {
-        if (event.key === Qt.Key_Shift)
-            MissionControlState.setQmlShift(false);
-    }
-
     function revealScrollFor(card: var, baseScroll: real, maxScroll: real): real {
         if (!card)
             return Math.max(0, Math.min(maxScroll, baseScroll));
@@ -212,6 +194,24 @@ Item {
             followAnim.to = target;
             followAnim.start();
         }
+    }
+
+    focus: screenState.missionControl
+
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Shift) {
+            MissionControlState.setQmlShift(true);
+        } else if (event.key === Qt.Key_Escape) {
+            if (MissionDrag.dragActive && MissionDrag.dragSource !== "external")
+                MissionDrag.cancelInternalDrag();
+            else
+                root.screenState.missionControl = false;
+        }
+    }
+
+    Keys.onReleased: event => {
+        if (event.key === Qt.Key_Shift)
+            MissionControlState.setQmlShift(false);
     }
 
     // Only lean the strip toward NewWorkspaceCard once within one workspace of it;
@@ -246,10 +246,10 @@ Item {
         Hyprland.refreshWorkspaces();
         Hyprland.refreshToplevels();
         MissionDrag.registerHitTester("card", screen.name, (gx, gy) => {
-                if (!root.visible || !root.screenState.missionControl)
-                    return "";
-                return root.cardAt(gx - root.screen.x, gy - root.screen.y);
-            });
+            if (!root.visible || !root.screenState.missionControl)
+                return "";
+            return root.cardAt(gx - root.screen.x, gy - root.screen.y);
+        });
     }
 
     Component.onDestruction: {
@@ -327,6 +327,19 @@ Item {
         interactive: contentWidth > width && WorkspaceReorder.dragWsFrom === ""
         clip: true
 
+        onContentWidthChanged: Qt.callLater(root.followActive)
+        onWidthChanged: Qt.callLater(root.followActive)
+        onMovementStarted: followAnim.stop() // the user's scroll wins
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: hintBar.top
+        anchors.leftMargin: Tokens.padding.medium
+        anchors.rightMargin: Tokens.padding.medium
+        anchors.topMargin: Tokens.padding.medium
+        anchors.bottomMargin: Tokens.spacing.extraSmall
+
         layer.enabled: root.screenState.missionControl && overflowing
         layer.effect: Mask {
             maskSource: stripFadeMask
@@ -373,19 +386,6 @@ Item {
                 type: Anim.SlowEffects
             }
         }
-
-        onContentWidthChanged: Qt.callLater(root.followActive)
-        onWidthChanged: Qt.callLater(root.followActive)
-        onMovementStarted: followAnim.stop() // the user's scroll wins
-
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: hintBar.top
-        anchors.leftMargin: Tokens.padding.medium
-        anchors.rightMargin: Tokens.padding.medium
-        anchors.topMargin: Tokens.padding.medium
-        anchors.bottomMargin: Tokens.spacing.extraSmall
 
         Item {
             id: groupItem

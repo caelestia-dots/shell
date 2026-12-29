@@ -49,14 +49,8 @@ Singleton {
         const toWs = Hypr.workspaceByAddress(toKey);
         if (!fromWs || !toWs || !fromWs.monitor || !toWs.monitor || fromWs.monitor.name !== toWs.monitor.name)
             return;
-        const fromWins = Hypr.toplevels.values
-            .filter(t => t.workspace?.address === fromKey)
-            .map(t => String(t.address).replace(/^0x/, ""))
-            .filter(Boolean);
-        const toWins = Hypr.toplevels.values
-            .filter(t => t.workspace?.address === toKey)
-            .map(t => String(t.address).replace(/^0x/, ""))
-            .filter(Boolean);
+        const fromWins = Hypr.toplevels.values.filter(t => t.workspace?.address === fromKey).map(t => String(t.address).replace(/^0x/, "")).filter(Boolean);
+        const toWins = Hypr.toplevels.values.filter(t => t.workspace?.address === toKey).map(t => String(t.address).replace(/^0x/, "")).filter(Boolean);
 
         if (fromWins.length === 0)
             return;
