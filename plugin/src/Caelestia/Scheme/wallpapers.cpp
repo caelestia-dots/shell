@@ -1,15 +1,21 @@
 #include "wallpapers.hpp"
 
+#include <qfileinfo.h>
+#include <qloggingcategory.h>
 #include <qrandom.h>
 
 #include <caelestia/config/config.hpp>
 #include <caelestia/wallpaper/wallpaper.hpp>
+
+#include <exception>
 
 #include "config/libconfig.hpp"
 
 namespace caelestia::shell::scheme {
 
 namespace {
+
+Q_LOGGING_CATEGORY(lcWallpapers, "caelestia.scheme.wallpapers", QtInfoMsg)
 
 QString wallpaperDir() {
     return config::LibConfig::instance()->wallpapersDir();
@@ -74,14 +80,21 @@ void Wallpapers::commit() {
     if (m_committed)
         return;
 
-    wallpaper::set(m_current, ::caelestia::config::Config::instance().scheme().smart()).then(this, [this] {
-        applyState(m_current, true);
-    });
+    const auto path = QFileInfo(m_current).absoluteFilePath();
+    wallpaper::set(path, ::caelestia::config::Config::instance().scheme().smart())
+        .onFailed(this, [](const std::exception& e) {
+            qCWarning(lcWallpapers) << "Failed to set wallpaper:" << e.what();
+        });
+
+    // set() writes the path synchronously, before applying the theme.
+    bool ok = false;
+    if (wallpaper::currentWallpaper(&ok) == path && ok)
+        applyState(path, true);
 }
 
 void Wallpapers::reset() {
     if (!m_committed)
-        loadState();
+        applyState(wallpaper::currentWallpaper(), true);
 }
 
 void Wallpapers::setRandom(bool commit) {
@@ -114,9 +127,9 @@ QString Wallpapers::categoryFor(const models::FileSystemEntry* entry) {
 }
 
 void Wallpapers::loadState() {
-    bool ok = false;
-    const auto path = wallpaper::currentWallpaper(&ok);
-    applyState(ok ? path : wallpaper::defaultWallpaper(), true);
+    const auto path = wallpaper::currentWallpaper();
+    if (path != m_currentCommitted)
+        applyState(path, true);
 }
 
 void Wallpapers::applyState(const QString& path, bool committed) {
