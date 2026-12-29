@@ -165,7 +165,7 @@ The dynamic scheme's light/dark mode and flavour follow the wallpaper unless
 `scheme.smart.mode` or `scheme.smart.flavour` is set to `false` in the same file.
 
 To set the wallpaper, you can type `>wallpaper` in the launcher to open the wallpaper switcher.
-To set a wallpaper directly, run `caelestia wallpaper set "/path/to/wallpaper.jpg"`.
+Alternatively, you can use `caelestia wallpaper set <path_to_wallpaper>` to set the wallpaper directly.
 Use `caelestia wallpaper set -h` for more info about this command.
 
 ## Updating
