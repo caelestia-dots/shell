@@ -115,10 +115,10 @@ Singleton {
         return g ? g.workspaces.indexOf(String(wsId)) + 1 : 0;
     }
 
-    // Display label for a workspace: its per-monitor ordinal under gapless
+    // Display label for a workspace: its per-monitor ordinal under sequential
     // numbering, its real ID under vanilla numbering.
     function labelFor(wsId: string): string {
-        if (!GlobalConfig.missionControl.dynamicWorkspaces)
+        if (!GlobalConfig.missionControl.sequentialNumbering)
             return String(wsId);
         const ordinal = ordinalFor(wsId);
         return ordinal > 0 ? String(ordinal) : String(wsId);

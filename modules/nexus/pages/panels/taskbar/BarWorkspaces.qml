@@ -24,6 +24,13 @@ PageBase {
 
         ToggleRow {
             first: true
+            text: Tr.tr("Sequential numbering")
+            subtext: Tr.tr("Number workspaces 1, 2, 3 by position instead of showing their real IDs")
+            checked: GlobalConfig.missionControl.sequentialNumbering
+            onToggled: GlobalConfig.missionControl.sequentialNumbering = checked
+        }
+
+        ToggleRow {
             last: true
             text: Tr.tr("Auto Compaction")
             subtext: Tr.tr("Automatically delete gaps between workspaces. Off: emptied workspaces are kept")

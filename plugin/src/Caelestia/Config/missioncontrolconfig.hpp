@@ -14,6 +14,7 @@ class MissionControlConfig : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, followWindow, false)
     CONFIG_PROPERTY(bool, showHints, true)
     CONFIG_PROPERTY(bool, dynamicWorkspaces, true)
+    CONFIG_PROPERTY(bool, sequentialNumbering, true)
 };
 
 } // namespace caelestia::shell::config
