@@ -1028,7 +1028,7 @@ Set a wallpaper via `>wallpaper` in the launcher or `caelestia wallpaper set`, a
 `>scheme` in the launcher or `caelestia scheme set`, e.g.:
 
 ```sh
-caelestia wallpaper set "$HOME/Pictures/Wallpapers/example.jpg"
+caelestia wallpaper set <path_to_wallpaper>
 caelestia scheme set -n dynamic
 ```
 
