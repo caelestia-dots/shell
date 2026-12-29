@@ -14,11 +14,14 @@ import qs.components.containers
 import qs.components.effects
 import qs.services
 import qs.modules.bar
+import qs.modules.missioncontrol as MissionControl
 
 StyledWindow {
     id: root
 
     readonly property alias bar: bar
+    readonly property alias panels: panels
+    property MissionControl.Stage mcStage // Lives on the surface below (BackdropWindow)
     readonly property alias interactionWrapper: interactions
     readonly property alias panelBlobs: blobs
 
@@ -58,14 +61,16 @@ StyledWindow {
         screenState.session = false;
         screenState.dashboard = false;
         panels.popouts.close();
+        screenState.missionControl = false;
     }
 
     name: "drawers"
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
-    WlrLayershell.keyboardFocus: screenState.launcher || screenState.session ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.layer: (screenState.missionControl || panels.missionControl.stageProgress > 0) || (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
+    WlrLayershell.keyboardFocus: screenState.launcher || screenState.session || (screenState.missionControl && !WindowDrag.active) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-    mask: hasFullscreen ? emptyRegion : regions
+    // A null mask takes input everywhere, so the preview stage is clickable
+    mask: hasFullscreen ? emptyRegion : screenState.missionControl && GlobalConfig.missionControl.enabled ? null : regions
 
     anchors.top: true
     anchors.bottom: true
@@ -110,6 +115,8 @@ StyledWindow {
         active: {
             const s = root.screenState;
             const conf = root.contentItem.Config;
+            if (s.missionControl && !WindowDrag.active)
+                return true;
             if ((s.launcher && conf.launcher.enabled) || (s.session && conf.session.enabled) || (s.sidebar && conf.sidebar.enabled))
                 return true;
             if (!conf.dashboard.showOnHover && s.dashboard && conf.dashboard.enabled)
@@ -124,8 +131,63 @@ StyledWindow {
             root.screenState.session = false;
             root.screenState.sidebar = false;
             root.screenState.dashboard = false;
+            root.screenState.missionControl = false;
             panels.popouts.hasCurrent = false;
             bar.closeTray();
+        }
+    }
+
+    // Type to search: keys typed in Mission Control open the launcher with that text
+    Item {
+        id: typeCatcher
+
+        Keys.onEscapePressed: event => {
+            if (MissionDrag.dragActive && MissionDrag.dragSource !== "external") {
+                MissionDrag.cancelInternalDrag();
+                event.accepted = true;
+                return;
+            }
+            event.accepted = root.screenState.missionControl;
+            root.screenState.missionControl = false;
+        }
+
+        Keys.onPressed: event => {
+            if (!root.screenState.missionControl || !GlobalConfig.missionControl.typeToSearch || !Config.launcher.enabled)
+                return;
+            if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+                return;
+            const c = event.text;
+            if (c.length !== 1 || c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 || (!root.screenState.launcherQuery && !root.screenState.launcher && c === " "))
+                return;
+            root.screenState.launcher = true;
+            root.screenState.launcherQuery += c;
+            event.accepted = true;
+        }
+
+        Connections {
+            function onMissionControlChanged(): void {
+                if (root.screenState.missionControl)
+                    typeCatcher.forceActiveFocus();
+                else
+                    root.screenState.launcherQuery = "";
+            }
+
+            function onLauncherChanged(): void {
+                if (!root.screenState.launcher) {
+                    root.screenState.launcherQuery = "";
+                    if (root.screenState.missionControl)
+                        typeCatcher.forceActiveFocus();
+                }
+            }
+
+            target: root.screenState
+        }
+    }
+
+    Loader {
+        active: panels.missionControl.stageProgress > 0
+        sourceComponent: MissionControl.LiveCaptures {
+            screen: root.screen
         }
     }
 
@@ -177,6 +239,17 @@ StyledWindow {
         borderThickness: root.borderLayoutThickness
         fullscreen: root.hasFullscreen
 
+        MissionControl.StageInput {
+            // qmllint disable incompatible-type
+            stage: root.mcStage
+            // qmllint enable incompatible-type
+            x: root.mcStage?.x ?? 0
+            y: root.mcStage?.y ?? 0
+            width: root.mcStage?.width ?? 0
+            height: root.mcStage?.height ?? 0
+            visible: root.screenState.missionControl && root.mcStage !== null
+        }
+
         Panels {
             id: panels
 
@@ -191,6 +264,9 @@ StyledWindow {
 
             dashboard.transform: Matrix4x4 {
                 matrix: blobs.dashboard.deformMatrix
+            }
+            missionControl.transform: Matrix4x4 {
+                matrix: blobs.missionControl.deformMatrix
             }
             launcher.transform: Matrix4x4 {
                 matrix: blobs.launcher.deformMatrix
@@ -227,6 +303,12 @@ StyledWindow {
 
             fullscreen: root.hasFullscreen
         }
+    }
+
+    MissionControl.DragOverlay {
+        screen: root.screen
+        stripHeight: panels.missionControl.implicitHeight
+        enabled: false
     }
 
     InvertedCorners {

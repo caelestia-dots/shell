@@ -11,6 +11,10 @@ PersistentProperties {
     property bool dashboard
     property bool utilities
     property bool sidebar
+    property bool missionControl
+
+    // Text typed before the launcher's search box existed
+    property string launcherQuery
 
     // Dashboard state
     property int dashboardTab

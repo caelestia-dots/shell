@@ -17,6 +17,39 @@ Scope {
     // qmllint disable unresolved-type
     CustomShortcut {
         // qmllint enable unresolved-type
+        name: "missionControl"
+        description: "Toggle Mission Control"
+        onPressed: {
+            if (ShellState.openMissionControlState()) {
+                ShellState.closeMissionControl();
+                return;
+            }
+            if (root.hasFullscreen || !GlobalConfig.missionControl.enabled)
+                return;
+            const active = ShellState.forActive();
+            if (active)
+                active.missionControl = true;
+        }
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "mcCloseWs"
+        description: "Close the focused workspace from Mission Control"
+        onPressed: {
+            const state = MissionControlState.activeState;
+            if (!MissionControlState.isOpen || !state)
+                return;
+            MissionControlState.closeComboHeld = true;
+            WorkspaceCloser.closeWorkspace(Hypr.monitorFor(state.modelData), state);
+        }
+        onReleased: MissionControlState.closeComboHeld = false
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
         name: "nexus"
         description: "Open nexus"
         onPressed: WindowFactory.create()
@@ -115,6 +148,19 @@ Scope {
     InternalIpc.Handler {
         function toggle(drawer: string): void {
             if (list().split("\n").includes(drawer)) {
+                if (drawer === "missionControl") {
+                    // Toggle the open overview regardless of which screen currently has focus
+                    if (ShellState.openMissionControlState()) {
+                        ShellState.closeMissionControl();
+                        return;
+                    }
+                    if (root.hasFullscreen || !GlobalConfig.missionControl.enabled)
+                        return;
+                    const active = ShellState.forActive();
+                    if (active)
+                        active.missionControl = true;
+                    return;
+                }
                 if (root.hasFullscreen && ["launcher", "session", "dashboard"].includes(drawer))
                     return;
                 const screenState = ShellState.forActive();
@@ -137,6 +183,26 @@ Scope {
         }
 
         target: "drawers"
+    }
+
+    InternalIpc.Handler {
+        function open(): void {
+            if (root.hasFullscreen || !GlobalConfig.missionControl.enabled)
+                return;
+            const s = ShellState.openMissionControlState() ?? ShellState.forActive();
+            if (s)
+                s.missionControl = true;
+        }
+
+        function close(): void {
+            ShellState.closeMissionControl();
+        }
+
+        function setShift(side: string, down: bool): void {
+            MissionControlState.setShift(side, down);
+        }
+
+        target: "missionControl"
     }
 
     InternalIpc.Handler {

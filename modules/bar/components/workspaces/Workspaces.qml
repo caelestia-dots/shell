@@ -16,6 +16,10 @@ ClipRect {
 
     required property ShellScreen screen
     required property bool fullscreen
+    required property ScreenState screenState
+
+    readonly property real arrowSize: Tokens.sizes.bar.innerWidth - Tokens.padding.small
+    readonly property real arrowSpace: GlobalConfig.missionControl.enabled ? arrowSize + Tokens.spacing.extraSmall : 0
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     readonly property bool onSpecial: !!Hypr.specialWorkspaceFor(monitor)
@@ -23,23 +27,10 @@ ClipRect {
     readonly property int activeWsIdx: activeWsAddress ? workspaceIndex(activeWsAddress) : -1
     readonly property int shown: Math.max(1, Config.bar.workspaces.shown)
 
+    readonly property var allAddresses: WorkspaceGroups.displayedWorkspaces(root.monitor)
     readonly property var wsAddresses: {
-        if (Config.bar.workspaces.showUnoccupied)
-            return Array.from({
-                length: shown
-            }, (_, i) => String(i + 1));
-
-        const allMonitors = !Config.bar.workspaces.perMonitor;
-        const ignoredTags = GlobalConfig.bar.workspaces.ignoredTags;
-        const workspaces = Hypr.workspaces.values.filter(w => Number.isInteger(Number(w.address)) && (allMonitors || w.monitor === root.monitor) && (w.address === activeWsAddress || w.toplevels.values.some(t => !Hypr.isToplevelIgnored(t, ignoredTags))));
-        const currentIdx = workspaces.findIndex(w => w.address === activeWsAddress);
-        if (currentIdx < 0)
-            return [];
-
-        const end = CUtils.clamp(currentIdx + 1, Math.min(shown, workspaces.length), workspaces.length);
-        const start = Math.max(0, end - shown);
-
-        return workspaces.slice(start, end).map(w => w.address);
+        const start = Math.floor(Math.max(0, allAddresses.indexOf(activeWsAddress)) / shown) * shown;
+        return allAddresses.slice(start, start + shown);
     }
 
     readonly property var workspaces: {
@@ -47,34 +38,27 @@ ClipRect {
         return wsAddresses.map(ws => workspaces.itemAtIndex(workspaceIndex(ws)));
     }
 
-    // Only relevant for when showUnoccupied is true
-    readonly property int groupOffset: {
-        if (!Config.bar.workspaces.showUnoccupied)
-            return 0;
-        return Math.floor((Math.max(1, Number(activeWsAddress) || 0) - 1) / shown) * shown;
-    }
-
     property real blur: onSpecial ? 1 : 0
 
     function workspaceIndex(ws: string): int {
-        if (!Config.bar.workspaces.showUnoccupied)
-            return wsAddresses.indexOf(ws);
-
-        const number = Number(ws);
-        if (!Number.isInteger(number))
-            return -1;
-
-        let index = number - 1;
-        while (index < 0)
-            index += shown;
-        return index % shown;
+        return wsAddresses.indexOf(ws);
     }
 
     implicitWidth: Tokens.sizes.bar.innerWidth
-    implicitHeight: workspaces.layoutHeight + workspaces.anchors.margins * 2
+    implicitHeight: workspaces.layoutHeight + workspaces.anchors.margins * 2 + arrowSpace
 
     color: Colours.tPalette.surfaceContainer
     radius: Tokens.rounding.full
+
+    onVisibleChanged: {
+        if (!visible)
+            MissionDrag.updatePillHover(root.screen, root.screenState, false);
+    }
+
+    onFullscreenChanged: {
+        if (fullscreen)
+            MissionDrag.updatePillHover(root.screen, root.screenState, false);
+    }
 
     Item {
         anchors.fill: parent
@@ -127,8 +111,9 @@ ClipRect {
 
             delegate: Workspace {
                 activeWsAddress: root.activeWsAddress
-                ws: String(Config.bar.workspaces.showUnoccupied ? root.groupOffset + index + 1 : modelData)
+                ws: modelData
                 monitor: root.monitor
+                ordinal: WorkspaceGroups.ordinalFor(String(modelData))
 
                 displayType: Config.bar.workspaces.displayType
                 showWindows: Config.bar.workspaces.showWindows
@@ -243,5 +228,44 @@ ClipRect {
 
     Behavior on implicitHeight {
         Anim {}
+    }
+
+    Item {
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Tokens.padding.extraSmall
+        anchors.horizontalCenter: parent.horizontalCenter
+
+        visible: GlobalConfig.missionControl.enabled && !root.fullscreen
+        implicitWidth: root.arrowSize
+        implicitHeight: root.arrowSize
+
+        StateLayer {
+            radius: Tokens.rounding.full
+            onClicked: root.screenState.missionControl = !root.screenState.missionControl
+        }
+
+        MaterialIcon {
+            anchors.centerIn: parent
+            text: "chevron_right"
+            color: Colours.palette.onSurface
+            rotation: root.screenState.missionControl ? 180 : 0
+
+            Behavior on rotation {
+                Anim {}
+            }
+        }
+    }
+
+    Connections {
+        function onMoved(): void {
+            if (!root.visible || root.fullscreen) {
+                MissionDrag.updatePillHover(root.screen, root.screenState, false);
+                return;
+            }
+            const p = root.mapFromItem(null, WindowDrag.x - root.screen.x, WindowDrag.y - root.screen.y);
+            MissionDrag.updatePillHover(root.screen, root.screenState, root.contains(p));
+        }
+
+        target: WindowDrag
     }
 }

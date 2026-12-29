@@ -1,0 +1,123 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Widgets
+import Caelestia.Config
+import Caelestia.Scheme
+import qs.services
+import qs.utils
+
+// The one window preview: stage, strip, drag clone and reorder card differ only in size
+ClippingRectangle {
+    id: root
+
+    required property ShellScreen screen
+    property HyprlandToplevel toplevel: null
+    property string pool // Which LiveCaptures to draw from: one per surface
+    property Item backdrop: null
+    property bool frozen // holds the last frame, e.g. while the window is being dragged
+    property rect backdropRect: Qt.rect(root.x, root.y, root.width, root.height)
+
+    readonly property Item source: MissionControlState.captureFor(screen, toplevel, pool)
+    readonly property bool hasContent: source?.view.hasContent ?? false // qmllint disable missing-property
+
+    // A picture that exists when the thumbnail is made shows at once; only later arrivals fade
+    property bool armed
+
+    // Set once a frame has arrived, which is then held while LiveCaptures takes a new capture
+    property bool seen
+
+    onHasContentChanged: {
+        if (hasContent)
+            seen = true;
+    }
+    onToplevelChanged: seen = hasContent
+
+    Component.onCompleted: {
+        seen = seen || hasContent;
+        Qt.callLater(() => root.armed = true);
+    }
+
+    radius: Tokens.rounding.small
+    color: Colours.palette.surfaceContainerHigh
+
+    ShaderEffectSource {
+        id: backdropSource
+
+        anchors.fill: parent
+        visible: root.backdrop !== null
+        live: false
+        sourceItem: root.backdrop
+        sourceRect: root.backdropRect
+
+        onSourceItemChanged: {
+            if (sourceItem)
+                scheduleUpdate();
+        }
+        onSourceRectChanged: {
+            if (sourceItem && root.visible)
+                scheduleUpdate();
+        }
+    }
+
+    // Shell tint behind translucent windows, in with the texture
+    Rectangle {
+        anchors.fill: parent
+        color: Qt.alpha(Colours.palette.surfaceContainerHigh, root.backdrop ? 0.6 : 1)
+        opacity: texture.opacity
+    }
+
+    // Darker tint and icon, out as the texture comes in
+    Item {
+        id: placeholder
+
+        anchors.fill: parent
+        opacity: 1 - texture.opacity
+
+        Rectangle {
+            anchors.fill: parent
+            color: Qt.alpha(Qt.darker(Colours.palette.surfaceContainerHigh, 4), root.backdrop ? 0.6 : 1)
+        }
+
+        IconImage {
+            anchors.centerIn: parent
+            implicitSize: Math.max(1, Math.min(root.width, root.height) / 2)
+            source: Icons.getAppIcon(root.toplevel?.lastIpcObject.class ?? "", "image-missing")
+        }
+    }
+
+    // Live texture on top
+    ShaderEffectSource {
+        id: texture
+
+        anchors.fill: parent
+        sourceItem: root.source?.view ?? null // qmllint disable missing-property
+        live: root.visible && !root.frozen && root.hasContent
+        mipmap: false
+        opacity: 0
+
+        states: State {
+            name: "live"
+            when: root.hasContent || root.seen
+
+            PropertyChanges {
+                texture.opacity: 1
+            }
+        }
+
+        // Only on the way in
+        transitions: Transition {
+            to: "live"
+            enabled: root.armed
+
+            NumberAnimation {
+                target: texture
+                property: "opacity"
+                duration: Tokens.anim.durations.small
+                easing.type: Easing.InOutQuad
+            }
+        }
+    }
+}

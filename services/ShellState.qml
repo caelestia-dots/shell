@@ -28,6 +28,20 @@ Singleton {
         return null;
     }
 
+    // The overview can stay on its original monitor while drag/drop briefly moves
+    // compositor focus, so callers also need the open overview independent of focus.
+    function openMissionControlState(): ScreenState {
+        for (const s of states.instances)
+            if (s.missionControl)
+                return s;
+        return null;
+    }
+
+    function closeMissionControl(): void {
+        for (const s of states.instances)
+            s.missionControl = false;
+    }
+
     function componentsFor(screen: ShellScreen): Components {
         for (const c of components.instances)
             if (c.modelData === screen)

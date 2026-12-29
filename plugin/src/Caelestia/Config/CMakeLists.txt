@@ -19,6 +19,7 @@ qml_module(caelestia-config
         generalconfig.hpp
         launcherconfig.hpp
         lockconfig.hpp
+        missioncontrolconfig.hpp
         nexusconfig.hpp
         notifsconfig.hpp
         osdconfig.hpp

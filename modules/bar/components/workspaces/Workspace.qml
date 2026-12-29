@@ -27,6 +27,7 @@ Item {
     property string activeLabel
     property string occupiedLabel
     property string label
+    property int ordinal: 0
 
     readonly property list<HyprlandToplevel> toplevels: Hypr.toplevelsForWs(ws, GlobalConfig.bar.workspaces.ignoredTags)
     readonly property bool isOccupied: toplevels.length > 0
@@ -128,6 +129,11 @@ Item {
                 const label = root.label;
                 if (label)
                     return label;
+
+                // Workspace identity is the global Hyprland address; the bar shows
+                // each monitor's own local workspace position (1..n), matching MC.
+                if (root.ordinal > 0)
+                    return String(root.ordinal);
 
                 const ws = Hypr.workspaceByAddress(root.ws);
                 const wsName = !ws || Number.isInteger(Number(root.ws)) ? root.ws : Hypr.trimWsName(ws.name)[0];
