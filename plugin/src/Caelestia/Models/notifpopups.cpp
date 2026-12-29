@@ -89,14 +89,13 @@ void NotifPopups::offer(NotifData* notif) {
     });
     m_popups.insert(notif, { .timer = timer });
 
+    if (cfg->expire()) {
+        const auto useFullscreenTimeout = m_fullscreen && !notif->hasCustomTimeout();
+        timer->start(useFullscreenTimeout ? cfg->fullscreenExpireTimeout() : notif->expireTimeout());
+    }
+
     if (m_groups.add(notif))
         emit groupsChanged();
-
-    if (!cfg->expire())
-        return;
-
-    const auto useFullscreenTimeout = m_fullscreen && !notif->hasCustomTimeout();
-    timer->start(useFullscreenTimeout ? cfg->fullscreenExpireTimeout() : notif->expireTimeout());
 }
 
 void NotifPopups::close(NotifData* notif) {
