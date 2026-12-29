@@ -24,13 +24,34 @@ Singleton {
     property point cursorPos: Qt.point(0, 0)
     property string hoverWs: ""
 
-    // Hover-hold workspace preview in the Stage while dragging a window
+    // Hover-hold workspace preview state while dragging a window
     property string stagePreviewWs: ""
     property string _pendingStageWs: ""
+    property string _previewReturnWs: ""
+    property bool _grabLost: false
     property bool stageDropHovered: false
 
     // Pill hover dwell state for external SUPER + drag
     property ScreenState pendingPillState: null
+
+    // Real Hyprland window currently dimmed to 40% opacity during a drag
+    property string _dimmedAddress: ""
+
+    function _setDimmed(address: string, opacity: real): void {
+        const clean = String(address ?? "").replace(/^0x/, "");
+        if (!clean) {
+            if (_dimmedAddress) {
+                Hypr.dispatch(`hl.dsp.window.set_prop({ window = "address:0x${_dimmedAddress}", prop = "opacity", value = "1.0 1.0" })`);
+                _dimmedAddress = "";
+            }
+            return;
+        }
+        if (_dimmedAddress && _dimmedAddress !== clean)
+            Hypr.dispatch(`hl.dsp.window.set_prop({ window = "address:0x${_dimmedAddress}", prop = "opacity", value = "1.0 1.0" })`);
+        const val = opacity.toFixed(2);
+        Hypr.dispatch(`hl.dsp.window.set_prop({ window = "address:0x${clean}", prop = "opacity", value = "${val} ${val}" })`);
+        _dimmedAddress = clean;
+    }
 
     // Registered card and stage hit-testers per screen name: fn(globalX, globalY) -> wsId string
     property var _hitTesters: ({
@@ -130,7 +151,11 @@ Singleton {
         );
         root.dragActive = true;
         root.cloneMorphed = true;
+        root._setDimmed(addr, 0.0);
         if (markOpened && state) {
+            // Kick a tiled window back into the stage so it sits still at 40% opacity while the clone is held
+            if (!WindowDrag.wasFloating)
+                Hypr.dispatch(`hl.dsp.window.float({ window = "address:0x${addr}", action = "disable" })`);
             WindowDrag.openedState = state;
             state.missionControl = true;
         }
@@ -155,15 +180,11 @@ Singleton {
     }
 
     function updateExternalCursor(gx: real, gy: real): void {
-        // Over the window's own stage, Hyprland's drag does the work and the tile follows it.
-        // Anywhere else the real window can't be seen behind MC, so carry a clone instead
-        const home = String(WindowDrag.originWs ?? "");
-        const onHomeStage = MissionControlState.isOpen && home !== "" && root.hitTest("stage", gx, gy) === home;
-        if (onHomeStage) {
-            if (root.dragSource === "external")
-                root._resetDrag();
-        } else if (MissionControlState.isOpen && !root.cloneMorphed && WindowDrag.active && WindowDrag.address !== "" && MissionControlState.activeScreen) {
-            root._activateExternalClone(MissionControlState.activeState, false);
+        if (!root.cloneMorphed && MissionControlState.isOpen && WindowDrag.active && WindowDrag.address !== "" && MissionControlState.activeScreen) {
+            const home = String(WindowDrag.originWs ?? "");
+            const onHomeStage = home !== "" && root.hitTest("stage", gx, gy) === home;
+            if (!onHomeStage)
+                root._activateExternalClone(MissionControlState.activeState, false);
         }
         cursorPos = Qt.point(gx, gy);
         if (cloneMorphed && MissionControlState.activeScreen)
@@ -175,6 +196,7 @@ Singleton {
         if (!toplevel)
             return;
         grabPoint = grab;
+        _grabLost = false;
         dragSource = source;
         draggedToplevel = toplevel;
         draggedAddress = String(toplevel.address).replace(/^0x/, "");
@@ -182,6 +204,8 @@ Singleton {
         dragInitialSize = winSize;
         cursorPos = Qt.point(screen.x + winPos.x, screen.y + winPos.y);
         dragActive = true;
+        if (source === "stage")
+            _setDimmed(draggedAddress, 0.4);
         _updateDropHover(cursorPos.x, cursorPos.y);
     }
 
@@ -200,6 +224,24 @@ Singleton {
         const targetWs = resolveDropTarget(gx, gy);
         const addr = draggedAddress;
         const origin = dragOriginWs;
+        if (targetWs && targetWs !== origin)
+            _previewReturnWs = ""; // keep the previewed workspace on successful drop
+        cancelInternalDrag();
+        if (targetWs && targetWs !== origin) {
+            moveWindow(addr, targetWs, GlobalConfig.missionControl.followWindow, origin);
+            return targetWs;
+        }
+        return "";
+    }
+
+    function commitDrop(): string {
+        if (!dragActive || dragSource === "external")
+            return "";
+        const targetWs = resolveDropTarget(cursorPos.x, cursorPos.y);
+        const addr = draggedAddress;
+        const origin = dragOriginWs;
+        if (targetWs && targetWs !== origin)
+            _previewReturnWs = ""; // keep the previewed workspace on successful drop
         cancelInternalDrag();
         if (targetWs && targetWs !== origin) {
             moveWindow(addr, targetWs, GlobalConfig.missionControl.followWindow, origin);
@@ -209,6 +251,10 @@ Singleton {
     }
 
     function _resetDrag(): void {
+        _setDimmed("", 1.0);
+        const returnWs = _previewReturnWs;
+        _previewReturnWs = "";
+        _grabLost = false;
         grabPoint = Qt.point(0.5, 0.5);
         stagePreviewTimer.stop();
         _pendingStageWs = "";
@@ -222,6 +268,8 @@ Singleton {
         dragInitialSize = Qt.size(0, 0);
         hoverWs = "";
         stageDropHovered = false;
+        if (returnWs)
+            WorkspaceGroups.activateWorkspace(returnWs, Hypr.monitorFor(MissionControlState.activeScreen));
     }
 
     function cancelInternalDrag(): void {
@@ -256,8 +304,22 @@ Singleton {
 
         interval: 380
         onTriggered: {
-            if (root.dragActive && root.hoverWs !== "" && root.hoverWs === root._pendingStageWs)
-                root.stagePreviewWs = root._pendingStageWs;
+            if (!root.dragActive || root.hoverWs === "" || root.hoverWs !== root._pendingStageWs)
+                return;
+            if (root._pendingStageWs === "new") {
+                root.stagePreviewWs = "";
+                return;
+            }
+            const mon = Hypr.monitorFor(MissionControlState.activeScreen);
+            if (!root._previewReturnWs)
+                root._previewReturnWs = String(mon?.activeWorkspace?.address ?? "");
+            root.stagePreviewWs = root._pendingStageWs;
+            // Switch to external cursor polling before activating the workspace:
+            // Hyprland's changeWorkspace calls releaseAllMouseButtons() on layer surfaces.
+            root._grabLost = true;
+            WorkspaceGroups.activateWorkspace(root._pendingStageWs, mon);
+            if (root.dragSource === "external" && root.draggedAddress)
+                root._setDimmed(root.draggedAddress, 0.0);
         }
     }
 
@@ -283,6 +345,18 @@ Singleton {
             if (address)
                 Hypr.dispatch(`hl.dsp.focus({ window = "address:0x${address}" })`);
         }
+    }
+
+    Component.onDestruction: _setDimmed("", 1.0)
+
+    Connections {
+        // Real physical LMB release reported by Hyprland (survives releaseAllMouseButtons on workspace switch)
+        function onRawEvent(event: HyprlandEvent): void {
+            if (event.name === "custom" && event.data === "mc-lmb-up" && root.dragActive && root.dragSource !== "external")
+                root.commitDrop();
+        }
+
+        target: Hyprland
     }
 
     Connections {
@@ -313,6 +387,8 @@ Singleton {
                     ws = root.hitTest("stage", root.cursorPos.x, root.cursorPos.y);
             }
             const origin = root.dragOriginWs;
+            if (ws && ws !== origin)
+                root._previewReturnWs = "";
 
             root._resetDrag();
             root.pendingPillState = null;

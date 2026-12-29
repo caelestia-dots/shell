@@ -21,7 +21,8 @@ ClippingRectangle {
     property rect backdropRect: Qt.rect(root.x, root.y, root.width, root.height)
 
     readonly property Item source: MissionControlState.captureFor(screen, toplevel, pool)
-    readonly property bool hasContent: source?.view.hasContent ?? false // qmllint disable missing-property
+    readonly property bool hasContent: source?.hasContent ?? false // qmllint disable missing-property
+    readonly property url grabUrl: source?.grabUrl ?? "" // qmllint disable missing-property
 
     // A picture that exists when the thumbnail is made shows at once; only later arrivals fade
     property bool armed
@@ -88,14 +89,16 @@ ClippingRectangle {
         }
     }
 
-    // Live texture on top
-    ShaderEffectSource {
+    // Downsampled snapshot image (native DMA-BUF was already released by LiveCaptures)
+    Image {
         id: texture
 
         anchors.fill: parent
-        sourceItem: root.source?.view ?? null // qmllint disable missing-property
-        live: root.visible && !root.frozen && root.hasContent
-        mipmap: false
+        source: root.grabUrl
+        fillMode: Image.Stretch
+        smooth: true
+        cache: false
+        asynchronous: false
         opacity: 0
 
         states: State {

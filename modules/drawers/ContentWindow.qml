@@ -21,7 +21,6 @@ StyledWindow {
 
     readonly property alias bar: bar
     readonly property alias panels: panels
-    property MissionControl.Stage mcStage // Lives on the surface below (BackdropWindow)
     readonly property alias interactionWrapper: interactions
     readonly property alias panelBlobs: blobs
 
@@ -66,11 +65,12 @@ StyledWindow {
 
     name: "drawers"
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: (screenState.missionControl || panels.missionControl.stageProgress > 0) || (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
-    WlrLayershell.keyboardFocus: screenState.launcher || screenState.session || (screenState.missionControl && !WindowDrag.active) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.layer: (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
+    WlrLayershell.keyboardFocus: screenState.launcher || screenState.session ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-    // A null mask takes input everywhere, so the preview stage is clickable
-    mask: hasFullscreen ? emptyRegion : screenState.missionControl && GlobalConfig.missionControl.enabled ? null : regions
+    // A null mask takes input everywhere, so the stage grab handles work.
+    // Holding Super restores `regions` so Hyprland's native Super+drag reaches live windows.
+    mask: hasFullscreen ? emptyRegion : (screenState.missionControl && GlobalConfig.missionControl.enabled && !MissionControlState.superHeld) ? null : regions
 
     anchors.top: true
     anchors.bottom: true
@@ -152,6 +152,10 @@ StyledWindow {
         }
 
         Keys.onPressed: event => {
+            if (event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R) {
+                MissionControlState.superHeld = root.screenState.missionControl;
+                return;
+            }
             if (!root.screenState.missionControl || !GlobalConfig.missionControl.typeToSearch || !Config.launcher.enabled)
                 return;
             if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
@@ -162,6 +166,11 @@ StyledWindow {
             root.screenState.launcher = true;
             root.screenState.launcherQuery += c;
             event.accepted = true;
+        }
+
+        Keys.onReleased: event => {
+            if (event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R)
+                MissionControlState.superHeld = false;
         }
 
         Connections {
@@ -185,7 +194,7 @@ StyledWindow {
     }
 
     Loader {
-        active: panels.missionControl.stageProgress > 0
+        active: GlobalConfig.missionControl.enabled
         sourceComponent: MissionControl.LiveCaptures {
             screen: root.screen
         }
@@ -240,14 +249,13 @@ StyledWindow {
         fullscreen: root.hasFullscreen
 
         MissionControl.StageInput {
-            // qmllint disable incompatible-type
-            stage: root.mcStage
-            // qmllint enable incompatible-type
-            x: root.mcStage?.x ?? 0
-            y: root.mcStage?.y ?? 0
-            width: root.mcStage?.width ?? 0
-            height: root.mcStage?.height ?? 0
-            visible: root.screenState.missionControl && root.mcStage !== null
+            screen: root.screen
+            screenState: root.screenState
+            x: bar.implicitWidth
+            y: root.borderThickness + panels.missionControl.implicitHeight
+            width: Math.max(0, root.width - bar.implicitWidth - root.borderThickness)
+            height: Math.max(0, root.height - root.borderThickness * 2 - panels.missionControl.implicitHeight)
+            visible: root.screenState.missionControl && !MissionControlState.superHeld
         }
 
         Panels {

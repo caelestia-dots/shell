@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import Caelestia.Config
 import Caelestia.Scheme
 import qs.components
@@ -28,7 +29,8 @@ Item {
         && WorkspaceReorder.dragWsSize.width > 0
         && WorkspaceReorder.dragWsSize.height > 0
 
-    readonly property real maxCloneH: Math.max(1, stripHeight * 0.68)
+    readonly property real cloneScale: 1.294 // +15% then +12.5%
+    readonly property real maxCloneH: Math.max(1, stripHeight * 0.68 * cloneScale)
     readonly property real maxCloneW: maxCloneH * (screen.width / Math.max(1, screen.height))
 
     readonly property size targetSize: {
@@ -36,9 +38,12 @@ Item {
         if (src.width <= 0 || src.height <= 0)
             return Qt.size(maxCloneW, maxCloneH);
         if (MissionDrag.dragSource === "strip")
-            return src;
+            return Qt.size(Math.max(1, src.width * cloneScale), Math.max(1, src.height * cloneScale));
         const k = Math.min(maxCloneW / src.width, maxCloneH / src.height, 1);
-        return Qt.size(Math.max(1, src.width * k), Math.max(1, src.height * k));
+        const mult = isExternalMorph ? 2 : 1;
+        const w = Math.min(screen.width, Math.max(1, src.width * k * mult));
+        const h = Math.min(screen.height, Math.max(1, src.height * k * mult));
+        return Qt.size(w, h);
     }
 
     readonly property real startScale: {
@@ -77,6 +82,40 @@ Item {
         easing.type: Easing.OutCubic
     }
 
+    // Fallback cursor tracker & drop catcher if Hyprland cancels the source
+    // MouseArea's implicit grab mid-drag during a workspace hover preview switch.
+    Timer {
+        interval: 8
+        repeat: true
+        running: root.isInternalDrag && MissionDrag._grabLost && MissionControlState.activeScreen === root.screen
+        onTriggered: fallbackCursor.connected = true
+    }
+
+    Socket {
+        id: fallbackCursor
+
+        path: Hyprland.requestSocketPath
+        onConnectedChanged: {
+            if (connected) {
+                write("j/cursorpos");
+                flush();
+            }
+        }
+
+        parser: SplitParser {
+            splitMarker: ""
+            onRead: data => {
+                fallbackCursor.connected = false;
+                if (!MissionDrag.dragActive || !MissionDrag._grabLost)
+                    return;
+                try {
+                    const p = JSON.parse(data);
+                    MissionDrag.updateInternalDrag(root.screen, Qt.point(p.x - root.screen.x, p.y - root.screen.y));
+                } catch (e) {}
+            }
+        }
+    }
+
     // Floating window clone
     Loader {
         active: root.showClone
@@ -86,7 +125,7 @@ Item {
         y: MissionDrag.cursorPos.y - root.screen.y - height * MissionDrag.grabPoint.y
         scale: root.isExternalMorph ? (root.startScale + (1 - root.startScale) * root.morphProgress) : 1
         transformOrigin: Item.Center
-        opacity: 0.94
+        opacity: 1
 
         sourceComponent: Item {
             WindowThumb {

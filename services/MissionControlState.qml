@@ -35,6 +35,9 @@ Singleton {
     property bool shiftQml: false
     readonly property bool shiftHeld: isOpen && (shiftLeft || shiftRight || shiftQml)
 
+    // Super held disables invisible stage grab handles so Hyprland handles native tiling drag
+    property bool superHeld: false
+
     // Hint chip state
     property bool closeComboHeld: false
 
@@ -126,20 +129,53 @@ Singleton {
             Quickshell.execDetached(["rm", "-f", openFlagPath]);
     }
 
+    property int _savedGapsIn: -1
+    property int _savedNoWarps: -1
+
+    function _syncGaps(open: bool): void {
+        if (open) {
+            if (_savedGapsIn < 0) {
+                const raw = String(Hypr.options["general:gaps_in"] ?? "5").trim().split(/\s+/)[0];
+                const parsed = parseInt(raw, 10);
+                _savedGapsIn = Number.isFinite(parsed) ? parsed : 5;
+            }
+            if (_savedNoWarps < 0) {
+                const rawW = String(Hypr.options["cursor:no_warps"] ?? "false").trim().toLowerCase();
+                _savedNoWarps = (rawW === "true" || rawW === "1") ? 1 : 0;
+            }
+            const mcGapsIn = Math.max(_savedGapsIn + 9, 14);
+            Hypr.extras.batchMessage([`eval hl.config({ general = { gaps_in = ${mcGapsIn} }, cursor = { no_warps = true } })`]);
+        } else if (_savedGapsIn >= 0 || _savedNoWarps >= 0) {
+            const parts = [];
+            if (_savedGapsIn >= 0) {
+                parts.push(`general = { gaps_in = ${_savedGapsIn} }`);
+                _savedGapsIn = -1;
+            }
+            if (_savedNoWarps >= 0) {
+                parts.push(`cursor = { no_warps = ${_savedNoWarps === 1 ? "true" : "false"} }`);
+                _savedNoWarps = -1;
+            }
+            Hypr.extras.batchMessage([`eval hl.config({ ${parts.join(", ")} })`]);
+        }
+    }
+
     Component.onCompleted: _syncOpenFlag(isOpen)
 
     onIsOpenChanged: {
         _syncOpenFlag(isOpen);
+        _syncGaps(isOpen);
         if (!isOpen) {
             shiftLeft = false;
             shiftRight = false;
             shiftQml = false;
+            superHeld = false;
             closeComboHeld = false;
             pinnedState = null;
         }
     }
 
     Component.onDestruction: {
+        _syncGaps(false);
         Quickshell.execDetached(["rm", "-f", openFlagPath]);
     }
 }

@@ -20,6 +20,7 @@ Singleton {
     property string originWs
     property real winWidth
     property real winHeight
+    property bool wasFloating
     property var openedState: null // ScreenState whose panel this drag opened
 
     property string dropAddress
@@ -36,6 +37,7 @@ Singleton {
         originWs = "";
         winWidth = 0;
         winHeight = 0;
+        wasFloating = false;
         openedState = null;
         active = true;
         timeout.restart();
@@ -112,6 +114,7 @@ Singleton {
                 root.originWs = String(w.workspace?.id ?? "");
                 root.winWidth = w.size[0];
                 root.winHeight = w.size[1];
+                root.wasFloating = !!w.floating;
                 root.address = String(w.address).replace(/^0x/, "");
                 root.moved();
             }

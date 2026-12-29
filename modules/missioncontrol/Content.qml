@@ -13,6 +13,7 @@ Item {
     required property ShellScreen screen
     required property ScreenState screenState
 
+    readonly property alias sharedWallpaper: sharedWallpaper
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     readonly property string activeWs: monitor?.activeWorkspace?.address ?? ""
 
@@ -183,6 +184,20 @@ Item {
         }
 
         target: root.screenState
+    }
+
+    // Single downsampled wallpaper (no blur) shared by all workspace cards
+    Image {
+        id: sharedWallpaper
+
+        opacity: 0
+        height: Math.max(1, viewWrap.height)
+        width: height * root.screen.width / Math.max(1, root.screen.height)
+        source: MissionControlState.wallpaperIsVideo ? "" : MissionControlState.wallpaperUrl
+        sourceSize.height: Math.ceil(height)
+        fillMode: Image.PreserveAspectCrop
+        cache: true
+        asynchronous: true
     }
 
     Flickable {

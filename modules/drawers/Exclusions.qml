@@ -11,22 +11,27 @@ Scope {
 
     required property ShellScreen screen
     required property Bar.BarWrapper bar
+    property real topExtra: 0
+    property real edgePad: 0
 
     ExclusionZone {
         anchors.left: true
-        exclusiveZone: root.bar.exclusiveZone
+        exclusiveZone: root.bar.exclusiveZone + root.edgePad
     }
 
     ExclusionZone {
         anchors.top: true
+        exclusiveZone: contentItem.Config.border.thickness + root.topExtra + root.edgePad
     }
 
     ExclusionZone {
         anchors.right: true
+        exclusiveZone: contentItem.Config.border.thickness + root.edgePad
     }
 
     ExclusionZone {
         anchors.bottom: true
+        exclusiveZone: contentItem.Config.border.thickness + root.edgePad
     }
 
     component ExclusionZone: StyledWindow {

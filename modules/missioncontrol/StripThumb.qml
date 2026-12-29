@@ -47,14 +47,39 @@ Item {
         modelData: root.modelData
         screen: root.screen
         geom: {
-            if (!root.hostCard)
+            if (!root.hostCard || !ipc?.at || !ipc?.size || !root.screen || root.screen.width <= 0 || root.screen.height <= 0)
                 return Qt.rect(0, 0, 0, 0);
-            const r = MissionControlState.scaledRect(ipc, root.screen, root.hostCard.areaWidth, root.hostCard.areaHeight);
-            const x1 = Math.max(0, r.x);
-            const y1 = Math.max(0, r.y);
-            const x2 = Math.min(root.hostCard.areaWidth, r.x + r.width);
-            const y2 = Math.min(root.hostCard.areaHeight, r.y + r.height);
-            return Qt.rect(x1, y1, Math.max(0, x2 - x1), Math.max(0, y2 - y1));
+            const ws = String(root.modelData?.workspace?.address ?? "");
+            const ignoredTags = GlobalConfig.bar.workspaces.ignoredTags;
+            const list = Hypr.toplevels.values;
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            for (let i = 0; i < list.length; i++) {
+                const t = list[i];
+                if (!t || String(t.workspace?.address ?? "") !== ws || Hypr.isToplevelIgnored(t, ignoredTags))
+                    continue;
+                const ti = t.lastIpcObject;
+                if (!ti?.at || !ti?.size || ti.size[0] <= 0 || ti.size[1] <= 0)
+                    continue;
+                minX = Math.min(minX, ti.at[0]);
+                minY = Math.min(minY, ti.at[1]);
+                maxX = Math.max(maxX, ti.at[0] + ti.size[0]);
+                maxY = Math.max(maxY, ti.at[1] + ti.size[1]);
+            }
+            if (!Number.isFinite(minX) || maxX <= minX || maxY <= minY)
+                return Qt.rect(0, 0, 0, 0);
+            const pad = 4;
+            const availW = Math.max(1, root.hostCard.areaWidth - pad * 2);
+            const availH = Math.max(1, root.hostCard.areaHeight - pad * 2);
+            const bboxW = maxX - minX;
+            const bboxH = maxY - minY;
+            const scale = Math.min(availW / bboxW, availH / bboxH);
+            const offsetX = (root.hostCard.areaWidth - bboxW * scale) / 2;
+            const offsetY = (root.hostCard.areaHeight - bboxH * scale) / 2;
+            const rx = offsetX + (ipc.at[0] - minX) * scale;
+            const ry = offsetY + (ipc.at[1] - minY) * scale;
+            const rw = ipc.size[0] * scale;
+            const rh = ipc.size[1] * scale;
+            return Qt.rect(rx, ry, Math.max(0, rw), Math.max(0, rh));
         }
         frozen: holding
         backdrop: root.hostCard ? root.hostCard.blurredBackdrop : null
@@ -134,18 +159,16 @@ Item {
             }
 
             onReleased: e => {
-                if (!dragging) {
-                    root.activated();
+                if (dragging || (MissionDrag.dragActive && MissionDrag.dragSource !== "external")) {
+                    // Drop is committed by Hyprland's mc-lmb-up bind (survives releaseAllMouseButtons)
+                    dragging = false;
                     return;
                 }
-                dragging = false;
-                const p = mapToItem(null, e.x, e.y);
-                MissionDrag.endInternalDrag(root.screen, p);
+                root.activated();
             }
 
             onCanceled: {
                 dragging = false;
-                MissionDrag.cancelInternalDrag();
             }
         }
     }

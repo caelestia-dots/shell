@@ -11,6 +11,7 @@ Item {
     property int sourceHeight: Math.ceil(height)
 
     readonly property bool ready: !MissionControlState.wallpaperIsVideo && image.status === Image.Ready
+    readonly property Item sharp: image
     readonly property Item blurred: ready ? effect : null
 
     Image {
@@ -22,7 +23,7 @@ Item {
         sourceSize.width: root.sourceWidth
         sourceSize.height: root.sourceHeight
         fillMode: Image.PreserveAspectCrop
-        cache: false
+        cache: true
         asynchronous: true
     }
 

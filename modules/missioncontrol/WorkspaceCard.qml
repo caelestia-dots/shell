@@ -22,7 +22,7 @@ Column {
     readonly property bool isDropHovered: MissionDrag.dragActive && MissionDrag.hoverWs === modelData
     readonly property real areaWidth: area.width
     readonly property real areaHeight: area.height
-    readonly property Item blurredBackdrop: wallpaper.blurred
+    readonly property Item blurredBackdrop: null
 
     spacing: Tokens.spacing.extraSmall
     opacity: isReorderSource ? 0.35 : 1
@@ -44,10 +44,22 @@ Column {
         radius: Tokens.rounding.medium
         color: Colours.palette.surfaceContainer // opaque base
 
-        BlurredWallpaper {
-            id: wallpaper
+        ShaderEffectSource {
+            id: cardWallpaper
 
             anchors.fill: parent
+            sourceItem: root.strip.sharedWallpaper
+            visible: root.strip.sharedWallpaper.status === Image.Ready
+            live: false
+
+            onSourceItemChanged: {
+                if (sourceItem)
+                    scheduleUpdate();
+            }
+            onVisibleChanged: {
+                if (visible)
+                    scheduleUpdate();
+            }
         }
 
         MouseArea {
