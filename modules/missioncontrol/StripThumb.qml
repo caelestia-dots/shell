@@ -81,7 +81,6 @@ Item {
             const rh = ipc.size[1] * scale;
             return Qt.rect(rx, ry, Math.max(0, rw), Math.max(0, rh));
         }
-        frozen: holding
         backdrop: root.hostCard ? root.hostCard.blurredBackdrop : null
         backdropRect: Qt.rect(x, y, width, height)
         visible: !ignored && root.hostCard !== null && (holding ? origin.width : box.width) > 0

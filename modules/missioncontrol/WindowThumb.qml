@@ -15,9 +15,8 @@ ClippingRectangle {
 
     required property ShellScreen screen
     property HyprlandToplevel toplevel: null
-    property string pool // Which LiveCaptures to draw from: one per surface
+    property string pool // Capture registry pool, part of the lookup key
     property Item backdrop: null
-    property bool frozen // holds the last frame, e.g. while the window is being dragged
     property rect backdropRect: Qt.rect(root.x, root.y, root.width, root.height)
 
     readonly property Item source: MissionControlState.captureFor(screen, toplevel, pool)

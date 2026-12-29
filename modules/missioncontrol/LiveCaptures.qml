@@ -6,8 +6,9 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.services
 
-// Captures each window once into a small downsampled QQuickItemGrabResult, then
-// immediately clears captureSource to free the native-resolution DMA-BUF.
+// Captures each window into a small downsampled QQuickItemGrabResult through
+// a one-at-a-time queue (visible workspace first), clearing captureSource
+// after each grab to free the native-resolution DMA-BUF.
 Item {
     id: root
 
@@ -132,7 +133,6 @@ Item {
             id: cell
 
             required property HyprlandToplevel modelData
-            readonly property alias view: view
             property string key
             property bool closing
             property bool grabbing
@@ -155,9 +155,8 @@ Item {
             readonly property string shape: String(modelData?.lastIpcObject.size ?? "")
             property string lastShape
 
-            // Retries: a window spawned while MC is open may have no wayland
-            // target / ipc object yet when this cell is created, so the first
-            // refresh() can silently no-op and leave a placeholder thumb.
+            // Bounded capture retries, for cells first refreshed before the
+            // window is ready to capture (no target or size yet)
             property int tries: 0
             // A new window has no lastIpcObject.size yet: thumbSize would fall
             // back to 1x1 and a 1x1 grab would be stored as success. Never
@@ -197,9 +196,8 @@ Item {
                     return;
                 closing = true;
                 grabbing = false;
-                settle.stop();
+                shapeSettle.stop();
                 root.dequeue(cell);
-                view.live = false;
                 view.captureSource = null;
                 grab = null;
                 root.releaseSlot(cell);
@@ -213,7 +211,7 @@ Item {
                 if (!shape || closing)
                     return;
                 if (lastShape && shape !== lastShape)
-                    settle.restart();
+                    shapeSettle.restart();
                 lastShape = shape;
             }
 
@@ -223,9 +221,8 @@ Item {
                 refresh();
             }
             Component.onDestruction: {
-                settle.stop();
+                shapeSettle.stop();
                 root.dequeue(cell);
-                view.live = false;
                 view.captureSource = null;
                 grab = null;
                 root.releaseSlot(cell);
@@ -291,7 +288,7 @@ Item {
 
             // Lets the window finish moving/retiling before taking a fresh snapshot
             Timer {
-                id: settle
+                id: shapeSettle
 
                 interval: 100
                 onTriggered: cell.refresh()
