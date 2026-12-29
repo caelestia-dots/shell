@@ -7,8 +7,11 @@ import Quickshell.Io
 import Caelestia.Config
 import qs.services
 
-// One setting (GlobalConfig.missionControl.dynamicWorkspaces) decides what happens to emptied
-// workspaces. Windows never change monitor either way.
+// Mission control off hands workspaces to vanilla Hyprland: no compaction and
+// no held workspaces, so emptied ones are dropped by the compositor and IDs
+// stay put. While it is enabled, one setting
+// (GlobalConfig.missionControl.dynamicWorkspaces) decides what happens to
+// emptied workspaces. Windows never change monitor either way.
 //
 // OFF: a workspace that has held a window stays when emptied, and nothing is
 //      renumbered.
@@ -16,7 +19,7 @@ import qs.services
 Singleton {
     id: root
 
-    readonly property bool compaction: GlobalConfig.missionControl.dynamicWorkspaces
+    readonly property bool compaction: GlobalConfig.missionControl.enabled && GlobalConfig.missionControl.dynamicWorkspaces
     property int _passes: 0
     property var _keep: ({}) // workspace ID -> monitor, while compaction is off
     property var _dropped: ({}) // workspace IDs closed on purpose, until reused
@@ -94,8 +97,11 @@ Singleton {
         if (wss.length === 0)
             return;
 
-        const keep = root.compaction ? {} : Object.assign({}, root._keep);
-        if (!root.compaction) {
+        // Mission control off still runs the sync so the empty want disables
+        // every held rule; the Lua registry, not _keep, tracks what exists.
+        const held = GlobalConfig.missionControl.enabled && !root.compaction;
+        const keep = held ? Object.assign({}, root._keep) : {};
+        if (held) {
             for (const w of wss) {
                 if (w.wins.length > 0)
                     delete root._dropped[w.id];
@@ -199,6 +205,24 @@ Singleton {
                 root.schedule();
             else
                 debounce.stop();
+        }
+
+        target: GlobalConfig.missionControl
+    }
+
+    Connections {
+        function onEnabledChanged(): void {
+            // Leaving mission control hands workspaces back to vanilla Hyprland:
+            // forget local bookkeeping and let the next sync disable every held
+            // rule, so emptied workspaces are destroyed. Re-enabling rebuilds and
+            // sweeps as usual.
+            root._passes = 0;
+            root._keep = {};
+            root._dropped = {};
+            debounce.stop();
+            persist.restart();
+            if (GlobalConfig.missionControl.enabled)
+                root.schedule();
         }
 
         target: GlobalConfig.missionControl
