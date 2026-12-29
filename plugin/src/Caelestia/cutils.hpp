@@ -15,6 +15,9 @@ class CUtils : public QObject {
     QML_SINGLETON
 
     Q_PROPERTY(QString version READ version CONSTANT)
+    Q_PROPERTY(QString cliVersion READ cliVersion CONSTANT)
+    Q_PROPERTY(QString libVersion READ libVersion CONSTANT)
+    Q_PROPERTY(QString quickshellVersion READ quickshellVersion NOTIFY quickshellVersionChanged)
     Q_PROPERTY(QString qtVersion READ qtVersion CONSTANT)
 
 public:
@@ -44,7 +47,19 @@ public:
     Q_INVOKABLE static QList<QQuickItem*> findChildrenMatching(QQuickItem* root, const QString& pattern);
 
     [[nodiscard]] static QString version();
+    [[nodiscard]] static QString cliVersion();
+    [[nodiscard]] static QString libVersion();
+    [[nodiscard]] QString quickshellVersion();
     [[nodiscard]] static QString qtVersion();
+
+signals:
+    void quickshellVersionChanged();
+
+private:
+    void fetchQuickshellVersion();
+
+    QString m_quickshellVersion;
+    bool m_quickshellVersionRequested = false;
 };
 
 } // namespace caelestia::shell
