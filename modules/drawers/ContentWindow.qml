@@ -154,6 +154,29 @@ StyledWindow {
         PanelBlobs {
             id: blobs
 
+            readonly property string shader: Config.appearance.panelShader
+            property bool shaderFailed: false
+
+            onShaderChanged: shaderFailed = false
+
+            layer.enabled: shader.startsWith("file:///") && !shaderFailed
+            layer.smooth: true
+            layer.effect: ShaderEffect {
+                readonly property vector2d itemSize: Qt.vector2d(width, height)
+
+                fragmentShader: blobs.shader
+                onStatusChanged: {
+                    if (status === ShaderEffect.Error) {
+                        // Disabling the layer destroys this effect. Wait until the status handler returns.
+                        const failed = blobs.shader;
+                        Qt.callLater(() => {
+                            if (blobs.shader === failed)
+                                blobs.shaderFailed = true;
+                        });
+                    }
+                }
+            }
+
             anchors.fill: parent
             panels: panels
             bar: bar

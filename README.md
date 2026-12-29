@@ -258,6 +258,7 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
     "enabled": true,
     "appearance": {
         "deformScale": 1,
+        "panelShader": "",
         "rounding": {
             "scale": 1
         },
@@ -953,6 +954,13 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
 ```
 
 </details>
+
+### Panel shader
+
+Set `appearance.panelShader` to a local Qt shader URL such as `file:///home/user/bevel.frag.qsb`.
+The fragment shader receives the merged panel background as `source` and its logical size as
+`vec2 itemSize`, before the shadow is applied. Use the [Qt ShaderEffect](https://doc.qt.io/qt-6/qml-qtquick-shadereffect.html)
+default vertex shader interface. Leave the URL empty to skip the extra render pass.
 
 ### Advanced configuration
 
