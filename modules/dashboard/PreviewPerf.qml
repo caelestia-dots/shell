@@ -74,7 +74,7 @@ RowLayout {
         visible: root.showCpu
         icon: "memory"
         value: root.percentText(Cpu.percentage)
-        colour: Colours.palette.primary
+        colour: Colours.palette.secondary
         slot: root.percentSlot
     }
 
@@ -82,7 +82,7 @@ RowLayout {
         visible: root.showMemory
         icon: "memory_alt"
         value: root.percentText(Memory.percentage)
-        colour: Colours.palette.tertiary
+        colour: Colours.palette.secondary
         slot: root.percentSlot
     }
 
@@ -101,7 +101,7 @@ RowLayout {
         Metric {
             icon: "arrow_downward"
             value: root.rateText(NetworkUsage.downloadSpeed ?? 0)
-            colour: Colours.palette.tertiary
+            colour: Colours.palette.onSecondaryContainer
             slot: root.rateSlot
         }
 
@@ -136,7 +136,7 @@ RowLayout {
             Layout.preferredWidth: Math.ceil(metric.slot)
             horizontalAlignment: Text.AlignLeft
             text: metric.value
-            color: metric.colour
+            color: Colours.palette.onSurface
             font: root.numFont
         }
     }

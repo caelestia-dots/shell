@@ -21,6 +21,9 @@ Item {
 
     readonly property font numFont: numericFont(Tokens.font.body.medium)
 
+    // "01:47 am" in 12h mode: space before am/pm, not a colon (Time.timeStr is "hh:mm:A")
+    readonly property string clockText: Units.twelveHourClock ? `${Time.hourStr}:${Time.minuteStr} ${Time.amPmStr.toLowerCase()}` : Time.timeStr
+
     function numericFont(base) {
         const f = Qt.font(base);
         f.features = Object.assign({}, f.features, {
@@ -70,7 +73,7 @@ Item {
             StyledText {
                 Layout.alignment: Qt.AlignVCenter
                 text: Time.format("ddd d MMM")
-                color: Colours.palette.onSurfaceVariant
+                color: Colours.palette.onSurface
                 font: root.numFont
             }
 
@@ -78,11 +81,11 @@ Item {
                 Layout.alignment: Qt.AlignVCenter
                 Layout.preferredWidth: {
                     void metrics.font;
-                    return Math.ceil(metrics.advanceWidth(Time.timeStr.replace(/\d/g, "8")));
+                    return Math.ceil(metrics.advanceWidth(root.clockText.replace(/\d/g, "8")));
                 }
                 horizontalAlignment: Text.AlignRight
-                text: Time.timeStr
-                color: Colours.palette.onSurface
+                text: root.clockText
+                color: Colours.palette.onSurfaceVariant
                 font: root.numFont
             }
         }
@@ -102,7 +105,7 @@ Item {
                 Layout.alignment: Qt.AlignVCenter
                 animate: true
                 text: root.activePlayer ? (root.activePlayer.isPlaying ? "graphic_eq" : "pause") : "music_note"
-                color: Colours.palette.primary
+                color: Colours.palette.secondary
                 fontStyle: Tokens.font.icon.builders.medium.build()
             }
 
@@ -169,7 +172,7 @@ Item {
 
             Layout.alignment: Qt.AlignVCenter
             text: "expand_more"
-            color: Colours.palette.onSurfaceVariant
+            color: Colours.palette.secondary
             fontStyle: Tokens.font.icon.builders.medium.build()
         }
     }
