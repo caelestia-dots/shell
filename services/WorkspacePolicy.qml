@@ -7,23 +7,21 @@ import Quickshell.Io
 import Caelestia.Config
 import qs.services
 
-// Mission control off hands workspaces to vanilla Hyprland: no compaction and
-// no held workspaces, so emptied ones are dropped by the compositor and IDs
-// stay put. While it is enabled, one setting
-// (GlobalConfig.missionControl.dynamicWorkspaces) decides what happens to
-// emptied workspaces. Windows never change monitor either way.
+// Gapless workspaces (GlobalConfig.missionControl.dynamicWorkspaces) picks
+// between the shell's opinionated numbering and Hyprland's own:
 //
-// OFF: a workspace that has held a window stays when emptied, and nothing is
-//      renumbered.
-// ON:  emptied workspaces go away and the remaining IDs close up.
+// ON:  emptied workspaces go away and the remaining IDs close up, keeping the
+//      per-monitor ordinals everything displays contiguous.
+// OFF: vanilla Hyprland — no compaction, emptied ones are dropped by the
+//      compositor and IDs stay put.
+//
+// Mission control is only a presentation layer for whichever model is active.
+// Windows never change monitor either way.
 Singleton {
     id: root
 
-    readonly property bool compaction: GlobalConfig.missionControl.enabled && GlobalConfig.missionControl.dynamicWorkspaces
+    readonly property bool compaction: GlobalConfig.missionControl.dynamicWorkspaces
     property int _passes: 0
-    property var _keep: ({}) // workspace ID -> monitor, while compaction is off
-    property var _dropped: ({}) // workspace IDs closed on purpose, until reused
-    property string _sent: ""
 
     // Pure planner. wss: [{id, wins: [address]}], normal workspaces only.
     // wss entries may be persistent. shown: the workspace ID on each monitor. focused: the focused one.
@@ -82,44 +80,12 @@ Singleton {
         };
     }
 
-    // Stop holding a workspace the user closed
-    function forget(id: int): void {
-        root._dropped[id] = true;
-        persist.restart();
-    }
-
-    // Hyprland drops empty workspaces unless a persistent rule holds them. Each
-    // rule names its monitor, or Hyprland may pull it to the focused one.
-    function _syncPersistence(): void {
+    // The shell no longer holds workspaces with persistent rules, but an older
+    // session may have left some in Hyprland's Lua state, so clear them once.
+    function _clearHeldRules(): void {
         if (WorkspaceReorder.reorderPaused || ruleProc.running)
             return;
-        const wss = root._snapshot().wss;
-        if (wss.length === 0)
-            return;
-
-        // Mission control off still runs the sync so the empty want disables
-        // every held rule; the Lua registry, not _keep, tracks what exists.
-        const held = GlobalConfig.missionControl.enabled && !root.compaction;
-        const keep = held ? Object.assign({}, root._keep) : {};
-        if (held) {
-            for (const w of wss) {
-                if (w.wins.length > 0)
-                    delete root._dropped[w.id];
-                if (root._dropped[w.id]) {
-                    delete keep[w.id];
-                    continue;
-                }
-                if (w.mon && (keep[w.id] !== undefined || w.wins.length > 0 || w.persistent))
-                    keep[w.id] = w.mon;
-            }
-        }
-        root._keep = keep;
-
-        const want = Object.keys(keep).map(id => `["${id}"]=${Hypr.luaString(keep[id])}`).join(",");
-        if (want === root._sent)
-            return;
-        root._sent = want;
-        ruleProc.command = ["hyprctl", "eval", `local rules=rawget(_G,"caelestia_ws_rules") or {}; _G.caelestia_ws_rules=rules; local want={${want}}; for id,r in pairs(rules) do if want[id]~=r.mon then pcall(function() r.rule:set_enabled(false) end); rules[id]=nil end end; for id,mon in pairs(want) do if not rules[id] then local ok,rule=pcall(hl.workspace_rule,{ workspace = id, monitor = mon, persistent = true }); if ok and rule then rule:set_enabled(true); rules[id]={ rule = rule, mon = mon } end end end`];
+        ruleProc.command = ["hyprctl", "eval", `local rules=rawget(_G,"caelestia_ws_rules") or {}; _G.caelestia_ws_rules=rules; for id,r in pairs(rules) do pcall(function() r.rule:set_enabled(false) end); rules[id]=nil end`];
         ruleProc.running = true;
     }
 
@@ -154,18 +120,6 @@ Singleton {
 
     Process {
         id: ruleProc
-
-        // Catch up with anything that changed while this was running
-        // qmllint disable signal-handler-parameters
-        onExited: () => persist.restart()
-        // qmllint enable signal-handler-parameters
-    }
-
-    Timer {
-        id: persist
-
-        interval: 100
-        onTriggered: root._syncPersistence()
     }
 
     Timer {
@@ -192,7 +146,7 @@ Singleton {
         interval: 800
         running: true
         onTriggered: {
-            persist.restart();
+            root._clearHeldRules();
             root.schedule();
         }
     }
@@ -200,7 +154,6 @@ Singleton {
     Connections {
         function onDynamicWorkspacesChanged(): void {
             root._passes = 0;
-            persist.restart();
             if (root.compaction)
                 root.schedule();
             else
@@ -208,32 +161,6 @@ Singleton {
         }
 
         target: GlobalConfig.missionControl
-    }
-
-    Connections {
-        function onEnabledChanged(): void {
-            // Leaving mission control hands workspaces back to vanilla Hyprland:
-            // forget local bookkeeping and let the next sync disable every held
-            // rule, so emptied workspaces are destroyed. Re-enabling rebuilds and
-            // sweeps as usual.
-            root._passes = 0;
-            root._keep = {};
-            root._dropped = {};
-            debounce.stop();
-            persist.restart();
-            if (GlobalConfig.missionControl.enabled)
-                root.schedule();
-        }
-
-        target: GlobalConfig.missionControl
-    }
-
-    Connections {
-        function onReorderPausedChanged(): void {
-            persist.restart();
-        }
-
-        target: WorkspaceReorder
     }
 
     Connections {
@@ -249,16 +176,9 @@ Singleton {
 
     Connections {
         function onRawEvent(event: HyprlandEvent): void {
-            // A reload starts a fresh Lua state, so the rules must be sent again
-            if (event.name === "configreloaded") {
-                root._sent = "";
-                persist.restart();
-            }
             // Named events only: title and focus chatter would keep restarting the debounce
-            if (["openwindow", "closewindow", "movewindow", "workspace", "focusedmon", "moveworkspace", "destroyworkspace", "monitoradded", "monitorremoved"].includes(String(event.name))) {
-                persist.restart();
+            if (["openwindow", "closewindow", "movewindow", "workspace", "focusedmon", "moveworkspace", "destroyworkspace", "monitoradded", "monitorremoved"].includes(String(event.name)))
                 root.schedule();
-            }
         }
 
         target: Hyprland

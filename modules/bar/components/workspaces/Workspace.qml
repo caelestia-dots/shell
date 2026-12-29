@@ -130,11 +130,11 @@ Item {
                 if (label)
                     return label;
 
-                // Workspace identity is the global Hyprland address; while mission
-                // control is enabled the bar shows each monitor's own local
-                // workspace position (1..n), matching MC. With it off, workspaces
-                // behave like vanilla Hyprland, so their real numbers are shown.
-                if (GlobalConfig.missionControl.enabled && root.ordinal > 0)
+                // Workspace identity is the global Hyprland address; with gapless
+                // numbering the bar shows each monitor's own local workspace
+                // position (1..n), matching MC. Vanilla numbering keeps real
+                // numbers with gaps, so those are shown instead.
+                if (GlobalConfig.missionControl.dynamicWorkspaces && root.ordinal > 0)
                     return String(root.ordinal);
 
                 const ws = Hypr.workspaceByAddress(root.ws);
