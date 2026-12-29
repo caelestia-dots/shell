@@ -112,7 +112,7 @@ Singleton {
             const movedGroup = group ?? WorkspaceGroups.workspaceGroupFor(targetWs);
             const monLabel = movedGroup ? Tr.tr("Monitor %1").arg(movedGroup.index + 1) : targetMonName;
             const shortName = movedGroup?.shortName ?? targetMonName;
-            Toaster.toast(Tr.tr("Moved to %1 · ws %2").arg(monLabel).arg(WorkspaceGroups.ordinalFor(targetWs) || targetWs), Tr.tr("Window moved to %1").arg(shortName), "swap_horiz", Toast.Info);
+            Toaster.toast(Tr.tr("Moved to %1 · ws %2").arg(monLabel).arg(WorkspaceGroups.labelFor(targetWs)), Tr.tr("Window moved to %1").arg(shortName), "swap_horiz", Toast.Info);
         }
     }
 

@@ -14,7 +14,6 @@ Column {
     required property ShellScreen screen
     required property var strip // The Content that owns this card
 
-    readonly property int ordinal: (root.strip.ownGroup?.workspaces ?? []).indexOf(String(modelData)) + 1
     readonly property bool isOccupied: WorkspaceGroups.isWorkspaceOccupied(modelData)
     readonly property bool isActive: modelData === root.strip.activeWs
     readonly property bool isReorderSource: WorkspaceReorder.dragWsFrom === modelData
@@ -128,7 +127,7 @@ Column {
             id: label
 
             anchors.verticalCenter: parent.verticalCenter
-            text: String(root.ordinal > 0 ? root.ordinal : root.modelData)
+            text: WorkspaceGroups.labelFor(String(root.modelData))
             color: {
                 if (root.isDropHovered)
                     return Colours.palette.tertiary;

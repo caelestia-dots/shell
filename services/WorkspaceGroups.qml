@@ -115,6 +115,15 @@ Singleton {
         return g ? g.workspaces.indexOf(String(wsId)) + 1 : 0;
     }
 
+    // Display label for a workspace: its per-monitor ordinal under gapless
+    // numbering, its real ID under vanilla numbering.
+    function labelFor(wsId: string): string {
+        if (!GlobalConfig.missionControl.dynamicWorkspaces)
+            return String(wsId);
+        const ordinal = ordinalFor(wsId);
+        return ordinal > 0 ? String(ordinal) : String(wsId);
+    }
+
     // Workspace list for the bar pill
     function displayedWorkspaces(monitor: HyprlandMonitor): var {
         const conf = monitor ? GlobalConfig.forScreen(monitor.name).bar.workspaces : GlobalConfig.bar.workspaces;

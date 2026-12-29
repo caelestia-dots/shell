@@ -205,7 +205,7 @@ Item {
                         id: wsNum
 
                         anchors.centerIn: parent
-                        text: WorkspaceGroups.ordinalFor(WorkspaceReorder.dragWsFrom) || WorkspaceReorder.dragWsFrom
+                        text: WorkspaceGroups.labelFor(WorkspaceReorder.dragWsFrom)
                         font: Tokens.font.label.small
                         color: Colours.palette.primary
                     }
