@@ -45,7 +45,7 @@ StyledRect {
         spacing: Tokens.spacing.extraSmall
 
         Loader {
-            Layout.alignment: Qt.AlignLeft
+            Layout.alignment: Qt.AlignHCenter
             asynchronous: true
             active: Config.bar.clock.showIcon
             visible: active
@@ -57,7 +57,7 @@ StyledRect {
         }
 
         Loader {
-            Layout.alignment: Qt.AlignLeft
+            Layout.alignment: Qt.AlignHCenter
             asynchronous: true
             active: Config.bar.clock.showDate
             visible: active
@@ -66,14 +66,14 @@ StyledRect {
                 spacing: layout.spacing - 4
 
                 StyledText {
-                    Layout.alignment: Qt.AlignLeft
+                    Layout.alignment: Qt.AlignHCenter
                     text: Time.format("ddd")
                     font: Tokens.font.body.builders.small.scale(0.9).build()
                     color: root.colour
                 }
 
                 StyledText {
-                    Layout.alignment: Qt.AlignLeft
+                    Layout.alignment: Qt.AlignHCenter
                     text: Time.format("d")
                     font: root.withTnum(root.font.scale(1.1).build())
                     color: root.colour
@@ -92,7 +92,7 @@ StyledRect {
         }
 
         StyledText {
-            Layout.alignment: Qt.AlignLeft
+            Layout.alignment: Qt.AlignHCenter
             text: Time.hourStr
             font: root.fontFor()
             color: root.colour
@@ -101,7 +101,7 @@ StyledRect {
         // Row margins tightened so inter-row ink gap ≈ inter-digit gap
         StyledText {
             Layout.topMargin: -parent.spacing - 7
-            Layout.alignment: Qt.AlignLeft
+            Layout.alignment: Qt.AlignHCenter
             text: Time.minuteStr
             font: root.fontFor()
             color: root.colour
@@ -109,7 +109,7 @@ StyledRect {
 
         Loader {
             Layout.topMargin: -parent.spacing - 7
-            Layout.alignment: Qt.AlignLeft
+            Layout.alignment: Qt.AlignHCenter
             asynchronous: true
             active: Config.bar.clock.showSeconds
             visible: active
@@ -123,7 +123,7 @@ StyledRect {
 
         Loader {
             Layout.topMargin: -parent.spacing - 7
-            Layout.alignment: Qt.AlignLeft
+            Layout.alignment: Qt.AlignHCenter
             asynchronous: true
             active: Units.twelveHourClock
             visible: active
