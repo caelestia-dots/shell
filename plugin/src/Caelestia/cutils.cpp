@@ -4,6 +4,7 @@
 #include <qfileinfo.h>
 #include <qloggingcategory.h>
 #include <qmetaobject.h>
+#include <qprocess.h>
 #include <qqmlengine.h>
 #include <qquickitemgrabresult.h>
 #include <qquickwindow.h>
@@ -13,6 +14,8 @@
 #include <qtextdocument.h>
 #include <qtextlayout.h>
 #include <qtextobject.h>
+
+#include <caelestia/utils/components.hpp>
 
 #include "util/metaenum.hpp"
 
@@ -25,6 +28,7 @@ Q_LOGGING_CATEGORY(lcCUtils, "caelestia.cutils", QtInfoMsg)
 namespace caelestia::shell {
 
 using Qt::StringLiterals::operator""_s;
+using Qt::StringLiterals::operator""_sv;
 
 void CUtils::dependency(const QVariant& value) {
     Q_UNUSED(value);
@@ -284,6 +288,42 @@ QList<QQuickItem*> CUtils::findChildrenMatching(QQuickItem* root, const QString&
 
 QString CUtils::version() {
     return QStringLiteral(CAELESTIA_VERSION);
+}
+
+QString CUtils::cliVersion() {
+    return caelestia::utils::installedComponents().value(u"caelestia-cli"_sv).version;
+}
+
+QString CUtils::libVersion() {
+    return caelestia::utils::installedComponents().value(u"caelestia-lib"_sv).version;
+}
+
+QString CUtils::quickshellVersion() {
+    if (!m_quickshellVersionRequested) {
+        m_quickshellVersionRequested = true;
+        fetchQuickshellVersion();
+    }
+
+    return m_quickshellVersion;
+}
+
+void CUtils::fetchQuickshellVersion() {
+    auto* const proc = new QProcess(this);
+    proc->setStandardErrorFile(QProcess::nullDevice());
+
+    QObject::connect(proc, &QProcess::errorOccurred, this, [proc](QProcess::ProcessError error) {
+        qCWarning(lcCUtils) << "Failed to get quickshell version:" << proc->errorString();
+        if (error == QProcess::FailedToStart)
+            proc->deleteLater();
+    });
+    QObject::connect(proc, &QProcess::finished, this, [this, proc] {
+        // e.g. "Quickshell 0.3.0 (revision ...)"
+        m_quickshellVersion = QString::fromUtf8(proc->readAllStandardOutput()).section(u' ', 1, 1).trimmed();
+        emit quickshellVersionChanged();
+        proc->deleteLater();
+    });
+
+    proc->start(u"quickshell"_s, { u"--version"_s });
 }
 
 QString CUtils::qtVersion() {
