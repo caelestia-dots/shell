@@ -992,16 +992,16 @@ programs.caelestia = {
       { id = "battery"; enabled = false; }
     ];
   };
-  cli = {
-    enable = true; # Also add caelestia-cli to path
-    settings = {
-      theme.enableGtk = false;
+  config.settings = {
+    theme.targets = {
+      gtk = false;
     };
   };
+  cli.enable = true; # Also add caelestia-cli to path
 };
 ```
 
-The module automatically adds the shell to the path with **full functionality**. The CLI is not required; however, you can enable and configure it.
+The module automatically adds the shell to the path with **full functionality**. The CLI is not required; however, you can enable it.
 
 </details>
 
