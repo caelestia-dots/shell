@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Caelestia.Config
 import qs.components
+import qs.components.effects
 import qs.services
 
 Item {
@@ -43,7 +44,56 @@ Item {
         const p = viewWrap.mapFromItem(root, MissionDrag.cursorPos.x - screen.x, MissionDrag.cursorPos.y - screen.y);
         return viewWrap.contains(p);
     }
+    // Only lean the strip toward NewWorkspaceCard once the cursor is on or past the last card
+    readonly property bool nearNew: {
+        if (!offerNew)
+            return false;
+        void root.cardsVersion;
+        const ws = root.ownGroup?.workspaces ?? [];
+        if (ws.length === 0)
+            return false;
+        const lastCard = root.cardItemFor(String(ws[ws.length - 1]));
+        if (!lastCard)
+            return false;
+        const p = viewWrap.mapFromItem(root, MissionDrag.cursorPos.x - screen.x, MissionDrag.cursorPos.y - screen.y);
+        return p.x + viewWrap.contentX >= groupItem.x + lastCard.x;
+    }
     property real _scrollBeforeOffer: 0
+    // Drag-only edge autoscroll velocity (px/s), using fadeWidth as the hot zone
+    readonly property real edgeScrollVelocity: {
+        if (!root.screenState.missionControl || !viewWrap.overflowing || viewWrap.dragging)
+            return 0;
+        let gx = 0;
+        let gy = 0;
+        if (MissionDrag.dragActive) {
+            gx = MissionDrag.cursorPos.x;
+            gy = MissionDrag.cursorPos.y;
+        } else if (WorkspaceReorder.dragWsFrom !== "" && WorkspaceReorder.dragWsScreen === root.screen.name) {
+            gx = WorkspaceReorder.dragWsPos.x;
+            gy = WorkspaceReorder.dragWsPos.y;
+        } else {
+            return 0;
+        }
+        const rx = gx - root.screen.x;
+        const ry = gy - root.screen.y;
+        const p = viewWrap.mapFromItem(root, rx, ry);
+        if (rx < 0 || rx > root.width || p.y < 0 || p.y > viewWrap.height)
+            return 0;
+        const zone = viewWrap.fadeWidth;
+        if (zone <= 0)
+            return 0;
+        const maxScroll = Math.max(0, viewWrap.contentWidth - viewWrap.width);
+        const maxSpeed = Math.max(960, viewWrap.width * 0.75);
+        if (p.x < zone && viewWrap.contentX > 0.5) {
+            const t = Math.max(0, Math.min(1, (zone - p.x) / zone));
+            return -maxSpeed * t * t;
+        }
+        if (p.x > viewWrap.width - zone && viewWrap.contentX < maxScroll - 0.5) {
+            const t = Math.max(0, Math.min(1, (p.x - (viewWrap.width - zone)) / zone));
+            return maxSpeed * t * t;
+        }
+        return 0;
+    }
     // Keep the focused workspace's card in view. These change again once a new card is laid out
     readonly property Item activeCard: {
         void root.cardsVersion;
@@ -109,7 +159,8 @@ Item {
             return;
 
         const end = Math.max(0, viewWrap.contentWidth - viewWrap.width);
-        const reveal = Math.min(activeCardX - cardGap, Math.max(viewWrap.contentX, activeCardX + activeCardWidth + cardGap - viewWrap.width));
+        const revealMargin = Math.max(root.cardGap, viewWrap.fadeWidth);
+        const reveal = Math.min(activeCardX - revealMargin, Math.max(viewWrap.contentX, activeCardX + activeCardWidth + revealMargin - viewWrap.width));
         const target = Math.max(0, Math.min(end, reveal));
 
         followAnim.stop();
@@ -139,13 +190,49 @@ Item {
             MissionControlState.setQmlShift(false);
     }
 
-    // Scroll the offer into view if the strip is full, and scroll back when it goes
-    onOfferNewChanged: {
-        const end = groupItem.x + newCard.x + newCard.width - viewWrap.width;
-        if (offerNew)
-            _scrollBeforeOffer = viewWrap.contentX;
-        const target = offerNew ? Math.max(end, viewWrap.contentX) : _scrollBeforeOffer;
+    function revealScrollFor(card: var, baseScroll: real, maxScroll: real): real {
+        if (!card)
+            return Math.max(0, Math.min(maxScroll, baseScroll));
+        const cardX = groupItem.x + card.x;
+        const revealMargin = Math.max(root.cardGap, viewWrap.fadeWidth);
+        const reveal = Math.min(cardX - revealMargin, Math.max(baseScroll, cardX + card.width + revealMargin - viewWrap.width));
+        return Math.max(0, Math.min(maxScroll, reveal));
+    }
+
+    function followHovered(): void {
+        if (!MissionDrag.dragActive || root.nearNew || viewWrap.dragging || root.edgeScrollVelocity !== 0)
+            return;
+        const card = root.cardItemFor(MissionDrag.hoverWs);
+        if (!card)
+            return;
+        const maxScroll = Math.max(0, groupItem.x + groupItem.width - viewWrap.width);
+        const target = root.revealScrollFor(card, viewWrap.contentX, maxScroll);
         followAnim.stop();
+        if (target !== viewWrap.contentX) {
+            followAnim.to = target;
+            followAnim.start();
+        }
+    }
+
+    // Only lean the strip toward NewWorkspaceCard once within one workspace of it;
+    // drag exit returns to _scrollBeforeOffer while keeping the hovered card clear.
+    onNearNewChanged: {
+        if (nearNew)
+            _scrollBeforeOffer = viewWrap.contentX;
+        if (root.edgeScrollVelocity !== 0)
+            return;
+        followAnim.stop();
+        let target;
+        if (nearNew) {
+            const end = Math.max(0, groupItem.x + newCard.x + newCard.width - viewWrap.width);
+            target = Math.max(end, viewWrap.contentX);
+        } else if (MissionDrag.dragActive) {
+            const maxScroll = Math.max(0, groupItem.x + groupItem.width - viewWrap.width);
+            target = root.revealScrollFor(root.cardItemFor(MissionDrag.hoverWs), _scrollBeforeOffer, maxScroll);
+        } else {
+            Qt.callLater(root.followActive);
+            return;
+        }
         if (target !== viewWrap.contentX) {
             followAnim.to = target;
             followAnim.start();
@@ -177,6 +264,23 @@ Item {
         type: Anim.DefaultEffects
     }
 
+    FrameAnimation {
+        id: edgeScroller
+
+        running: root.edgeScrollVelocity !== 0
+        onTriggered: {
+            const maxScroll = Math.max(0, viewWrap.contentWidth - viewWrap.width);
+            if (maxScroll <= 0)
+                return;
+            const dt = Math.min(0.05, frameTime);
+            const next = Math.max(0, Math.min(maxScroll, viewWrap.contentX + root.edgeScrollVelocity * dt));
+            if (next !== viewWrap.contentX) {
+                followAnim.stop();
+                viewWrap.contentX = next;
+            }
+        }
+    }
+
     Connections {
         function onMissionControlChanged(): void {
             if (root.screenState.missionControl)
@@ -184,6 +288,14 @@ Item {
         }
 
         target: root.screenState
+    }
+
+    Connections {
+        function onHoverWsChanged(): void {
+            Qt.callLater(root.followHovered);
+        }
+
+        target: MissionDrag
     }
 
     // Single downsampled wallpaper (no blur) shared by all workspace cards
@@ -203,11 +315,64 @@ Item {
     Flickable {
         id: viewWrap
 
+        readonly property bool overflowing: width > 0 && contentWidth > width + 0.5
+        readonly property real fadeWidth: Math.min(width / 4, Tokens.spacing.large * 3)
+        readonly property real fadeStop: width > 0 ? Math.min(0.49, fadeWidth / width) : 0
+        property real leftFadeOpacity: contentX > 0.5 ? 0 : 1
+        property real rightFadeOpacity: contentX < contentWidth - width - 0.5 ? 0 : 1
+
         flickableDirection: Flickable.HorizontalFlick
         contentWidth: groupItem.x + groupItem.width + (root.offerNew ? newCard.width + root.cardGap : 0)
         contentHeight: height
         interactive: contentWidth > width && WorkspaceReorder.dragWsFrom === ""
         clip: true
+
+        layer.enabled: root.screenState.missionControl && overflowing
+        layer.effect: Mask {
+            maskSource: stripFadeMask
+
+            Rectangle {
+                id: stripFadeMask
+
+                width: viewWrap.width
+                height: viewWrap.height
+                visible: false
+                layer.enabled: true
+
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+
+                    GradientStop {
+                        position: 0
+                        color: Qt.rgba(0, 0, 0, viewWrap.leftFadeOpacity)
+                    }
+                    GradientStop {
+                        position: viewWrap.fadeStop
+                        color: Qt.rgba(0, 0, 0, 1)
+                    }
+                    GradientStop {
+                        position: 1 - viewWrap.fadeStop
+                        color: Qt.rgba(0, 0, 0, 1)
+                    }
+                    GradientStop {
+                        position: 1
+                        color: Qt.rgba(0, 0, 0, viewWrap.rightFadeOpacity)
+                    }
+                }
+            }
+        }
+
+        Behavior on leftFadeOpacity {
+            Anim {
+                type: Anim.SlowEffects
+            }
+        }
+
+        Behavior on rightFadeOpacity {
+            Anim {
+                type: Anim.SlowEffects
+            }
+        }
 
         onContentWidthChanged: Qt.callLater(root.followActive)
         onWidthChanged: Qt.callLater(root.followActive)

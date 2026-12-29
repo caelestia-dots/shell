@@ -65,7 +65,7 @@ Item {
                 return Qt.rect(pad, pad, availW, availH);
             const comps = ShellState.componentsFor(root.screen);
             const border = Config.border.thickness;
-            const edgePad = 25; // mirrors Drawers.qml MC-open edgePad
+            const edgePad = MissionControlState.edgePad;
             const stripH = comps?.panels?.missionControl?.implicitHeight ?? 0;
             const workX = (comps?.bar?.exclusiveZone ?? border) + edgePad;
             const workY = border + stripH + edgePad;

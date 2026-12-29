@@ -6,6 +6,7 @@ import qs.components
 import qs.components.controls
 import qs.modules.bar as Bar
 import qs.modules.bar.popouts as BarPopouts
+import qs.services
 
 CustomMouseArea {
     id: root
@@ -23,6 +24,7 @@ CustomMouseArea {
     property bool osdShortcutActive
     property bool utilitiesShortcutActive
     property bool sidebarShortcutActive
+    readonly property bool mcDragging: MissionDrag.dragActive || WindowDrag.active || WorkspaceReorder.dragWsFrom !== ""
 
     function withinPanelHeight(panel: Item, x: real, y: real): bool {
         const panelY = root.borderThickness + panel.y;
@@ -44,7 +46,7 @@ CustomMouseArea {
 
     function inMissionCorner(x: real, y: real): bool {
         const strip = panels.missionControl;
-        if (!screenState.missionControl || strip.offsetScale > 0.5)
+        if (mcDragging || !screenState.missionControl || strip.offsetScale > 0.5)
             return false;
         const size = Tokens.padding.large * 4;
         const right = bar.implicitWidth + strip.x + strip.width;
@@ -55,7 +57,7 @@ CustomMouseArea {
     // Once open, anywhere above the sidebar in its own column keeps it open
     function inMissionColumn(x: real, y: real): bool {
         const strip = panels.missionControl;
-        if (!screenState.missionControl || strip.offsetScale > 0.5)
+        if (mcDragging || !screenState.missionControl || strip.offsetScale > 0.5)
             return false;
         const bottom = borderThickness + Math.max(strip.y + strip.height, panels.sidebar.y);
         return x >= width - panels.sidebar.width - Config.border.rounding && y <= bottom + Config.border.rounding;
@@ -152,10 +154,10 @@ CustomMouseArea {
                 root.panels.osd.hovered = true;
             }
 
-            const showSidebar = pressed && dragStart.x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panels.sidebar.x);
+            const showSidebar = !mcDragging && pressed && dragStart.x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panels.sidebar.x);
 
             // Show sidebar on hover (top-right corner, bounded by notification panel height)
-            if (Config.sidebar.showOnHover && Config.sidebar.enabled) {
+            if (Config.sidebar.showOnHover && Config.sidebar.enabled && !mcDragging) {
                 const sidebarTriggerY = Math.max(Config.sidebar.minHoverThreshold, panels.notifications.y + panels.notifications.height + borderThickness);
                 const showSidebarHover = inMissionCorner(x, y) || (x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panels.sidebar.x) && y <= sidebarTriggerY);
                 if (showSidebarHover && !screenState.sidebar)
@@ -203,11 +205,11 @@ CustomMouseArea {
             // Show/hide sidebar on hover
             if (Config.sidebar.showOnHover && Config.sidebar.enabled && !pressed) {
                 const sidebarTriggerY = Math.max(Config.sidebar.minHoverThreshold, panels.notifications.y + panels.notifications.height + borderThickness);
-                const showSidebarHover = inMissionCorner(x, y) || (x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panels.sidebar.x) && y <= sidebarTriggerY);
+                const showSidebarHover = !mcDragging && (inMissionCorner(x, y) || (x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panels.sidebar.x) && y <= sidebarTriggerY));
                 if (showSidebarHover && !screenState.sidebar) {
                     screenState.sidebar = true;
                 } else if (!sidebarShortcutActive) {
-                    const inSidebarArea = inMissionCorner(x, y) || inMissionColumn(x, y) || inRightPanel(panels.sidebar, x, y) || inRightPanel(panels.sessionWrapper, x, y) || inRightPanel(panels.utilities, x, y);
+                    const inSidebarArea = !mcDragging && (inMissionCorner(x, y) || inMissionColumn(x, y) || inRightPanel(panels.sidebar, x, y) || inRightPanel(panels.sessionWrapper, x, y) || inRightPanel(panels.utilities, x, y));
                     if (!inSidebarArea)
                         screenState.sidebar = false;
                 } else if (showSidebarHover) {

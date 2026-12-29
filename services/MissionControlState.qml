@@ -42,6 +42,7 @@ Singleton {
     property bool closeComboHeld: false
 
     // Compaction (WorkspacePolicy) waits while anything is being dragged or MC is open
+    readonly property real edgePad: 25 // extra work-area padding while Mission Control is open
     readonly property bool freezeCompaction: MissionDrag.dragActive || WindowDrag.active || WorkspaceReorder.dragWsFrom !== "" || WorkspaceReorder.reorderPaused || isOpen
 
     // Shared wallpaper URL derived from Wallpapers singleton
