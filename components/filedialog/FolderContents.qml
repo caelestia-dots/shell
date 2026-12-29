@@ -73,6 +73,7 @@ Item {
         const cur = filtered.indexOf(dState.selectedPath);
         const next = Math.max(0, Math.min(grid.count - 1, cur + delta));
         dState.select(filtered.entryAt(next));
+        grid.ensureVisible(next);
     }
 
     function navLeft(): void {
@@ -257,6 +258,7 @@ Item {
 
             useCustomViewport: true
             viewport: Qt.rect(0, view.contentY, width, view.height)
+            onViewportAdjustNeeded: delta => view.contentY += delta
 
             model: FilterModel {
                 id: filtered

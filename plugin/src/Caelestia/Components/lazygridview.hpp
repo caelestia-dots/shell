@@ -1,5 +1,6 @@
 #pragma once
 
+#include <qabstractitemmodel.h>
 #include <qhash.h>
 #include <qqmlintegration.h>
 #include <qquickitem.h>
@@ -81,6 +82,8 @@ public:
     void setDamping(qreal damping);
 
     [[nodiscard]] bool animating() const;
+
+    Q_INVOKABLE void ensureVisible(int index);
 
     // Advances all active springs by dt seconds
     Q_INVOKABLE void step(qreal dt);
@@ -173,6 +176,8 @@ private:
 
     QVector<qreal> m_rowTops;
     QVector<qreal> m_rowHeights;
+    QPersistentModelIndex m_revealIndex;
+    qreal m_revealFrom = 0;
 
     // Pre-resize layout, so reflow-created items spring in from their old slot
     bool m_resizeAnim = false;
