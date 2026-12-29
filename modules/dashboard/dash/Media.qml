@@ -21,6 +21,7 @@ Item {
     }
 
     readonly property real arcCoverGap: Tokens.spacing.extraSmall
+    readonly property bool hasPausedGif: Config.paths.mediaPausedGif != ""
 
     anchors.top: parent.top
     anchors.bottom: parent.bottom
@@ -173,9 +174,9 @@ Item {
         anchors.bottomMargin: Tokens.padding.large
         anchors.margins: Tokens.padding.extraLargeIncreased
 
-        playing: Players.active?.isPlaying ?? false
-        speed: Audio.beatTracker.bpm / Config.general.mediaGifSpeedAdjustment
-        source: Paths.absolutePath(Config.paths.mediaGif)
+        playing: root.hasPausedGif || (Players.active?.isPlaying ?? false)
+        speed: (root.hasPausedGif && !(Players.active?.isPlaying ?? false)) ? 1 : Audio.beatTracker.bpm / Config.general.mediaGifSpeedAdjustment
+        source: (root.hasPausedGif && !(Players.active?.isPlaying ?? false)) ? Paths.absolutePath(Config.paths.mediaPausedGif) : Paths.absolutePath(Config.paths.mediaGif)
         asynchronous: true
         fillMode: AnimatedImage.PreserveAspectFit
     }
