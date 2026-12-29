@@ -147,6 +147,15 @@ Item {
                     ? Qt.size(Math.max(1, Math.round(s[0] * 0.25)), Math.max(1, Math.round(s[1] * 0.25)))
                     : Qt.size(0, 0);
             }
+            // Size the capture view and grabToImage from the actual buffer dimensions
+            // (view.sourceSize), falling back to thumbSize — avoids baking transparent
+            // letterbox bars when lastIpcObject.size lags behind Hyprland's layout.
+            readonly property size grabSize: {
+                const s = view.sourceSize;
+                return s && s.width > 0 && s.height > 0
+                    ? Qt.size(Math.max(1, Math.round(s.width * 0.25)), Math.max(1, Math.round(s.height * 0.25)))
+                    : thumbSize;
+            }
             readonly property string normAddress: String(modelData?.address ?? "").replace(/^0x/, "").toLowerCase()
             // Null while this window is being closed
             readonly property var target: (closing || WorkspaceCloser.releasing.includes(String(modelData?.address))) ? null : (modelData?.wayland ?? null)
@@ -204,8 +213,8 @@ Item {
                 MissionControlState.removeCapture(key, cell);
             }
 
-            width: thumbSize.width
-            height: thumbSize.height
+            width: grabSize.width
+            height: grabSize.height
 
             onShapeChanged: {
                 if (!shape || closing)
@@ -267,22 +276,38 @@ Item {
                         return;
                     cell.grabbing = true;
                     cell.grabAt = Date.now();
-                    const ok = grabToImage(result => {
-                        if (!cell.closing)
-                            cell.grab = result;
-                        view.captureSource = null;
-                        cell.grabbing = false;
-                        root.releaseSlot(cell);
-                        if (cell.again) {
-                            cell.again = false;
-                            Qt.callLater(() => cell.refresh());
+                    Qt.callLater(() => {
+                        if (!view || cell.closing || !view.hasContent) {
+                            cell.grabbing = false;
+                            if (view)
+                                view.captureSource = null;
+                            root.releaseSlot(cell);
+                            return;
                         }
-                    }, cell.thumbSize);
-                    if (!ok) {
-                        cell.grabbing = false;
-                        view.captureSource = null;
-                        root.releaseSlot(cell);
-                    }
+                        const sz = cell.grabSize;
+                        if (sz.width <= 0 || sz.height <= 0) {
+                            cell.grabbing = false;
+                            view.captureSource = null;
+                            root.releaseSlot(cell);
+                            return;
+                        }
+                        const ok = view.grabToImage(result => {
+                            if (!cell.closing)
+                                cell.grab = result;
+                            view.captureSource = null;
+                            cell.grabbing = false;
+                            root.releaseSlot(cell);
+                            if (cell.again) {
+                                cell.again = false;
+                                Qt.callLater(() => cell.refresh());
+                            }
+                        }, sz);
+                        if (!ok) {
+                            cell.grabbing = false;
+                            view.captureSource = null;
+                            root.releaseSlot(cell);
+                        }
+                    });
                 }
             }
 

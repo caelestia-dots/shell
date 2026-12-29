@@ -102,11 +102,10 @@ Item {
                 return Qt.rect(0, 0, 0, 0);
             const bboxW = maxX - minX;
             const bboxH = maxY - minY;
-            const s2 = Math.min(rectW / bboxW, rectH / bboxH);
-            const ox = rectX + (rectW - bboxW * s2) / 2;
-            const oy = rectY + (rectH - bboxH * s2) / 2;
-            return Qt.rect(ox + (ipc.at[0] - minX) * s2, oy + (ipc.at[1] - minY) * s2,
-                Math.max(0, ipc.size[0] * s2), Math.max(0, ipc.size[1] * s2));
+            const sx = rectW / bboxW;
+            const sy = rectH / bboxH;
+            return Qt.rect(rectX + (ipc.at[0] - minX) * sx, rectY + (ipc.at[1] - minY) * sy,
+                Math.max(0, ipc.size[0] * sx), Math.max(0, ipc.size[1] * sy));
         }
         backdrop: root.hostCard ? root.hostCard.blurredBackdrop : null
         backdropRect: Qt.rect(x, y, width, height)
