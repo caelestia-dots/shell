@@ -15,10 +15,21 @@ StyledRect {
     readonly property int padding: Config.bar.clock.background ? Tokens.padding.medium : Tokens.padding.extraSmall
     readonly property var font: Tokens.font.body.builders.small.scale(1.1)
 
-    function fontFor(text: string, metricWidth: int): font {
-        // We don't count seconds for the max width because it changes too often
-        const scale = text === "11" ? 1.15 : Math.min(1.05, Math.max(hourMetrics.width, minMetrics.width) / metricWidth);
-        return root.font.width(scale * 100).letterSpacing(scale).build();
+    // Tabular figures: every digit has the same advance width, so the clock
+    // columns stop shifting as digits change (same pattern as Preview.qml)
+    function withTnum(f: font): font {
+        const out = Qt.font(f);
+        out.features = Object.assign({}, out.features, {
+            "tnum": 1
+        });
+        return out;
+    }
+
+    // Fixed font for every row: with tabular figures each digit occupies the
+    // same advance, so no per-line scaling is needed to keep columns steady.
+    // letterSpacing is absolute, tightened 1.25px from the previous scale value.
+    function fontFor(): font {
+        return root.withTnum(root.font.width(105).letterSpacing(-0.2).build());
     }
 
     implicitWidth: Tokens.sizes.bar.innerWidth
@@ -34,7 +45,7 @@ StyledRect {
         spacing: Tokens.spacing.extraSmall
 
         Loader {
-            Layout.alignment: Qt.AlignHCenter
+            Layout.alignment: Qt.AlignLeft
             asynchronous: true
             active: Config.bar.clock.showIcon
             visible: active
@@ -46,7 +57,7 @@ StyledRect {
         }
 
         Loader {
-            Layout.alignment: Qt.AlignHCenter
+            Layout.alignment: Qt.AlignLeft
             asynchronous: true
             active: Config.bar.clock.showDate
             visible: active
@@ -55,16 +66,16 @@ StyledRect {
                 spacing: layout.spacing - 4
 
                 StyledText {
-                    Layout.alignment: Qt.AlignHCenter
+                    Layout.alignment: Qt.AlignLeft
                     text: Time.format("ddd")
                     font: Tokens.font.body.builders.small.scale(0.9).build()
                     color: root.colour
                 }
 
                 StyledText {
-                    Layout.alignment: Qt.AlignHCenter
+                    Layout.alignment: Qt.AlignLeft
                     text: Time.format("d")
-                    font: root.font.scale(1.1).build()
+                    font: root.withTnum(root.font.scale(1.1).build())
                     color: root.colour
                 }
 
@@ -81,58 +92,38 @@ StyledRect {
         }
 
         StyledText {
-            Layout.alignment: Qt.AlignHCenter
+            Layout.alignment: Qt.AlignLeft
             text: Time.hourStr
-            font: root.fontFor(text, hourMetrics.width)
+            font: root.fontFor()
             color: root.colour
-
-            TextMetrics {
-                id: hourMetrics
-
-                font: root.font.build()
-                text: Time.hourStr
-            }
         }
 
+        // Row margins tightened so inter-row ink gap ≈ inter-digit gap
         StyledText {
-            Layout.topMargin: -parent.spacing - 4
-            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: -parent.spacing - 7
+            Layout.alignment: Qt.AlignLeft
             text: Time.minuteStr
-            font: root.fontFor(text, minMetrics.width)
+            font: root.fontFor()
             color: root.colour
-
-            TextMetrics {
-                id: minMetrics
-
-                font: root.font.build()
-                text: Time.minuteStr
-            }
         }
 
         Loader {
-            Layout.topMargin: -parent.spacing - 4
-            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: -parent.spacing - 7
+            Layout.alignment: Qt.AlignLeft
             asynchronous: true
             active: Config.bar.clock.showSeconds
             visible: active
 
             sourceComponent: StyledText {
                 text: Time.format("ss")
-                font: root.fontFor(text, secMetrics.width)
+                font: root.fontFor()
                 color: root.colour
-
-                TextMetrics {
-                    id: secMetrics
-
-                    font: root.font.build()
-                    text: Time.format("ss")
-                }
             }
         }
 
         Loader {
-            Layout.topMargin: -parent.spacing - 4
-            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: -parent.spacing - 7
+            Layout.alignment: Qt.AlignLeft
             asynchronous: true
             active: Units.twelveHourClock
             visible: active
