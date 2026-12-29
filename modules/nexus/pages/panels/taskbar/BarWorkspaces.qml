@@ -25,8 +25,8 @@ PageBase {
         ToggleRow {
             first: true
             last: true
-            text: Tr.tr("Gapless workspaces")
-            subtext: Tr.tr("Close gaps as workspaces empty, keeping numbering contiguous. Off: vanilla Hyprland numbering")
+            text: Tr.tr("Auto Compaction")
+            subtext: Tr.tr("Automatically delete gaps between workspaces. Off: emptied workspaces are kept")
             checked: GlobalConfig.missionControl.dynamicWorkspaces
             onToggled: GlobalConfig.missionControl.dynamicWorkspaces = checked
         }
@@ -112,6 +112,14 @@ PageBase {
             text: Tr.trCtx("Occupied background", "bar workspaces")
             checked: Config.bar.workspaces.occupiedBg
             onToggled: GlobalConfig.bar.workspaces.occupiedBg = checked
+        }
+
+        ToggleRow {
+            text: Tr.trCtx("Show unoccupied", "bar workspaces")
+            subtext: Tr.tr("Controlled by Auto Compaction")
+            enabled: false
+            opacity: 0.5
+            checked: !GlobalConfig.missionControl.dynamicWorkspaces
         }
 
         ToggleRow {

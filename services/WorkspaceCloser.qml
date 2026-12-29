@@ -57,7 +57,9 @@ Singleton {
         const monitor = _closingMonitor;
         _reset();
 
-        // Wait briefly so the closing windows are gone before focus leaves
+        WorkspacePolicy.forget(Number(id));
+
+        // Wait briefly so WorkspacePolicy's 100ms persist timer drops persistent=true before focus leaves
         root._pendingLeaveId = id;
         root._pendingLeaveMon = monitor;
         leaveTimer.restart();
