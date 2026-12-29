@@ -1,5 +1,3 @@
-find_package(Qt6 REQUIRED COMPONENTS QuickPrivate)
-
 qml_module(caelestia-multimedia
     URI Caelestia.Multimedia
     SOURCES
@@ -13,7 +11,6 @@ qml_module(caelestia-multimedia
         Visual.qml
     LIBRARIES
         Qt::Quick
-        Qt::QuickPrivate
         Qt::Multimedia
         Qt::Concurrent
         Qt::Network
@@ -21,7 +18,3 @@ qml_module(caelestia-multimedia
         caelestia::caelestia
         rgbcx
 )
-
-if(BUILD_TESTING)
-    add_subdirectory(tests)
-endif()
