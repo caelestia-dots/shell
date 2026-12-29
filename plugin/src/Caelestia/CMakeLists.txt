@@ -12,6 +12,7 @@ qml_module(caelestia-core
         Qt::Quick
         Qt::Concurrent
         PkgConfig::Qalculate
+        caelestia::caelestia
 )
 target_link_libraries(caelestia-core PUBLIC caelestia-util)
 
