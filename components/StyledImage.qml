@@ -20,7 +20,8 @@ Item {
     readonly property alias status: image.status
     readonly property alias backer: image
 
-    readonly property real dpr: (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1
+    // Skip dpr scale on image providers or scalable images
+    readonly property real sourceScale: /^image:\/\/|\.(svgz?|pdf)$/i.test(actualSource) ? 1 : ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1)
     readonly property string actualSource: {
         const src = source.toString();
 
@@ -44,14 +45,14 @@ Item {
         image.source = actualSource;
     }
 
-    implicitWidth: implicitSize || (image.implicitWidth / dpr)
-    implicitHeight: implicitSize || (image.implicitHeight / dpr)
+    implicitWidth: implicitSize || (image.implicitWidth / sourceScale)
+    implicitHeight: implicitSize || (image.implicitHeight / sourceScale)
 
     Image {
         id: image
 
         anchors.fill: parent
         fillMode: root.type === StyledImage.Image ? Image.PreserveAspectCrop : Image.PreserveAspectFit
-        sourceSize: Qt.size(root.width * root.dpr, root.height * root.dpr)
+        sourceSize: Qt.size(root.width * root.sourceScale, root.height * root.sourceScale)
     }
 }
