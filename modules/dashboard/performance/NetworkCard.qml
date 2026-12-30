@@ -10,6 +10,8 @@ import qs.components
 StyledRect {
     id: root
 
+    readonly property real minWidth: layout.implicitWidth + layout.anchors.margins * 2
+
     color: Colours.tPalette.surfaceContainer
     radius: Tokens.rounding.extraLarge
 

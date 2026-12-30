@@ -113,8 +113,15 @@ Item {
         id: dashboard
 
         screenState: root.screenState
+        sidebar: sidebar
+        maxWidth: root.width - sidebar.width
 
         anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: {
+            const sideSpace = Math.max(0, (root.width - width) / 2);
+            const shift = Math.min(sideSpace, Math.max(0, sidebar.width - sideSpace));
+            return -shift * (1 - sidebar.offsetScale);
+        }
         anchors.top: parent.top
     }
 
