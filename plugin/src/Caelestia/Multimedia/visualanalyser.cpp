@@ -46,6 +46,14 @@ void VisualAnalyser::componentComplete() {
 }
 
 void VisualAnalyser::resolve() {
+    if (m_analysis.dominant.isValid()) {
+        m_analysis = {};
+        emit dominantColourChanged();
+        emit luminanceChanged();
+    }
+    if (m_source.isEmpty())
+        return;
+
     const auto source =
         m_source.startsWith(u"image://icon//") ? m_source.sliced(QStringView(u"image://icon/").size()) : m_source;
     const QUrl url(source);
@@ -62,7 +70,8 @@ void VisualAnalyser::resolve() {
 }
 
 void VisualAnalyser::analyse(const QString& path) {
-    apply(media::analyseForPath(path));
+    if (!path.isEmpty())
+        apply(media::analyseForPath(path));
 }
 
 void VisualAnalyser::analyseProvider(const QUrl& url) {
@@ -77,19 +86,21 @@ void VisualAnalyser::analyseProvider(const QUrl& url) {
     // Keep the ?path= / ?fallback= query, drop only scheme, host and leading slash
     const auto id = url.toString(QUrl::RemoveScheme | QUrl::RemoveAuthority).mid(1);
 
+    QImage image;
     if (base->imageType() == QQmlImageProviderBase::Image) {
         auto* const provider = static_cast<QQuickImageProvider*>(base);
-        auto image = provider->requestImage(id, nullptr, k_providerSize).copy();
-        apply(QtConcurrent::run([image = std::move(image)] {
-            return media::analyseImage(image);
-        }));
+        image = provider->requestImage(id, nullptr, k_providerSize).copy();
     } else if (base->imageType() == QQmlImageProviderBase::Pixmap) {
         auto* const provider = static_cast<QQuickImageProvider*>(base);
-        auto image = provider->requestPixmap(id, nullptr, k_providerSize).toImage();
-        apply(QtConcurrent::run([image = std::move(image)] {
-            return media::analyseImage(image);
-        }));
+        image = provider->requestPixmap(id, nullptr, k_providerSize).toImage();
     }
+
+    if (image.isNull())
+        return;
+
+    apply(QtConcurrent::run([image = std::move(image)] {
+        return media::analyseImage(image);
+    }));
 }
 
 void VisualAnalyser::apply(QFuture<media::Analysis> future) {
