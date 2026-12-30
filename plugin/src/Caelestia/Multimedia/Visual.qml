@@ -58,7 +58,7 @@ Item {
 
         source: vis.imagePath
         sourceSize: vis.sourceSize
-        asynchronous: !source.toString().startsWith("image://icon/")
+        asynchronous: !source.toString().startsWith("image://")
         autoTransform: true
         fillMode: vis.fillMode
     }

@@ -40,7 +40,7 @@ Item {
     }
 
     onActualSourceChanged: {
-        image.asynchronous = !actualSource.startsWith("image://icon/");
+        image.asynchronous = !actualSource.startsWith("image://");
         image.source = actualSource;
     }
 
