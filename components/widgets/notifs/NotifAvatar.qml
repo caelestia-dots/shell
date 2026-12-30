@@ -234,7 +234,7 @@ Item {
                 source: fadeIcon.loadedSource
             }
         }
- 
+
         onStatusChanged: {
             if (status !== Image.Error || source.toString() !== root.iconSource)
                 return;
@@ -244,7 +244,7 @@ Item {
             else
                 root.iconFailed = true;
         }
- 
+
         // Keep the outgoing icon while the loader fades to the material glyph.
         Binding on source {
             when: root.hasIcon
