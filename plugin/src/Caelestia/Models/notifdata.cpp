@@ -64,13 +64,6 @@ QString keyForImage(const QImage& image) {
     return QString::fromLatin1(hash.result().toHex());
 }
 
-QByteArray readFile(const QString& path) {
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
-        return {};
-    return file.readAll();
-}
-
 QByteArray encodeImage(const QImage& image) {
     QByteArray bytes;
     QBuffer buffer(&bytes);
@@ -85,16 +78,21 @@ QSize cacheSizeFor(const QSize& size) {
     return scaled.width() < size.width() ? scaled : size;
 }
 
-QByteArray readThumbnail(const QString& path) {
-    QImageReader reader(path);
+QByteArray readThumbnail(QFile& file) {
+    const auto readRaw = [&file] {
+        file.seek(0);
+        return file.readAll();
+    };
+
+    QImageReader reader(&file);
     const auto size = reader.size();
     const auto scaled = cacheSizeFor(size);
     if (!size.isValid() || scaled == size)
-        return readFile(path);
+        return readRaw();
 
     reader.setScaledSize(scaled);
     const auto image = reader.read();
-    return image.isNull() ? readFile(path) : encodeImage(image);
+    return image.isNull() ? readRaw() : encodeImage(image);
 }
 
 QString thumbnailKey(const QString& path) {
@@ -391,8 +389,12 @@ void NotifData::cacheIcon() {
     if (!path.startsWith(u'/'))
         return;
 
-    storeImage(m_appIcon, thumbnailKey(path), [path] {
-        return readThumbnail(path);
+    auto file = std::make_shared<QFile>(path);
+    if (!file->open(QIODevice::ReadOnly))
+        return;
+
+    storeImage(m_appIcon, thumbnailKey(path), [file = std::move(file)] {
+        return readThumbnail(*file);
     });
 }
 
@@ -405,8 +407,12 @@ void NotifData::cacheImage() {
     const QUrl url(source);
     if (url.scheme() != u"image") {
         const auto path = url.isLocalFile() ? url.toLocalFile() : source;
-        storeImage(m_image, thumbnailKey(path), [path] {
-            return readThumbnail(path);
+        auto file = std::make_shared<QFile>(path);
+        if (!file->open(QIODevice::ReadOnly))
+            return;
+
+        storeImage(m_image, thumbnailKey(path), [file = std::move(file)] {
+            return readThumbnail(*file);
         });
         return;
     }
