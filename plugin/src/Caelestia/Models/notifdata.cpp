@@ -5,6 +5,7 @@
 #include <qdatetime.h>
 #include <qfile.h>
 #include <qimage.h>
+#include <qimagereader.h>
 #include <qloggingcategory.h>
 #include <qmetaobject.h>
 #include <qqml.h>
@@ -31,7 +32,7 @@ using Qt::StringLiterals::operator""_s;
 namespace {
 
 constexpr int k_cacheVersion = 1;
-constexpr QSize k_providerCacheSize(64, 64);
+constexpr QSize k_cacheSize(128, 128);
 
 template <typename T> bool assign(T& field, const T& value) {
     if (field == value)
@@ -75,6 +76,28 @@ QByteArray encodeImage(const QImage& image) {
     buffer.open(QIODevice::WriteOnly);
     image.save(&buffer, "PNG");
     return bytes;
+}
+
+// Smallest size covering k_cacheSize, never upscaled
+QSize cacheSizeFor(const QSize& size) {
+    const auto scaled = size.scaled(k_cacheSize, Qt::KeepAspectRatioByExpanding);
+    return scaled.width() < size.width() ? scaled : size;
+}
+
+QByteArray readThumbnail(const QString& path) {
+    QImageReader reader(path);
+    const auto size = reader.size();
+    const auto scaled = cacheSizeFor(size);
+    if (!size.isValid() || scaled == size)
+        return readFile(path);
+
+    reader.setScaledSize(scaled);
+    const auto image = reader.read();
+    return image.isNull() ? readFile(path) : encodeImage(image);
+}
+
+QString thumbnailKey(const QString& path) {
+    return utils::Cache::keyForPath(path, QString::number(k_cacheSize.width()));
 }
 
 } // namespace
@@ -367,8 +390,8 @@ void NotifData::cacheIcon() {
     if (!path.startsWith(u'/'))
         return;
 
-    storeImage(m_appIcon, utils::Cache::keyForPath(path), [path] {
-        return readFile(path);
+    storeImage(m_appIcon, thumbnailKey(path), [path] {
+        return readThumbnail(path);
     });
 }
 
@@ -376,11 +399,13 @@ void NotifData::cacheImage() {
     if (m_image.isEmpty() || m_image.startsWith(imageCache().dir()))
         return;
 
-    const QUrl url(m_image);
+    const auto source =
+        m_image.startsWith(u"image://icon//") ? m_image.sliced(QStringView(u"image://icon/").size()) : m_image;
+    const QUrl url(source);
     if (url.scheme() != u"image") {
-        const auto path = url.isLocalFile() ? url.toLocalFile() : m_image;
-        storeImage(m_image, utils::Cache::keyForPath(path), [path] {
-            return readFile(path);
+        const auto path = url.isLocalFile() ? url.toLocalFile() : source;
+        storeImage(m_image, thumbnailKey(path), [path] {
+            return readThumbnail(path);
         });
         return;
     }
@@ -408,11 +433,11 @@ void NotifData::cacheImage() {
     if (base->imageType() == QQmlImageProviderBase::Image) {
         auto* const provider = static_cast<QQuickImageProvider*>(base);
         image = QtFuture::makeReadyValueFuture(provider).then(QtFuture::Launch::Async, [id](QQuickImageProvider* p) {
-            return p->requestImage(id, nullptr, k_providerCacheSize);
+            return p->requestImage(id, nullptr, k_cacheSize);
         });
     } else if (base->imageType() == QQmlImageProviderBase::Pixmap) {
         auto* const provider = static_cast<QQuickImageProvider*>(base);
-        image = QtFuture::makeReadyValueFuture(provider->requestPixmap(id, nullptr, k_providerCacheSize).toImage());
+        image = QtFuture::makeReadyValueFuture(provider->requestPixmap(id, nullptr, k_cacheSize).toImage());
     } else {
         qCWarning(lcNotifData) << "Failed to cache image from provider - unsupported image type";
         return;
@@ -421,7 +446,9 @@ void NotifData::cacheImage() {
     image
         .then(QtFuture::Launch::Async,
             [](const QImage& img) {
-                return std::pair{ keyForImage(img), img };
+                const auto thumbnail =
+                    img.scaled(cacheSizeFor(img.size()), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                return std::pair{ keyForImage(thumbnail), thumbnail };
             })
         .then(this, [this](const std::pair<QString, QImage>& result) {
             storeImage(m_image, result.first, [img = result.second] {
