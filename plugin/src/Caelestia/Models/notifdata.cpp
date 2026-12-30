@@ -445,7 +445,10 @@ void NotifData::cacheImage() {
     QtConcurrent::run([img = std::move(image)] {
         const auto thumbnail = img.scaled(cacheSizeFor(img.size()), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         return std::pair{ keyForImage(thumbnail), thumbnail };
-    }).then(this, [this](const std::pair<QString, QImage>& result) {
+    }).then(this, [this, original = m_image](const std::pair<QString, QImage>& result) {
+        if (m_image != original)
+            return;
+
         storeImage(m_image, result.first, [img = result.second] {
             return encodeImage(img);
         });
@@ -456,21 +459,25 @@ void NotifData::storeImage(QString& target, const QString& key, utils::Cache::Pr
     if (key.isEmpty())
         return;
 
-    imageCache().lookup(key).then(this, [this, &target, key, producer = std::move(producer)](const QUrl& cached) {
-        if (!cached.isEmpty()) {
-            target = cached.toLocalFile();
-            emit changed();
-            return;
-        }
-
-        imageCache().store(key, producer).then(this, [this, &target, key](bool ok) {
-            if (!ok)
+    imageCache().lookup(key).then(
+        this, [this, &target, original = target, key, producer = std::move(producer)](const QUrl& cached) {
+            if (target != original)
                 return;
 
-            target = imageCache().pathFor(key);
-            emit changed();
+            if (!cached.isEmpty()) {
+                target = cached.toLocalFile();
+                emit changed();
+                return;
+            }
+
+            imageCache().store(key, producer).then(this, [this, &target, original, key](bool ok) {
+                if (!ok || target != original)
+                    return;
+
+                target = imageCache().pathFor(key);
+                emit changed();
+            });
         });
-    });
 }
 
 } // namespace caelestia::shell::models
