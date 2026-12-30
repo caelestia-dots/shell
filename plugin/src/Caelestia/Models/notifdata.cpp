@@ -10,6 +10,7 @@
 #include <qmetaobject.h>
 #include <qqml.h>
 #include <qquickimageprovider.h>
+#include <qtconcurrentrun.h>
 #include <quuid.h>
 
 #include <caelestia/utils/process.hpp>
@@ -429,32 +430,26 @@ void NotifData::cacheImage() {
     // Keep the ?path= / ?fallback= query, drop only scheme, host and leading slash
     const auto id = url.toString(QUrl::RemoveScheme | QUrl::RemoveAuthority).mid(1);
 
-    QFuture<QImage> image;
+    QImage image;
     if (base->imageType() == QQmlImageProviderBase::Image) {
         auto* const provider = static_cast<QQuickImageProvider*>(base);
-        image = QtFuture::makeReadyValueFuture(provider).then(QtFuture::Launch::Async, [id](QQuickImageProvider* p) {
-            return p->requestImage(id, nullptr, k_cacheSize);
-        });
+        image = provider->requestImage(id, nullptr, k_cacheSize).copy();
     } else if (base->imageType() == QQmlImageProviderBase::Pixmap) {
         auto* const provider = static_cast<QQuickImageProvider*>(base);
-        image = QtFuture::makeReadyValueFuture(provider->requestPixmap(id, nullptr, k_cacheSize).toImage());
+        image = provider->requestPixmap(id, nullptr, k_cacheSize).toImage();
     } else {
         qCWarning(lcNotifData) << "Failed to cache image from provider - unsupported image type";
         return;
     }
 
-    image
-        .then(QtFuture::Launch::Async,
-            [](const QImage& img) {
-                const auto thumbnail =
-                    img.scaled(cacheSizeFor(img.size()), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-                return std::pair{ keyForImage(thumbnail), thumbnail };
-            })
-        .then(this, [this](const std::pair<QString, QImage>& result) {
-            storeImage(m_image, result.first, [img = result.second] {
-                return encodeImage(img);
-            });
+    QtConcurrent::run([img = std::move(image)] {
+        const auto thumbnail = img.scaled(cacheSizeFor(img.size()), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        return std::pair{ keyForImage(thumbnail), thumbnail };
+    }).then(this, [this](const std::pair<QString, QImage>& result) {
+        storeImage(m_image, result.first, [img = result.second] {
+            return encodeImage(img);
         });
+    });
 }
 
 void NotifData::storeImage(QString& target, const QString& key, utils::Cache::Producer producer) {
