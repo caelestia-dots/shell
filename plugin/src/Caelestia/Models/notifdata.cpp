@@ -477,6 +477,8 @@ void NotifData::storeImage(QString& target, const QString& key, utils::Cache::Pr
                 target = cached.toLocalFile();
                 if (&target == &m_image)
                     emit imageChanged();
+                else
+                    emit appIconChanged(); 
                 emit changed();
                 return;
             }
@@ -488,6 +490,8 @@ void NotifData::storeImage(QString& target, const QString& key, utils::Cache::Pr
                 target = imageCache().pathFor(key);
                 if (&target == &m_image)
                     emit imageChanged();
+                else
+                    emit appIconChanged(); 
                 emit changed();
             });
         });
