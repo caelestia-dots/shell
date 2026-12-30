@@ -26,8 +26,12 @@ Item {
         const src = source.toString();
 
         // image://icon/ with a file path instead of a named icon
-        if (src.startsWith("image://icon//"))
+        if (src.startsWith("image://icon//")) {
+            const [path, fallback] = src.split("?fallback=");
+            if (fallback && src === failedSource)
+                return `image://icon/${fallback}`;
             return src.replace("image://icon/", "file://").split("?")[0];
+        }
 
         // Icons in the form image://icon/<name>?path=<path>
         if (src.startsWith("image://icon/") && src.includes("?path=")) {
@@ -39,10 +43,11 @@ Item {
 
         return src;
     }
+    property string failedSource
 
     onActualSourceChanged: {
         image.asynchronous = !actualSource.startsWith("image://");
-        image.source = actualSource;
+        image.source = actualSource.replace(/#/g, "%23");
     }
 
     implicitWidth: implicitSize || (image.implicitWidth / sourceScale)
@@ -54,5 +59,10 @@ Item {
         anchors.fill: parent
         fillMode: root.type === StyledImage.Image ? Image.PreserveAspectCrop : Image.PreserveAspectFit
         sourceSize: Qt.size(root.width * root.sourceScale, root.height * root.sourceScale)
+
+        onStatusChanged: {
+            if (status === Image.Error)
+                root.failedSource = root.source.toString();
+        }
     }
 }
