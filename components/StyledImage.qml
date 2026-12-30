@@ -59,7 +59,7 @@ Item {
         id: image
 
         property url loadedSource
- 
+
         anchors.fill: parent
         fillMode: root.type === StyledImage.Image ? Image.PreserveAspectCrop : Image.PreserveAspectFit
         sourceSize: Qt.size(root.width * root.sourceScale, root.height * root.sourceScale)

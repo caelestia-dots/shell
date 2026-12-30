@@ -450,7 +450,7 @@ void NotifData::cacheImage() {
 
     if (image.isNull())
         return;
- 
+
     QtConcurrent::run([img = std::move(image)] {
         const auto thumbnail = img.scaled(cacheSizeFor(img.size()), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         return std::pair{ keyForImage(thumbnail), thumbnail };
@@ -478,7 +478,7 @@ void NotifData::storeImage(QString& target, const QString& key, utils::Cache::Pr
                 if (&target == &m_image)
                     emit imageChanged();
                 else
-                    emit appIconChanged(); 
+                    emit appIconChanged();
                 emit changed();
                 return;
             }
@@ -491,7 +491,7 @@ void NotifData::storeImage(QString& target, const QString& key, utils::Cache::Pr
                 if (&target == &m_image)
                     emit imageChanged();
                 else
-                    emit appIconChanged(); 
+                    emit appIconChanged();
                 emit changed();
             });
         });

@@ -43,13 +43,13 @@ Item {
         if (!image || imageFailed || !owner?.isSameImage(shownImage)) {
             imageFailed = false;
             shownImage = image;
-        }   
+        }
     }
     onIconChanged: {
         if (!icon || iconFailed || !iconSource || !owner?.isSameAppIcon(shownIcon)) {
             iconFailed = false;
             shownIcon = icon;
-        } 
+        }
     }
     Component.onCompleted: {
         shownImage = image;
@@ -68,12 +68,12 @@ Item {
             onStatusChanged: {
                 if (status !== Image.Error || source.toString() !== Qt.resolvedUrl(root.shownImage).toString())
                     return;
- 
+
                 // The cache may have finished while the original was loading.
                 if (root.shownImage !== root.image)
                     root.shownImage = root.image;
                 else
-                    root.imageFailed = true; 
+                    root.imageFailed = true;
             }
         }
     }
@@ -234,14 +234,7 @@ Item {
                 source: fadeIcon.loadedSource
             }
         }
-
-        // Keep the outgoing icon while the loader fades to the material glyph.
-        Binding on source {
-            when: root.hasIcon
-            value: root.iconSource
-            restoreMode: Binding.RestoreNone 
-        }
-
+ 
         onStatusChanged: {
             if (status !== Image.Error || source.toString() !== root.iconSource)
                 return;
@@ -250,6 +243,13 @@ Item {
                 root.shownIcon = root.icon;
             else
                 root.iconFailed = true;
-        }  
+        }
+ 
+        // Keep the outgoing icon while the loader fades to the material glyph.
+        Binding on source {
+            when: root.hasIcon
+            value: root.iconSource
+            restoreMode: Binding.RestoreNone
+        }
     }
 }
