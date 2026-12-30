@@ -78,6 +78,7 @@ public:
     [[nodiscard]] int progress() const;
     [[nodiscard]] int expireTimeout() const;
     [[nodiscard]] bool hasCustomTimeout() const;
+    [[nodiscard]] bool transient() const;
     [[nodiscard]] Urgency urgency() const;
     [[nodiscard]] bool resident() const;
     [[nodiscard]] bool hasActionIcons() const;
@@ -130,6 +131,7 @@ private:
     int m_progress = -1;
     int m_expireTimeout;
     bool m_hasCustomTimeout = false;
+    bool m_transient = false;
     Urgency m_urgency = Urgency::Normal;
     bool m_resident = false;
     bool m_hasActionIcons = false;

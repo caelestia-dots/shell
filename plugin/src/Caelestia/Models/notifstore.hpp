@@ -50,6 +50,8 @@ private:
 
     void track(NotifData* notif);
     void closePopup(NotifData* notif);
+    void popupSeen(NotifData* notif);
+    void dropIfTransient(NotifData* notif);
     void regroup(NotifData* notif);
     void markDirty(NotifData* notif);
     void flush();

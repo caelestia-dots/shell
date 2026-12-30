@@ -9,6 +9,7 @@
 #include <qsqlerror.h>
 #include <qsqlquery.h>
 #include <qstandardpaths.h>
+#include <qtimer.h>
 #include <quuid.h>
 
 #include <algorithm>
@@ -173,10 +174,15 @@ NotifData* NotifStore::add(QObject* backer, bool popup) {
     markDirty(notif);
 
     emit notifsChanged();
+    bool shown = false;
     if (popup) {
-        for (auto* const popups : std::as_const(m_popups))
-            popups->offer(notif);
+        for (auto* const popups : std::as_const(m_popups)) {
+            if (popups->offer(notif))
+                shown = true;
+        }
     }
+    if (!shown)
+        dropIfTransient(notif);
 
     enforceLimits({ notif->m_appName });
     return notif;
@@ -193,9 +199,19 @@ void NotifStore::closePopups() {
         closePopup(notif);
 }
 
+void NotifStore::dropIfTransient(NotifData* notif) {
+    if (notif->transient())
+        QTimer::singleShot(0, notif, &NotifData::dismiss);
+}
+
 void NotifStore::closePopup(NotifData* notif) {
     for (auto* const popups : std::as_const(m_popups))
         popups->close(notif);
+}
+
+void NotifStore::popupSeen(NotifData* notif) {
+    closePopup(notif);
+    dropIfTransient(notif);
 }
 
 void NotifStore::enforceLimits(const QSet<QString>& groups) {

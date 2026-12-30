@@ -118,6 +118,7 @@ NotifData::NotifData(QObject* backer, QObject* parent)
     : NotifData(parent) {
     m_backer = backer;
     m_backer->setProperty("tracked", true);
+    m_transient = m_backer->property("transient").toBool();
 
     QObject::connect(m_backer, &QObject::destroyed, this, [this] {
         m_backer = nullptr;
@@ -165,6 +166,10 @@ int NotifData::expireTimeout() const {
 
 bool NotifData::hasCustomTimeout() const {
     return m_hasCustomTimeout;
+}
+
+bool NotifData::transient() const {
+    return m_transient;
 }
 
 NotifData::Urgency NotifData::urgency() const {
