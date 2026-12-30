@@ -448,6 +448,9 @@ void NotifData::cacheImage() {
         return;
     }
 
+    if (image.isNull())
+        return;
+ 
     QtConcurrent::run([img = std::move(image)] {
         const auto thumbnail = img.scaled(cacheSizeFor(img.size()), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         return std::pair{ keyForImage(thumbnail), thumbnail };
