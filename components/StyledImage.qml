@@ -45,6 +45,7 @@ Item {
     }
     property string failedSource
 
+    onSourceChanged: failedSource = ""
     onActualSourceChanged: {
         image.asynchronous = !actualSource.startsWith("image://");
         image.source = actualSource.replace(/#/g, "%23");
