@@ -26,17 +26,21 @@ Item {
     property real progress: 0
     property string shownImage
     property string shownIcon
+    property bool imageFailed
 
     readonly property color fillColour: urgency === NotifData.Critical ? Colours.palette.primary : urgency === NotifData.Low ? lowFillColour : Colours.palette.secondaryContainer
     readonly property color iconColour: urgency === NotifData.Critical ? Colours.palette.onPrimary : urgency === NotifData.Low ? Colours.palette.onSurfaceVariant : Colours.palette.onSecondaryContainer
 
+    function syncImage(): void {
+        if (image && (imageFailed || !owner.isSameImage(shownImage)))
+            shownImage = image;
+    }
+
     implicitWidth: TokenConfig.sizes.notifs.image
     implicitHeight: TokenConfig.sizes.notifs.image
 
-    onImageChanged: {
-        if (image && !owner.isSameImage(shownImage))
-            shownImage = image;
-    }
+    onImageChanged: syncImage()
+    onImageFailedChanged: syncImage()
     onIconChanged: {
         if (icon && !owner.isSameAppIcon(shownIcon))
             shownIcon = icon;
@@ -54,6 +58,8 @@ Item {
             width: TokenConfig.sizes.notifs.image
             height: TokenConfig.sizes.notifs.image
             fadeInLargeAnim: Anim.DefaultEffects
+
+            onStatusChanged: root.imageFailed = status === Image.Error
         }
     }
 
