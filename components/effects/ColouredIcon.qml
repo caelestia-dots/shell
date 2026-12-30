@@ -18,7 +18,7 @@ StyledImage {
         VisualAnalyser {
             id: analyser
 
-            source: root.source
+            source: root.loadedSource
         }
     }
 }

@@ -217,7 +217,7 @@ Item {
             VisualAnalyser {
                 id: analyser
 
-                source: fadeIcon.source
+                source: fadeIcon.loadedSource
             }
         }
     }

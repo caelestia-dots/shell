@@ -19,6 +19,7 @@ Item {
     property alias retainWhileLoading: image.retainWhileLoading
     readonly property alias status: image.status
     readonly property alias backer: image
+    readonly property alias loadedSource: image.loadedSource
 
     // Skip dpr scale on image providers or scalable images
     readonly property real sourceScale: /^image:\/\/|\.(svgz?|pdf)$/i.test(actualSource) ? 1 : ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1)
@@ -57,11 +58,15 @@ Item {
     Image {
         id: image
 
+        property url loadedSource
+ 
         anchors.fill: parent
         fillMode: root.type === StyledImage.Image ? Image.PreserveAspectCrop : Image.PreserveAspectFit
         sourceSize: Qt.size(root.width * root.sourceScale, root.height * root.sourceScale)
 
         onStatusChanged: {
+            // sourceChanged can fire while status still describes the previous image.
+            loadedSource = status === Image.Ready ? source : "";
             if (status === Image.Error)
                 root.failedSource = root.source.toString();
         }
