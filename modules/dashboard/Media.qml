@@ -143,6 +143,7 @@ Item {
                     }
 
                     LyricsAndSelector {
+                        screenState: root.screenState
                         Layout.fillHeight: true
                         implicitWidth: Tokens.sizes.dashboard.mediaSectionWidth
                     }
