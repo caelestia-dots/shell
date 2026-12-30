@@ -211,11 +211,11 @@ Singleton {
             brightness = value;
 
             if (isAppleDisplay)
-                Quickshell.execDetached(["asdbctl", "set", rounded]);
+                Quickshell.execDetached(["asdbctl", "set", Math.max(rounded, 1)]);
             else if (isDdc)
-                Quickshell.execDetached(["ddcutil", "-b", busNum, "setvcp", "10", rounded]);
+                Quickshell.execDetached(["ddcutil", "-b", busNum, "setvcp", "10", Math.max(rounded, 1)]);
             else
-                Quickshell.execDetached(["brightnessctl", "s", `${rounded}%`]);
+                Quickshell.execDetached(["brightnessctl", "s", rounded ? `${rounded}%` : "1"]);
 
             if (isDdc)
                 timer.restart();
