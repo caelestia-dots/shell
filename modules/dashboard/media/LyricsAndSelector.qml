@@ -10,6 +10,8 @@ import qs.services
 import qs.utils
 
 Item {
+    id: root
+
     required property ScreenState screenState
 
     Loader {
@@ -17,15 +19,9 @@ Item {
         anchors.leftMargin: Tokens.padding.medium
         anchors.bottomMargin: buttons.height + Tokens.spacing.medium
 
-        opacity: screenState.showLyrics ? 1 : 0
+        opacity: root.screenState.showLyrics ? 1 : 0
         active: opacity > 0
-        enabled: screenState.showLyrics
-
-        Behavior on opacity {
-            Anim {
-                type: Anim.SlowEffects
-            }
-        }
+        enabled: root.screenState.showLyrics
 
         sourceComponent: ColumnLayout {
             spacing: Tokens.spacing.medium
@@ -55,6 +51,12 @@ Item {
                 Layout.fillHeight: true
             }
         }
+
+        Behavior on opacity {
+            Anim {
+                type: Anim.SlowEffects
+            }
+        }
     }
 
     Loader {
@@ -62,14 +64,8 @@ Item {
         anchors.leftMargin: Tokens.padding.medium
         anchors.bottomMargin: buttons.height + Tokens.spacing.medium
 
-        opacity: screenState.showLyrics ? 0 : 1
+        opacity: root.screenState.showLyrics ? 0 : 1
         active: opacity > 0
-
-        Behavior on opacity {
-            Anim {
-                type: Anim.SlowEffects
-            }
-        }
 
         sourceComponent: AnimatedImage {
             playing: Players.active?.isPlaying ?? false
@@ -77,6 +73,12 @@ Item {
             source: Paths.absolutePath(Config.paths.mediaGif)
             asynchronous: true
             fillMode: AnimatedImage.PreserveAspectFit
+        }
+
+        Behavior on opacity {
+            Anim {
+                type: Anim.SlowEffects
+            }
         }
     }
 
@@ -115,8 +117,8 @@ Item {
 
             type: IconButton.Tonal
             icon: "lyrics"
-            checked: screenState.showLyrics
-            onClicked: screenState.showLyrics = !screenState.showLyrics
+            checked: root.screenState.showLyrics
+            onClicked: root.screenState.showLyrics = !root.screenState.showLyrics
         }
     }
 
