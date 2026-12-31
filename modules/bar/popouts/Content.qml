@@ -12,6 +12,7 @@ Item {
     id: root
 
     required property PopoutState popouts
+    required property ScreenState screenState
     readonly property Popout currentPopout: content.children.find(c => c.shouldBeActive) ?? null
     readonly property Item current: currentPopout?.item ?? null
 
@@ -117,6 +118,14 @@ Item {
         Popout {
             name: "kblayout"
             sourceComponent: KbLayout {}
+        }
+
+        Popout {
+            name: "clock"
+            sourceComponent: ClockPopout {
+                popouts: root.popouts
+                screenState: root.screenState
+            }
         }
 
         Popout {
