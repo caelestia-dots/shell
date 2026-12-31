@@ -9,8 +9,8 @@ import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.components.widgets
-import qs.modules.nexus.common
 import qs.utils
+import qs.modules.nexus.common
 
 PageBase {
     id: root
