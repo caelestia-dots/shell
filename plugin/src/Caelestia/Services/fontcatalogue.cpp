@@ -696,8 +696,9 @@ QVariantList loadCustomThemes() {
     if (!custom.isArray())
         return {};
 
+    const QJsonArray customThemes = custom.toArray();
     QVariantList themes;
-    for (const auto& value : custom.toArray()) {
+    for (const auto& value : customThemes) {
         if (!value.isObject())
             continue;
         if (const auto theme = parseCustomTheme(value.toObject()))
@@ -718,7 +719,8 @@ void mergeCustomTheme(QVariantList& themes, const QVariantMap& theme) {
 }
 
 void mergeCustomThemes(QVariantList& uiThemes, QVariantList& monoThemes, const QSet<QString>& installed) {
-    for (const auto& custom : loadCustomThemes()) {
+    const QVariantList customThemes = loadCustomThemes();
+    for (const auto& custom : customThemes) {
         const QVariantMap theme = custom.toMap();
         if (!keepFamily(theme.value(u"family"_s).toString(), installed))
             continue;
@@ -818,12 +820,12 @@ void FontCatalogue::reload() {
 
     QSet<QString> installed;
     installed.reserve(families.size());
-    for (const QString& family : families)
+    for (const QString& family : std::as_const(families))
         installed.insert(family.toCaseFolded());
 
     m_installedUiFamilies.clear();
     m_installedMonoFamilies.clear();
-    for (const QString& family : families) {
+    for (const QString& family : std::as_const(families)) {
         if (family.trimmed().isEmpty() || isExcludedFamily(family))
             continue;
         m_installedUiFamilies.append(family);

@@ -27,10 +27,10 @@ public:
     Q_INVOKABLE [[nodiscard]] QVariantList query(const QString& role, const QString& search) const;
     Q_INVOKABLE [[nodiscard]] QVariantList search(const QString& role, const QString& search, bool fuzzy) const;
     Q_INVOKABLE [[nodiscard]] QVariantMap resolveTheme(const QString& role, const QString& familyOrId) const;
-    Q_INVOKABLE void previewUi(const QString& headline, const QString& title, const QString& body, const QString& label,
-        const QString& clock, const QString& workspaces);
-    Q_INVOKABLE void previewMono(const QString& mono);
-    Q_INVOKABLE void clearPreview();
+    Q_INVOKABLE static void previewUi(const QString& headline, const QString& title, const QString& body,
+        const QString& label, const QString& clock, const QString& workspaces);
+    Q_INVOKABLE static void previewMono(const QString& mono);
+    Q_INVOKABLE static void clearPreview();
     Q_INVOKABLE void reload();
 
 signals:

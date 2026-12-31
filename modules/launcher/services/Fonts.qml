@@ -15,6 +15,10 @@ Singleton {
     property string lastUiStyleId: ""
     property string lastMonoStyleId: ""
 
+    property bool previewActive: false
+    property string previewRole: ""
+    property string previewKey: ""
+
     readonly property var uiEntry: {
         const family = root.uiFont;
         if (root.lastUiStyleId) {
@@ -35,10 +39,6 @@ Singleton {
     }
     readonly property string uiStyle: root.uiEntry?.id ?? ""
     readonly property string monoStyle: root.monoEntry?.id ?? ""
-
-    property bool previewActive: false
-    property string previewRole: ""
-    property string previewKey: ""
 
     function _resolveEntry(role: string, value: var): var {
         if (value && typeof value === "object" && value.family)

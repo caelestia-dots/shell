@@ -26,6 +26,32 @@ PathView {
     property bool previewEngaged: false
     property bool _syncingIndex: false
 
+    readonly property int numItems: {
+        const screen = (QsWindow.window as QsWindow)?.screen;
+        if (!screen)
+            return 0;
+
+        const barMargins = Math.max(Config.border.thickness, panels.bar.implicitWidth);
+        let outerMargins = 0;
+        if (panels.popouts.hasCurrent && panels.popouts.currentCenter + panels.popouts.nonAnimHeight / 2 > screen.height - content.implicitHeight - Config.border.thickness * 2)
+            outerMargins = panels.popouts.nonAnimWidth;
+        if (panels.utilities.shouldBeActive && panels.utilities.implicitWidth > outerMargins)
+            outerMargins = panels.utilities.implicitWidth;
+        const maxWidth = screen.width - Config.border.rounding * 4 - (barMargins + outerMargins) * 2;
+
+        if (maxWidth <= 0)
+            return 0;
+
+        const maxItemsOnScreen = Math.floor(maxWidth / itemWidth);
+        const visible = Math.min(maxItemsOnScreen, 5, scriptModel.values.length);
+
+        if (visible === 2)
+            return 1;
+        if (visible > 1 && visible % 2 === 0)
+            return visible - 1;
+        return visible;
+    }
+
     function _inFontMode(): bool {
         return root.inFontMode;
     }
@@ -64,32 +90,6 @@ PathView {
         }
     }
 
-    readonly property int numItems: {
-        const screen = (QsWindow.window as QsWindow)?.screen;
-        if (!screen)
-            return 0;
-
-        const barMargins = Math.max(Config.border.thickness, panels.bar.implicitWidth);
-        let outerMargins = 0;
-        if (panels.popouts.hasCurrent && panels.popouts.currentCenter + panels.popouts.nonAnimHeight / 2 > screen.height - content.implicitHeight - Config.border.thickness * 2)
-            outerMargins = panels.popouts.nonAnimWidth;
-        if (panels.utilities.shouldBeActive && panels.utilities.implicitWidth > outerMargins)
-            outerMargins = panels.utilities.implicitWidth;
-        const maxWidth = screen.width - Config.border.rounding * 4 - (barMargins + outerMargins) * 2;
-
-        if (maxWidth <= 0)
-            return 0;
-
-        const maxItemsOnScreen = Math.floor(maxWidth / itemWidth);
-        const visible = Math.min(maxItemsOnScreen, 5, scriptModel.values.length);
-
-        if (visible === 2)
-            return 1;
-        if (visible > 1 && visible % 2 === 0)
-            return visible - 1;
-        return visible;
-    }
-
     model: ScriptModel {
         id: scriptModel
 
@@ -102,37 +102,6 @@ PathView {
                 return;
             }
             root.syncCurrentIndex();
-        }
-    }
-
-    Timer {
-        id: previewTimer
-
-        interval: 90
-
-        onTriggered: {
-            if (!root._inFontMode() || !root.screenState.launcher) {
-                root._stopPreview();
-                return;
-            }
-            if (!root.previewEngaged)
-                return;
-            if (!root.currentItem) {
-                if (Fonts.previewActive)
-                    Fonts.stopPreview();
-                return;
-            }
-
-            const entry = (root.currentItem as FontItem).modelData;
-            if (!entry)
-                return;
-
-            if (entry.id === root.currentStyle) {
-                if (Fonts.previewActive)
-                    Fonts.stopPreview();
-                return;
-            }
-            Fonts.preview(root.role, entry);
         }
     }
 
@@ -186,15 +155,6 @@ PathView {
         }
     }
 
-    Connections {
-        function onLauncherChanged(): void {
-            if (!root.screenState.launcher)
-                root._stopPreview();
-        }
-
-        target: root.screenState
-    }
-
     implicitWidth: Math.min(numItems, count) * itemWidth
     pathItemCount: numItems
     cacheItemCount: 4
@@ -228,6 +188,46 @@ PathView {
             x: root.width
             relativeY: 0
         }
+    }
+
+    Timer {
+        id: previewTimer
+
+        interval: 90
+
+        onTriggered: {
+            if (!root._inFontMode() || !root.screenState.launcher) {
+                root._stopPreview();
+                return;
+            }
+            if (!root.previewEngaged)
+                return;
+            if (!root.currentItem) {
+                if (Fonts.previewActive)
+                    Fonts.stopPreview();
+                return;
+            }
+
+            const entry = (root.currentItem as FontItem).modelData;
+            if (!entry)
+                return;
+
+            if (entry.id === root.currentStyle) {
+                if (Fonts.previewActive)
+                    Fonts.stopPreview();
+                return;
+            }
+            Fonts.preview(root.role, entry);
+        }
+    }
+
+    Connections {
+        function onLauncherChanged(): void {
+            if (!root.screenState.launcher)
+                root._stopPreview();
+        }
+
+        target: root.screenState
     }
 
     CustomMouseArea {
