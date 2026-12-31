@@ -73,8 +73,9 @@ Dependencies:
 - [`caelestia-cli`](https://github.com/caelestia-dots/cli)
 - [`caelestia-lib`](https://github.com/caelestia-dots/lib)
 - [`quickshell-git`](https://git.outfoxxed.me/quickshell/quickshell) - this has to be the git version, not the latest tagged version
-- `glibc`
-- `gcc-libs`
+- [`glibc`](https://www.gnu.org/software/libc)
+- [`libgcc`](https://gcc.gnu.org)
+- [`libstdc++`](https://gcc.gnu.org) 
 - [`ddcutil`](https://github.com/rockowitz/ddcutil)
 - [`brightnessctl`](https://github.com/Hummer12007/brightnessctl)
 - [`libcava`](https://github.com/LukashonakV/cava)
