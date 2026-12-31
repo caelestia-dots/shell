@@ -26,6 +26,14 @@ CustomMouseArea {
     property real animTranslate
     property real animOpacity: 1
 
+    function selectDate(selectedDate: date): void {
+        if (!Config.dashboard.showAgenda)
+            return;
+        const iso = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, "0")}-${String(selectedDate.getDate()).padStart(2, "0")}`;
+        root.screenState.pendingAgendaDate = iso;
+        root.screenState.dashboardTab = Config.dashboard.showDashboard ? 1 : 0;
+    }
+
     function onWheel(event: WheelEvent): void {
         if (event.angleDelta.y > 0)
             screenState.dashboardDate = new Date(nonAnimCurrYear, nonAnimCurrMonth - 1, 1);
@@ -200,6 +208,13 @@ CustomMouseArea {
 
                     implicitWidth: implicitHeight
                     implicitHeight: text.implicitHeight + Tokens.padding.small
+
+                    StateLayer {
+                        anchors.fill: parent
+                        radius: Tokens.rounding.full
+                        disabled: !Config.dashboard.showAgenda
+                        onClicked: root.selectDate(dayItem.model.date)
+                    }
 
                     StyledText {
                         id: text

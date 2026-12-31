@@ -1,6 +1,7 @@
 #pragma once
 
 #include "settings/objectnode.hpp"
+#include "agendaconfig.hpp"
 #include "common.hpp"
 
 namespace caelestia::shell::config {
@@ -25,11 +26,13 @@ class DashboardConfig : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, showMedia, true)
     CONFIG_PROPERTY(bool, showPerformance, true)
     CONFIG_PROPERTY(bool, showWeather, true)
+    CONFIG_PROPERTY(bool, showAgenda, true)
     CONFIG_PROPERTY(bool, showClockSeconds, false)
     CONFIG_GLOBAL_PROPERTY(int, mediaUpdateInterval, 500)
     CONFIG_GLOBAL_PROPERTY(int, resourceUpdateInterval, 1000)
     CONFIG_PROPERTY(int, dragThreshold, 50)
     CONFIG_SUBOBJECT(DashboardPerformance, performance)
+    CONFIG_SUBOBJECT(AgendaConfig, agenda)
 };
 
 } // namespace caelestia::shell::config

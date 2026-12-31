@@ -71,10 +71,30 @@ PageBase {
         }
 
         ToggleRow {
-            last: true
             text: Tr.tr("Weather")
             checked: Config.dashboard.showWeather
             onToggled: GlobalConfig.dashboard.showWeather = checked
+        }
+
+        ToggleRow {
+            last: true
+            text: Tr.tr("Agenda")
+            checked: Config.dashboard.showAgenda
+            onToggled: GlobalConfig.dashboard.showAgenda = checked
+        }
+
+        // Agenda
+        SectionHeader {
+            text: Tr.tr("Agenda")
+        }
+
+        NavRow {
+            first: true
+            last: true
+            icon: "event_note"
+            text: Tr.tr("Agenda")
+            subtext: Tr.tr("Calendars, tasks, lookahead")
+            onClicked: root.nState.openSubPage(12)
         }
 
         // Performance widgets

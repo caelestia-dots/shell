@@ -143,6 +143,9 @@ QtObject {
                 Component {
                     BarClock {}
                 }
+                Component {
+                    AgendaPanel {}
+                }
             }
         },
         Component {

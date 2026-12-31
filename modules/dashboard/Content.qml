@@ -24,6 +24,12 @@ Item {
                 enabled: Config.dashboard.showDashboard
             },
             {
+                component: agendaComponent,
+                iconName: "event_note",
+                text: Tr.tr("Agenda"),
+                enabled: Config.dashboard.showAgenda
+            },
+            {
                 component: mediaComponent,
                 iconName: "queue_music",
                 text: Tr.tr("Media"),
@@ -163,6 +169,14 @@ Item {
                 Dash {
                     screenState: root.screenState
                     facePicker: root.facePicker
+                }
+            }
+
+            Component {
+                id: agendaComponent
+
+                AgendaTab {
+                    screenState: root.screenState
                 }
             }
 
