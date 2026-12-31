@@ -51,13 +51,13 @@ Singleton {
     function increaseBrightness(): void {
         const monitor = getMonitor("active");
         if (monitor)
-            monitor.setBrightness(monitor.brightness + GlobalConfig.services.brightnessIncrement);
+            monitor.stepBrightness(GlobalConfig.services.brightnessIncrement);
     }
 
     function decreaseBrightness(): void {
         const monitor = getMonitor("active");
         if (monitor)
-            monitor.setBrightness(monitor.brightness - GlobalConfig.services.brightnessIncrement);
+            monitor.stepBrightness(-GlobalConfig.services.brightnessIncrement);
     }
 
     onMonitorsChanged: {
@@ -154,7 +154,11 @@ Singleton {
             if (isNaN(targetBrightness))
                 return `Failed to parse value: ${value}\nExpected: 0.1, +0.1, 0.1-, 10%, +10%, 10%-`;
 
-            monitor.setBrightness(targetBrightness);
+            // Relative changes are steps, absolute ones are applied as given
+            if (value.startsWith("+") || value.endsWith("-"))
+                monitor.stepBrightness(targetBrightness - monitor.brightness);
+            else
+                monitor.setBrightness(targetBrightness);
 
             return `Set monitor ${monitor.modelData.name} brightness to ${+monitor.brightness.toFixed(2)}`;
         }
@@ -171,6 +175,8 @@ Singleton {
         readonly property string busNum: ddcInfo?.busNum ?? ""
         readonly property bool isAppleDisplay: root.appleDisplayPresent && modelData.model.startsWith("StudioDisplay")
         property real brightness
+        property int maxBrightness: 100
+        readonly property real minBrightness: 1 / maxBrightness // Raw value 1, the lowest step above off
         property real queuedBrightness: NaN
 
         readonly property Process initProc: Process {
@@ -181,6 +187,8 @@ Singleton {
                         monitor.brightness = val / 101;
                     } else {
                         const [, , , cur, max] = text.split(" ");
+                        // DDC is written in percent, so only brightnessctl uses the raw max
+                        monitor.maxBrightness = monitor.isDdc ? 100 : parseInt(max);
                         monitor.brightness = parseInt(cur) / parseInt(max);
                     }
                 }
@@ -199,8 +207,12 @@ Singleton {
 
         function setBrightness(value: real): void {
             value = Math.max(0, Math.min(1, value));
+            // Anything above off that would round to 0% becomes the minimum step
+            if (value > 0 && Math.round(value * 100) === 0)
+                value = minBrightness;
             const rounded = Math.round(value * 100);
-            if (Math.round(brightness * 100) === rounded)
+            // Off and the minimum step can both round to 0%, so compare exact values there
+            if (Math.round(brightness * 100) === rounded && (rounded > 0 || value === brightness))
                 return;
 
             if (isDdc && timer.running) {
@@ -215,10 +227,20 @@ Singleton {
             else if (isDdc)
                 Quickshell.execDetached(["ddcutil", "-b", busNum, "setvcp", "10", rounded]);
             else
-                Quickshell.execDetached(["brightnessctl", "s", `${rounded}%`]);
+                Quickshell.execDetached(["brightnessctl", "s", value === minBrightness ? "1" : `${rounded}%`]);
 
             if (isDdc)
                 timer.restart();
+        }
+
+        // For keys and scrolling: stop at the minimum step on the way to and from off
+        function stepBrightness(delta: real): void {
+            let target = brightness + delta;
+            if (delta < 0 && Math.round(target * 100) <= 0)
+                target = brightness > minBrightness ? minBrightness : 0;
+            else if (delta > 0 && brightness < minBrightness)
+                target = minBrightness;
+            setBrightness(target);
         }
 
         function initBrightness(): void {
