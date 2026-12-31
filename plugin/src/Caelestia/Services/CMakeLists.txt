@@ -21,9 +21,11 @@ qml_module(caelestia-services
         hyprdevices.cpp
         hyprextras.cpp
         recorder.cpp
+        fontcatalogue.cpp
     LIBRARIES
         Qt::Concurrent
         Qt::DBus
+        Qt::Gui
         Qt::Network
         PkgConfig::Pipewire
         PkgConfig::Aubio

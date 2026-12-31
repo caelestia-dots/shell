@@ -141,10 +141,16 @@ PageBase {
         }
 
         ToggleRow {
-            last: true
             text: Tr.tr("Wallpapers")
             checked: GlobalConfig.launcher.useFuzzy.wallpapers
             onToggled: GlobalConfig.launcher.useFuzzy.wallpapers = checked
+        }
+
+        ToggleRow {
+            last: true
+            text: Tr.tr("Fonts")
+            checked: GlobalConfig.launcher.useFuzzy.fonts
+            onToggled: GlobalConfig.launcher.useFuzzy.fonts = checked
         }
     }
 }

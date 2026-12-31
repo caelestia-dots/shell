@@ -67,6 +67,11 @@ Item {
                 if (list.showWallpapers) {
                     Wallpapers.setWallpaper(currentItem.modelData.path);
                     root.screenState.launcher = false;
+                } else if (list.showFonts) {
+                    if (currentItem.modelData) {
+                        Fonts.setFont(list.showMonoFonts ? "mono" : "ui", currentItem.modelData);
+                        root.screenState.launcher = false;
+                    }
                 } else if (text.startsWith(GlobalConfig.launcher.actionPrefix)) {
                     if (typeof currentItem.onClicked === "function")
                         currentItem.onClicked();
@@ -82,7 +87,25 @@ Item {
         Keys.onUpPressed: list.currentList?.decrementCurrentIndex()
         Keys.onDownPressed: list.currentList?.incrementCurrentIndex()
 
-        Keys.onEscapePressed: root.screenState.launcher = false
+        Keys.onLeftPressed: event => {
+            if (!list.showFonts) {
+                event.accepted = false;
+                return;
+            }
+            list.currentList?.decrementCurrentIndex();
+        }
+        Keys.onRightPressed: event => {
+            if (!list.showFonts) {
+                event.accepted = false;
+                return;
+            }
+            list.currentList?.incrementCurrentIndex();
+        }
+
+        Keys.onEscapePressed: {
+            Fonts.stopPreview();
+            root.screenState.launcher = false;
+        }
 
         Keys.onPressed: event => {
             if (!GlobalConfig.launcher.vimKeybinds)
@@ -109,8 +132,10 @@ Item {
 
         Connections {
             function onLauncherChanged(): void {
-                if (!root.screenState.launcher)
+                if (!root.screenState.launcher) {
                     search.text = "";
+                    Fonts.stopPreview();
+                }
             }
 
             function onSessionChanged(): void {
