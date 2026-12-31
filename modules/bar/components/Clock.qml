@@ -32,30 +32,6 @@ StyledRect {
         return root.withTnum(root.font.width(105).letterSpacing(-0.2).build());
     }
 
-    // Align rows by glyph ink instead of the advance box: box-centred rows
-    // still read as misaligned because glyph side bearings put the ink off
-    // centre (tabular figures especially), so each row is shifted by the
-    // offset between its ink centre and advance centre. That puts the
-    // calendar icon, clock digits and am/pm marker on one visual axis.
-    component InkCentredText: StyledText {
-        id: row
-
-        // Ticking rows measure a fixed reference string so the shift never
-        // moves as digits change.
-        property string metricsText: row.text
-
-        TextMetrics {
-            id: metrics
-
-            text: row.metricsText
-            font: row.font
-        }
-
-        transform: Translate {
-            x: Math.round(metrics.advanceWidth / 2 - (metrics.tightBoundingRect.x + metrics.tightBoundingRect.width / 2))
-        }
-    }
-
     implicitWidth: Tokens.sizes.bar.innerWidth
     implicitHeight: layout.implicitHeight + root.padding * 2
 
@@ -80,15 +56,15 @@ StyledRect {
                 text: "calendar_month"
                 color: root.colour
 
+                transform: Translate {
+                    x: Math.round(iconMetrics.advanceWidth / 2 - (iconMetrics.tightBoundingRect.x + iconMetrics.tightBoundingRect.width / 2))
+                }
+
                 TextMetrics {
                     id: iconMetrics
 
                     text: icon.text
                     font: icon.font
-                }
-
-                transform: Translate {
-                    x: Math.round(iconMetrics.advanceWidth / 2 - (iconMetrics.tightBoundingRect.x + iconMetrics.tightBoundingRect.width / 2))
                 }
             }
         }
@@ -173,6 +149,30 @@ StyledRect {
                 font: Tokens.font.body.builders.small.scale(0.9).build()
                 color: root.colour
             }
+        }
+    }
+
+    // Align rows by glyph ink instead of the advance box: box-centred rows
+    // still read as misaligned because glyph side bearings put the ink off
+    // centre (tabular figures especially), so each row is shifted by the
+    // offset between its ink centre and advance centre. That puts the
+    // calendar icon, clock digits and am/pm marker on one visual axis.
+    component InkCentredText: StyledText {
+        id: row
+
+        // Ticking rows measure a fixed reference string so the shift never
+        // moves as digits change.
+        property string metricsText: row.text
+
+        transform: Translate {
+            x: Math.round(metrics.advanceWidth / 2 - (metrics.tightBoundingRect.x + metrics.tightBoundingRect.width / 2))
+        }
+
+        TextMetrics {
+            id: metrics
+
+            text: row.metricsText
+            font: row.font
         }
     }
 }
