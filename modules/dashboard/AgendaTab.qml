@@ -16,9 +16,6 @@ Item {
 
     required property ScreenState screenState
 
-    implicitWidth: 854
-    implicitHeight: 570
-
     property var detailEvent: null
     property var detailTask: null
 
@@ -207,6 +204,9 @@ Item {
         if (AgendaService.addLocalTask(content, due, "", 1))
             quickAddField.text = "";
     }
+
+    implicitWidth: 854
+    implicitHeight: 570
 
     Component.onCompleted: root.applyPendingDate()
 

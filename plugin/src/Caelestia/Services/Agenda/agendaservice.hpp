@@ -26,8 +26,9 @@ class QThreadPool;
 namespace caelestia::shell::config {
 
 class AgendaConfig;
+class AgendaTaskSource;
 
-}
+} // namespace caelestia::shell::config
 
 namespace caelestia::shell::services::agenda {
 
@@ -85,8 +86,8 @@ public:
         const QString& content, const QString& dueDate = {}, const QString& project = {}, int priority = 1);
 
     Q_INVOKABLE bool setSecret(const QString& key, const QString& value);
-    Q_INVOKABLE bool hasSecret(const QString& key) const;
-    Q_INVOKABLE bool hasCachedSecret(const QString& key) const;
+    Q_INVOKABLE [[nodiscard]] bool hasSecret(const QString& key) const;
+    Q_INVOKABLE [[nodiscard]] bool hasCachedSecret(const QString& key) const;
     Q_INVOKABLE bool deleteSecret(const QString& key);
 
     Q_INVOKABLE void ensureDefaultLocalTaskSource();
@@ -203,7 +204,7 @@ private:
     void updateTimer();
     void updateSourceFlags();
 
-    [[nodiscard]] bool showAgenda() const;
+    [[nodiscard]] static bool showAgenda();
     [[nodiscard]] bool showCalendar() const;
     [[nodiscard]] bool showTasks() const;
     [[nodiscard]] bool timerShouldRun() const;
@@ -212,6 +213,7 @@ private:
     [[nodiscard]] QList<CalendarSourceSpec> activeCalendarSources() const;
     [[nodiscard]] QList<TaskSourceSpec> activeTaskSources() const;
     [[nodiscard]] QString defaultLocalTaskSourceId() const;
+    [[nodiscard]] config::AgendaTaskSource* findLocalTaskSource() const;
 
     void loadCache();
     void saveCache() const;
@@ -223,8 +225,46 @@ private:
     void dispatchTaskRefresh(const QList<TaskSourceSpec>& specs);
     void startCalendarSource(const CalendarSourceSpec& spec, const std::shared_ptr<CalendarRefreshState>& state,
         const std::function<void()>& done);
+    static void failCalendarSource(const std::shared_ptr<CalendarRefreshState>& state, const CalendarSourceSpec& spec,
+        const QString& sourceName, const std::function<void()>& done, const QString& detail);
+    static void succeedCalendarSource(const std::shared_ptr<CalendarRefreshState>& state,
+        const CalendarSourceSpec& spec, const std::function<void()>& done, QList<AgendaEvent> events);
+    static void enrichCalendarEvents(const CalendarSourceSpec& spec, QList<AgendaEvent>& events);
+    void startCalDavCalendarSource(const CalendarSourceSpec& spec, const std::shared_ptr<CalendarRefreshState>& state,
+        const QString& sourceName, const QString& secret, const std::function<void()>& done);
+    void startRemoteCalendarSource(const CalendarSourceSpec& spec, const std::shared_ptr<CalendarRefreshState>& state,
+        const QString& sourceName, const QString& secret, const std::function<void()>& done);
+    static void startLocalCalendarSource(const CalendarSourceSpec& spec,
+        const std::shared_ptr<CalendarRefreshState>& state, const QString& sourceName,
+        const std::function<void()>& done);
+
     void startTaskSource(
         const TaskSourceSpec& spec, const std::shared_ptr<TaskRefreshState>& state, const std::function<void()>& done);
+    static void failTaskSource(const std::shared_ptr<TaskRefreshState>& state, const TaskSourceSpec& spec,
+        const QString& sourceName, const std::function<void()>& done, const QString& detail);
+    static void succeedTaskSource(const std::shared_ptr<TaskRefreshState>& state, const TaskSourceSpec& spec,
+        const std::function<void()>& done, QList<AgendaTask> tasks);
+    static void enrichTasks(const TaskSourceSpec& spec, QList<AgendaTask>& tasks);
+    static void startLocalTaskSource(const TaskSourceSpec& spec, const std::shared_ptr<TaskRefreshState>& state,
+        const QString& sourceName, const std::function<void()>& done);
+    void startCalDavTaskSource(const TaskSourceSpec& spec, const std::shared_ptr<TaskRefreshState>& state,
+        const QString& sourceName, const QString& secret, const std::function<void()>& done);
+    void startTodoistTaskSource(const TaskSourceSpec& spec, const std::shared_ptr<TaskRefreshState>& state,
+        const QString& sourceName, const QString& secret, const std::function<void()>& done);
+    void fetchTodoistTasks(const TaskSourceSpec& spec, const std::shared_ptr<TaskRefreshState>& state,
+        const QString& base, const QUrl& baseUrl, const QString& sourceName, const QByteArray& auth,
+        const std::function<void()>& done, const QHash<QString, QString>& projects);
+    void startVikunjaTaskSource(const TaskSourceSpec& spec, const std::shared_ptr<TaskRefreshState>& state,
+        const QString& sourceName, const QString& secret, const std::function<void()>& done);
+    void fetchVikunjaTasks(const TaskSourceSpec& spec, const std::shared_ptr<TaskRefreshState>& state,
+        const QString& base, const QString& sourceName, const QByteArray& auth, const std::function<void()>& done,
+        const QHash<QString, QString>& projects);
+    void startTickTickTaskSource(const TaskSourceSpec& spec, const std::shared_ptr<TaskRefreshState>& state,
+        const QString& sourceName, const QString& secret, const std::function<void()>& done);
+    void startTickTickProjectsFetch(const TaskSourceSpec& spec, const std::shared_ptr<TaskRefreshState>& state,
+        const QString& base, const QString& sourceName, const QByteArray& auth, const std::function<void()>& done,
+        const QJsonDocument& projectsDoc);
+    static QList<TickTickProjectEntry> parseTickTickProjectEntries(const QJsonArray& projectsArray);
     void onCalendarSourceDone(const std::shared_ptr<CalendarRefreshState>& state);
     void onTaskSourceDone(const std::shared_ptr<TaskRefreshState>& state);
     void finalizeCalendar(const std::shared_ptr<CalendarRefreshState>& state);
@@ -243,8 +283,27 @@ private:
     void fetchPaginatedPage(const std::shared_ptr<PaginationState>& state, const QString& cursor);
     void fetchVikunjaPage(const std::shared_ptr<VikunjaPaginationState>& state);
     void fetchTickTickProject(const std::shared_ptr<TickTickFetchState>& state, qsizetype index);
+    static void finishTickTickFetch(const std::shared_ptr<TickTickFetchState>& state);
+    static void appendTickTickProjectTasks(const std::shared_ptr<TickTickFetchState>& state,
+        const TickTickProjectEntry& entry, const QJsonDocument& dataDoc);
+    void applyTickTickProjectResult(const std::shared_ptr<TickTickFetchState>& state, const TickTickProjectEntry& entry,
+        qsizetype index, bool dataOk, const QJsonDocument& dataDoc, const QString& dataError);
 
-    void abortReplies(QList<QPointer<QNetworkReply>>& replies);
+    using CompletionCallback = std::function<void(bool ok, const QByteArray& data, const QString& error)>;
+    using FailureCallback = std::function<void(const QString& detail)>;
+    [[nodiscard]] bool completeLocalTask(const AgendaTask& task, const QString& sourceName);
+    [[nodiscard]] bool completeTodoistTask(const AgendaTask& task, const QString& sourceName, const QString& secret,
+        const FailureCallback& fail, const CompletionCallback& onDone);
+    [[nodiscard]] bool completeCalDavTask(const AgendaTask& task, const QString& sourceName, const QString& secret,
+        const FailureCallback& fail, const CompletionCallback& onDone);
+    [[nodiscard]] bool completeVikunjaTask(const AgendaTask& task, const QString& sourceName, const QString& secret,
+        const FailureCallback& fail, const CompletionCallback& onDone);
+    [[nodiscard]] bool completeTickTickTask(const AgendaTask& task, const QString& sourceName, const QString& secret,
+        const FailureCallback& fail, const CompletionCallback& onDone);
+    [[nodiscard]] bool dispatchCompletion(const AgendaTask& task, const QString& sourceName, const QString& secret,
+        const FailureCallback& fail, const CompletionCallback& onDone);
+
+    static void abortReplies(QList<QPointer<QNetworkReply>>& replies);
 
     void rebuildPublicCalendar();
     void rebuildPublicTasks();

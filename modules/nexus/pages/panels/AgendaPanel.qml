@@ -13,9 +13,6 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
-    title: Tr.tr("Agenda")
-    isSubPage: true
-
     property bool calendarEditorOpen: false
     property int calendarEditIndex: -1
     property string calendarType: "ics"
@@ -334,22 +331,25 @@ PageBase {
             root.closeTaskEditor();
     }
 
-    Connections {
-        function onSecretsChanged(): void {
-            if (root.calendarEditorOpen && root.calendarSecretKey.length > 0)
-                root.calendarSecretStored = AgendaService.hasCachedSecret(root.calendarSecretKey);
-            if (root.taskEditorOpen && root.taskSecretKey.length > 0)
-                root.taskSecretStored = AgendaService.hasCachedSecret(root.taskSecretKey);
-        }
-
-        target: AgendaService
-    }
+    title: Tr.tr("Agenda")
+    isSubPage: true
 
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.extraSmall / 2
+
+        Connections {
+            function onSecretsChanged(): void {
+                if (root.calendarEditorOpen && root.calendarSecretKey.length > 0)
+                    root.calendarSecretStored = AgendaService.hasCachedSecret(root.calendarSecretKey);
+                if (root.taskEditorOpen && root.taskSecretKey.length > 0)
+                    root.taskSecretStored = AgendaService.hasCachedSecret(root.taskSecretKey);
+            }
+
+            target: AgendaService
+        }
 
         SectionHeader {
             first: true
@@ -548,6 +548,9 @@ PageBase {
                     label: Tr.tr("Type")
                     fallbackText: root.calendarTypeLabel(root.calendarType)
                     fallbackIcon: "link"
+                    onSelected: item => {
+                        root.calendarType = item === caldavTypeItem ? "caldav" : "ics";
+                    }
 
                     menuItems: [
                         MenuItem {
@@ -563,10 +566,6 @@ PageBase {
                             text: Tr.tr("CalDAV")
                         }
                     ]
-
-                    onSelected: item => {
-                        root.calendarType = item === caldavTypeItem ? "caldav" : "ics";
-                    }
                 }
 
                 StyledTextField {
@@ -764,6 +763,9 @@ PageBase {
                     label: Tr.tr("Type")
                     fallbackText: root.taskTypeLabel(root.taskType)
                     fallbackIcon: "checklist"
+                    onSelected: item => {
+                        root.taskType = root.taskTypeFromItem(item);
+                    }
 
                     menuItems: [
                         MenuItem {
@@ -797,10 +799,6 @@ PageBase {
                             text: Tr.tr("TickTick")
                         }
                     ]
-
-                    onSelected: item => {
-                        root.taskType = root.taskTypeFromItem(item);
-                    }
                 }
 
                 StyledTextField {

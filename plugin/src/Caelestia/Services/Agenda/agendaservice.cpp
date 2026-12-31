@@ -18,6 +18,7 @@
 #include <qurlquery.h>
 
 #include <algorithm>
+#include <utility>
 
 #include "config/rootnodes.hpp"
 #include "icalparser.hpp"
@@ -32,11 +33,43 @@ namespace {
 
 Q_LOGGING_CATEGORY(lcAgenda, "caelestia.agenda", QtWarningMsg)
 
-constexpr int kTransferTimeoutMs = 25000;
-constexpr int kMaxPaginationPages = 50;
-constexpr int kMaxVikunjaPages = 20;
-constexpr int kVikunjaPerPage = 50;
-constexpr int kConfigDebounceMs = 150;
+constexpr int k_transferTimeoutMs = 25000;
+constexpr int k_maxPaginationPages = 50;
+constexpr int k_maxVikunjaPages = 20;
+constexpr int k_vikunjaPerPage = 50;
+constexpr int k_configDebounceMs = 150;
+
+QString normalizedSourceType(const QString& raw, const QString& fallback) {
+    const QString type = raw.trimmed().toLower();
+    return type.isEmpty() ? fallback : type;
+}
+
+bool calendarSourceEnabled(const config::AgendaCalendarSource* source) {
+    if (!source || !source->enabled())
+        return false;
+    const QString type = normalizedSourceType(source->type(), u"ics"_s);
+    return (type == u"ics"_s || type == u"caldav"_s) && !source->url().trimmed().isEmpty();
+}
+
+struct TaskSourceFlags {
+    bool hasTasks = false;
+    bool hasLocal = false;
+};
+
+TaskSourceFlags taskSourceFlags(const config::AgendaTaskSource* source) {
+    TaskSourceFlags flags;
+    if (!source || !source->enabled())
+        return flags;
+    const QString type = normalizedSourceType(source->type(), u"local"_s);
+    if (type == u"local"_s) {
+        flags.hasTasks = true;
+        flags.hasLocal = true;
+        return flags;
+    }
+    flags.hasTasks = type == u"todoist"_s || type == u"ticktick"_s ||
+                     ((type == u"caldav"_s || type == u"vikunja"_s) && !source->url().trimmed().isEmpty());
+    return flags;
+}
 
 QString cacheFilePath() {
     QString cacheHome = qEnvironmentVariable("XDG_CACHE_HOME");
@@ -67,7 +100,7 @@ QUrl normalizeRemoteUrl(const QString& raw) {
     QString value = raw.trimmed();
     if (value.startsWith(u"webcal://"_s, Qt::CaseInsensitive))
         value = u"https://"_s + value.mid(9);
-    return QUrl(value);
+    return { value };
 }
 
 QByteArray authHeaderFor(const QString& username, const QString& secret) {
@@ -78,7 +111,7 @@ QByteArray authHeaderFor(const QString& username, const QString& secret) {
     return "Bearer " + secret.toUtf8();
 }
 
-QString describeReplyError(QNetworkReply* reply, int status, QNetworkReply::NetworkError error) {
+QString describeReplyError(const QNetworkReply* reply, int status, QNetworkReply::NetworkError error) {
     if (status > 0)
         return QStringLiteral("HTTP %1").arg(status);
 
@@ -137,13 +170,12 @@ QList<QVariantMap> toMapList(const QVariantList& list) {
 AgendaService::AgendaService(QObject* parent)
     : QObject(parent)
     , m_nam(new QNetworkAccessManager(this))
-    , m_secrets()
     , m_refreshTimer(new QTimer(this))
     , m_configDebounce(new QTimer(this))
     , m_secretPool(std::make_unique<QThreadPool>()) {
     m_secretPool->setMaxThreadCount(1);
     m_configDebounce->setSingleShot(true);
-    m_configDebounce->setInterval(kConfigDebounceMs);
+    m_configDebounce->setInterval(k_configDebounceMs);
     connect(m_configDebounce, &QTimer::timeout, this, &AgendaService::refreshAll);
     connect(m_refreshTimer, &QTimer::timeout, this, &AgendaService::refreshAll);
 
@@ -154,7 +186,7 @@ AgendaService::AgendaService(QObject* parent)
     rebuildFromCache();
     prefetchConfiguredSecrets();
 
-    QTimer::singleShot(0, this, [this]() {
+    QTimer::singleShot(0, this, [this] {
         if (timerShouldRun())
             refreshAll();
     });
@@ -222,7 +254,7 @@ bool AgendaService::hasLocalTaskSource() const {
     return m_hasLocalTaskSource;
 }
 
-bool AgendaService::showAgenda() const {
+bool AgendaService::showAgenda() {
     return config::ConfigSingleton::instance()->dashboard()->showAgenda();
 }
 
@@ -251,7 +283,7 @@ bool AgendaService::timerShouldRun() const {
 }
 
 void AgendaService::connectConfig() {
-    auto* const dashboard = config::ConfigSingleton::instance()->dashboard();
+    const auto* const dashboard = config::ConfigSingleton::instance()->dashboard();
     m_agendaCfg = dashboard->agenda();
 
     connect(dashboard, &config::DashboardConfig::showAgendaChanged, this, &AgendaService::onConfigChanged);
@@ -261,13 +293,13 @@ void AgendaService::connectConfig() {
     connect(m_agendaCfg, &config::AgendaConfig::taskDaysChanged, this, &AgendaService::onConfigChanged);
     connect(m_agendaCfg, &config::AgendaConfig::refreshIntervalChanged, this, &AgendaService::onConfigChanged);
 
-    auto* const calendarSources = m_agendaCfg->calendarSources();
+    const auto* const calendarSources = m_agendaCfg->calendarSources();
     connect(calendarSources, &config::AgendaCalendarSourceList::elementsChanged, this,
         [this](const QList<qsizetype>&, const QList<qsizetype>&, const QList<QPair<qsizetype, qsizetype>>&) {
             onSourcesChanged();
         });
 
-    auto* const taskSources = m_agendaCfg->taskSources();
+    const auto* const taskSources = m_agendaCfg->taskSources();
     connect(taskSources, &config::AgendaTaskSourceList::elementsChanged, this,
         [this](const QList<qsizetype>&, const QList<qsizetype>&, const QList<QPair<qsizetype, qsizetype>>&) {
             onSourcesChanged();
@@ -284,9 +316,9 @@ void AgendaService::reconnectSourceSignals() {
     if (!m_agendaCfg)
         return;
 
-    auto* const calendarSources = m_agendaCfg->calendarSources();
+    const auto* const calendarSources = m_agendaCfg->calendarSources();
     for (qsizetype i = 0; i < calendarSources->count(); ++i) {
-        auto* const source = calendarSources->at(i);
+        const auto* const source = calendarSources->at(i);
         if (!source)
             continue;
         m_sourceConnections.append(connect(source, &settings::Node::optionChanged, this, [this](const QString&) {
@@ -294,9 +326,9 @@ void AgendaService::reconnectSourceSignals() {
         }));
     }
 
-    auto* const taskSources = m_agendaCfg->taskSources();
+    const auto* const taskSources = m_agendaCfg->taskSources();
     for (qsizetype i = 0; i < taskSources->count(); ++i) {
-        auto* const source = taskSources->at(i);
+        const auto* const source = taskSources->at(i);
         if (!source)
             continue;
         m_sourceConnections.append(connect(source, &settings::Node::optionChanged, this, [this](const QString&) {
@@ -326,7 +358,7 @@ void AgendaService::prefetchConfiguredSecrets() {
         return;
 
     QStringList keys;
-    auto* const calendarSources = m_agendaCfg->calendarSources();
+    const auto* const calendarSources = m_agendaCfg->calendarSources();
     for (qsizetype i = 0; i < calendarSources->count(); ++i) {
         if (const auto* const source = calendarSources->at(i)) {
             const QString key = source->secretKey().trimmed();
@@ -334,7 +366,7 @@ void AgendaService::prefetchConfiguredSecrets() {
                 keys.append(key);
         }
     }
-    auto* const taskSources = m_agendaCfg->taskSources();
+    const auto* const taskSources = m_agendaCfg->taskSources();
     for (qsizetype i = 0; i < taskSources->count(); ++i) {
         if (const auto* const source = taskSources->at(i)) {
             const QString key = source->secretKey().trimmed();
@@ -364,13 +396,13 @@ void AgendaService::resolveSecretsAsync(const QStringList& keys, const std::func
         return;
     }
 
-    SecretStore store = m_secrets;
-    QPointer<AgendaService> self(const_cast<AgendaService*>(this));
-    (void)QtConcurrent::run(m_secretPool.get(), [store, pending, expectedRevisions, self, done]() mutable {
+    const SecretStore store = m_secrets;
+    const QPointer<AgendaService> self(const_cast<AgendaService*>(this));
+    static_cast<void>(QtConcurrent::run(m_secretPool.get(), [store, pending, expectedRevisions, self, done]() mutable {
         bool anyUpdated = false;
-        for (const QString& key : pending) {
+        for (const QString& key : std::as_const(pending)) {
             bool updated = false;
-            (void)store.resolveIfUnchanged(key, expectedRevisions.value(key), &updated);
+            static_cast<void>(store.resolveIfUnchanged(key, expectedRevisions.value(key), &updated));
             if (updated)
                 anyUpdated = true;
         }
@@ -378,7 +410,7 @@ void AgendaService::resolveSecretsAsync(const QStringList& keys, const std::func
             return;
         QMetaObject::invokeMethod(
             self.data(),
-            [self, anyUpdated, done = std::move(done)]() {
+            [self, anyUpdated, done] {
                 if (!self)
                     return;
                 if (anyUpdated)
@@ -387,7 +419,7 @@ void AgendaService::resolveSecretsAsync(const QStringList& keys, const std::func
                     done();
             },
             Qt::QueuedConnection);
-    });
+    }));
 }
 
 void AgendaService::scheduleRefresh() {
@@ -417,32 +449,17 @@ void AgendaService::updateSourceFlags() {
     bool hasLocal = false;
 
     if (m_agendaCfg) {
-        auto* const calendarSources = m_agendaCfg->calendarSources();
+        const auto* const calendarSources = m_agendaCfg->calendarSources();
         for (qsizetype i = 0; i < calendarSources->count(); ++i) {
-            const auto* const source = calendarSources->at(i);
-            if (!source || !source->enabled())
-                continue;
-            const QString type =
-                source->type().trimmed().toLower().isEmpty() ? u"ics"_s : source->type().trimmed().toLower();
-            if ((type == u"ics"_s || type == u"caldav"_s) && !source->url().trimmed().isEmpty())
+            if (calendarSourceEnabled(calendarSources->at(i)))
                 hasCalendar = true;
         }
 
-        auto* const taskSources = m_agendaCfg->taskSources();
+        const auto* const taskSources = m_agendaCfg->taskSources();
         for (qsizetype i = 0; i < taskSources->count(); ++i) {
-            const auto* const source = taskSources->at(i);
-            if (!source || !source->enabled())
-                continue;
-            const QString type =
-                source->type().trimmed().toLower().isEmpty() ? u"local"_s : source->type().trimmed().toLower();
-            if (type == u"local"_s) {
-                hasTasks = true;
-                hasLocal = true;
-            } else if (type == u"todoist"_s || type == u"ticktick"_s) {
-                hasTasks = true;
-            } else if ((type == u"caldav"_s || type == u"vikunja"_s) && !source->url().trimmed().isEmpty()) {
-                hasTasks = true;
-            }
+            const auto flags = taskSourceFlags(taskSources->at(i));
+            hasTasks = hasTasks || flags.hasTasks;
+            hasLocal = hasLocal || flags.hasLocal;
         }
     }
 
@@ -460,14 +477,12 @@ QList<AgendaService::CalendarSourceSpec> AgendaService::activeCalendarSources() 
     if (!m_agendaCfg)
         return specs;
 
-    auto* const list = m_agendaCfg->calendarSources();
+    const auto* const list = m_agendaCfg->calendarSources();
     for (qsizetype i = 0; i < list->count(); ++i) {
         const auto* const source = list->at(i);
         if (!source || !source->enabled())
             continue;
-        QString type = source->type().trimmed().toLower();
-        if (type.isEmpty())
-            type = u"ics"_s;
+        const QString type = normalizedSourceType(source->type(), u"ics"_s);
         if (type != u"ics"_s && type != u"caldav"_s)
             continue;
         const QString url = source->url().trimmed();
@@ -477,13 +492,13 @@ QList<AgendaService::CalendarSourceSpec> AgendaService::activeCalendarSources() 
         if (id.isEmpty())
             id = u"calendar-"_s + QString::number(i + 1);
         specs.append(CalendarSourceSpec{
-            id,
-            source->name().trimmed(),
-            type,
-            url,
-            source->username().trimmed(),
-            source->color().trimmed(),
-            source->secretKey().trimmed(),
+            .id = id,
+            .name = source->name().trimmed(),
+            .type = type,
+            .url = url,
+            .username = source->username().trimmed(),
+            .color = source->color().trimmed(),
+            .secretKey = source->secretKey().trimmed(),
         });
     }
     return specs;
@@ -494,14 +509,12 @@ QList<AgendaService::TaskSourceSpec> AgendaService::activeTaskSources() const {
     if (!m_agendaCfg)
         return specs;
 
-    auto* const list = m_agendaCfg->taskSources();
+    const auto* const list = m_agendaCfg->taskSources();
     for (qsizetype i = 0; i < list->count(); ++i) {
         const auto* const source = list->at(i);
         if (!source || !source->enabled())
             continue;
-        QString type = source->type().trimmed().toLower();
-        if (type.isEmpty())
-            type = u"local"_s;
+        const QString type = normalizedSourceType(source->type(), u"local"_s);
         if (type != u"local"_s && type != u"todoist"_s && type != u"caldav"_s && type != u"vikunja"_s &&
             type != u"ticktick"_s)
             continue;
@@ -512,36 +525,54 @@ QList<AgendaService::TaskSourceSpec> AgendaService::activeTaskSources() const {
         if (id.isEmpty())
             id = u"tasks-"_s + QString::number(i + 1);
         specs.append(TaskSourceSpec{
-            id,
-            source->name().trimmed(),
-            type,
-            url,
-            source->username().trimmed(),
-            source->readOnlyProjects(),
-            source->secretKey().trimmed(),
+            .id = id,
+            .name = source->name().trimmed(),
+            .type = type,
+            .url = url,
+            .username = source->username().trimmed(),
+            .readOnlyProjects = source->readOnlyProjects(),
+            .secretKey = source->secretKey().trimmed(),
         });
     }
     return specs;
 }
 
 QString AgendaService::defaultLocalTaskSourceId() const {
-    const QString base = u"local-todo"_s;
     QSet<QString> existing;
     if (m_agendaCfg) {
-        auto* const list = m_agendaCfg->taskSources();
+        const auto* const list = m_agendaCfg->taskSources();
         for (qsizetype i = 0; i < list->count(); ++i) {
             if (const auto* const source = list->at(i))
                 existing.insert(source->id().trimmed());
         }
     }
-    if (!existing.contains(base))
-        return base;
+    if (!existing.contains(u"local-todo"_s))
+        return u"local-todo"_s;
     for (int i = 2; i < 1000; ++i) {
-        const QString candidate = base + u'-' + QString::number(i);
+        const QString candidate = u"local-todo-"_s + QString::number(i);
         if (!existing.contains(candidate))
             return candidate;
     }
-    return base;
+    return u"local-todo"_s;
+}
+
+config::AgendaTaskSource* AgendaService::findLocalTaskSource() const {
+    if (!m_agendaCfg)
+        return nullptr;
+    const auto* const list = m_agendaCfg->taskSources();
+    config::AgendaTaskSource* fallback = nullptr;
+    for (qsizetype i = 0; i < list->count(); ++i) {
+        auto* const source = list->at(i);
+        if (!source)
+            continue;
+        if (normalizedSourceType(source->type(), u"local"_s) != u"local"_s)
+            continue;
+        if (source->enabled())
+            return source;
+        if (!fallback)
+            fallback = source;
+    }
+    return fallback;
 }
 
 void AgendaService::loadCache() {
@@ -597,25 +628,29 @@ void AgendaService::saveCache() const {
 
 void AgendaService::rebuildFromCache() {
     QList<AgendaEvent> calendarEvents;
-    for (const auto& spec : activeCalendarSources()) {
+    const auto calendarSpecs = activeCalendarSources();
+    for (const auto& spec : calendarSpecs) {
         const auto it = m_calendarCache.constFind(spec.id);
         if (it == m_calendarCache.constEnd())
             continue;
-        for (const auto& map : toMapList(it.value()))
+        const auto maps = toMapList(it.value());
+        for (const auto& map : maps)
             calendarEvents.append(eventFromMap(map));
     }
-    m_calendarEventsTyped = calendarEvents;
+    m_calendarEventsTyped = std::move(calendarEvents);
     rebuildPublicCalendar();
 
     QList<AgendaTask> allTasks;
-    for (const auto& spec : activeTaskSources()) {
+    const auto taskSpecs = activeTaskSources();
+    for (const auto& spec : taskSpecs) {
         const auto it = m_taskCache.constFind(spec.id);
         if (it == m_taskCache.constEnd())
             continue;
-        for (const auto& map : toMapList(it.value()))
+        const auto maps = toMapList(it.value());
+        for (const auto& map : maps)
             allTasks.append(taskFromMap(map));
     }
-    m_allTasks = allTasks;
+    m_allTasks = std::move(allTasks);
     rebuildPublicTasks();
 }
 
@@ -626,7 +661,7 @@ QList<AgendaEvent> AgendaService::visibleCalendarEvents(const QList<AgendaEvent>
     const QDate rangeEndDateExclusive = today.addDays(calendarDays());
 
     QList<AgendaEvent> filtered;
-    for (AgendaEvent event : events) {
+    for (const auto& event : events) {
         if (dayMode()) {
             if (!selected.isValid())
                 continue;
@@ -638,8 +673,9 @@ QList<AgendaEvent> AgendaService::visibleCalendarEvents(const QList<AgendaEvent>
                 const QDateTime dayStart(selected, QTime(0, 0), QTimeZone::systemTimeZone());
                 const QDateTime dayEnd(selected.addDays(1), QTime(0, 0), QTimeZone::systemTimeZone());
                 if (event.end > dayStart && event.start < dayEnd) {
-                    event.displayDate = selected;
-                    filtered.append(event);
+                    AgendaEvent adjusted = event;
+                    adjusted.displayDate = selected;
+                    filtered.append(adjusted);
                 }
             }
         } else if (event.displayDate >= rangeStartDate && event.displayDate < rangeEndDateExclusive) {
@@ -647,7 +683,7 @@ QList<AgendaEvent> AgendaService::visibleCalendarEvents(const QList<AgendaEvent>
         }
     }
 
-    std::sort(filtered.begin(), filtered.end(), [](const AgendaEvent& a, const AgendaEvent& b) {
+    std::ranges::sort(filtered, [](const AgendaEvent& a, const AgendaEvent& b) {
         if (a.displayDate != b.displayDate)
             return a.displayDate < b.displayDate;
         if (a.allDay != b.allDay)
@@ -665,7 +701,8 @@ QList<AgendaTask> AgendaService::visibleTasks(const QList<AgendaTask>& allTasks)
     const QDate horizon = today.addDays(taskDays());
 
     QList<AgendaTask> filtered;
-    for (AgendaTask task : allTasks) {
+    for (const auto& sourceTask : allTasks) {
+        AgendaTask task = sourceTask;
         const QDate due = parseIsoDate(task.dueDate);
         task.overdue = due.isValid() && due < today;
         if (dayMode()) {
@@ -678,7 +715,7 @@ QList<AgendaTask> AgendaService::visibleTasks(const QList<AgendaTask>& allTasks)
         }
     }
 
-    std::sort(filtered.begin(), filtered.end(), [](const AgendaTask& a, const AgendaTask& b) {
+    std::ranges::sort(filtered, [](const AgendaTask& a, const AgendaTask& b) {
         const QDate dueA = parseIsoDate(a.dueDate);
         const QDate dueB = parseIsoDate(b.dueDate);
         if (dueA.isValid() != dueB.isValid())
@@ -700,7 +737,7 @@ void AgendaService::rebuildPublicCalendar() {
 
     QString currentDate;
     QVariantList currentEvents;
-    auto flushSection = [&]() {
+    const auto flushSection = [&] {
         if (currentDate.isEmpty())
             return;
         QVariantMap section;
@@ -762,7 +799,7 @@ void AgendaService::rebuildPublicTasks() {
             else
                 upcoming.append(map);
         }
-        auto appendSection = [&](const QString& key, const QVariantList& list) {
+        const auto appendSection = [&](const QString& key, const QVariantList& list) {
             if (list.isEmpty())
                 return;
             QVariantMap section;
@@ -860,6 +897,8 @@ void AgendaService::setTasksError(const QString& value) {
 }
 
 void AgendaService::abortReplies(QList<QPointer<QNetworkReply>>& replies) {
+    // Shallow copy first so clearing the list does not detach while iterating.
+
     const auto copy = replies;
     replies.clear();
     for (const auto& reply : copy) {
@@ -875,7 +914,7 @@ void AgendaService::request(const QByteArray& method, const QUrl& url, const QBy
     Q_UNUSED(sourceName)
 
     QNetworkRequest req(url);
-    req.setTransferTimeout(kTransferTimeoutMs);
+    req.setTransferTimeout(k_transferTimeoutMs);
     if (!auth.isEmpty()) {
         req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::UserVerifiedRedirectPolicy);
         req.setRawHeader("Authorization", auth);
@@ -891,7 +930,7 @@ void AgendaService::request(const QByteArray& method, const QUrl& url, const QBy
         replies->append(reply);
 
     if (!auth.isEmpty()) {
-        QPointer<QNetworkReply> replyGuard(reply);
+        const QPointer<QNetworkReply> replyGuard(reply);
         connect(reply, &QNetworkReply::redirected, this, [replyGuard, originalUrl = url](const QUrl& redirectUrl) {
             QNetworkReply* const guard = replyGuard.data();
             if (!guard)
@@ -905,7 +944,7 @@ void AgendaService::request(const QByteArray& method, const QUrl& url, const QBy
         });
     }
 
-    connect(reply, &QNetworkReply::finished, this, [reply, callback]() {
+    connect(reply, &QNetworkReply::finished, this, [reply, callback] {
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const auto netError = reply->error();
         const QByteArray data = reply->readAll();
@@ -939,7 +978,7 @@ void AgendaService::getJson(const QUrl& url, const QByteArray& auth, const QStri
 void AgendaService::fetchPaginated(const QUrl& baseUrl, const QString& path, const QByteArray& auth,
     const QString& sourceName, QList<QPointer<QNetworkReply>>* replies,
     const std::function<void(bool ok, const QJsonArray& items, const QString& error)>& callback) {
-    auto state = std::make_shared<PaginationState>();
+    const auto state = std::make_shared<PaginationState>();
     state->baseUrl = baseUrl;
     state->path = path;
     state->auth = auth;
@@ -989,10 +1028,10 @@ void AgendaService::fetchPaginatedPage(const std::shared_ptr<PaginationState>& s
                 return;
             }
 
-            for (const auto& item : items)
+            for (const auto& item : std::as_const(items))
                 state->items.append(item);
             ++state->pages;
-            if (!nextCursor.isEmpty() && state->pages < kMaxPaginationPages) {
+            if (!nextCursor.isEmpty() && state->pages < k_maxPaginationPages) {
                 fetchPaginatedPage(state, nextCursor);
             } else {
                 state->callback(true, state->items, {});
@@ -1006,7 +1045,7 @@ void AgendaService::fetchVikunjaPage(const std::shared_ptr<VikunjaPaginationStat
 
     const QString separator = state->endpoint.contains(u'?') ? u"&"_s : u"?"_s;
     const QUrl url(state->endpoint + separator + u"page="_s + QString::number(state->page) + u"&per_page="_s +
-                   QString::number(kVikunjaPerPage));
+                   QString::number(k_vikunjaPerPage));
     getJson(url, state->auth, state->sourceName, state->replies,
         [this, state](bool ok, const QJsonDocument& doc, const QString& error) {
             if (state->generation != m_taskGeneration)
@@ -1024,10 +1063,10 @@ void AgendaService::fetchVikunjaPage(const std::shared_ptr<VikunjaPaginationStat
                 state->callback(false, {}, u"invalid JSON response"_s);
                 return;
             }
-            for (const auto& item : pageItems)
+            for (const auto& item : std::as_const(pageItems))
                 state->items.append(item);
             const int received = static_cast<int>(pageItems.size());
-            if (received == 0 || received < kVikunjaPerPage || state->page >= kMaxVikunjaPages) {
+            if (received < k_vikunjaPerPage || state->page >= k_maxVikunjaPages) {
                 state->callback(true, state->items, {});
                 return;
             }
@@ -1036,16 +1075,57 @@ void AgendaService::fetchVikunjaPage(const std::shared_ptr<VikunjaPaginationStat
         });
 }
 
+void AgendaService::finishTickTickFetch(const std::shared_ptr<TickTickFetchState>& state) {
+    if (state->successes == 0 && state->failures > 0) {
+        state->callback(false, {}, state->lastError.isEmpty() ? QStringLiteral("request failed") : state->lastError);
+        return;
+    }
+    state->callback(true, state->allTasks, {});
+}
+
+void AgendaService::appendTickTickProjectTasks(
+    const std::shared_ptr<TickTickFetchState>& state, const TickTickProjectEntry& entry, const QJsonDocument& dataDoc) {
+    auto tasks = parseTickTickTasks(dataDoc.object(), entry.name, state->spec.readOnlyProjects, QDate::currentDate());
+    const QString sourceId = state->spec.id;
+    const QString sourceName = state->spec.name.isEmpty() ? sourceId : state->spec.name;
+    for (auto& task : tasks) {
+        task.sourceId = sourceId;
+        task.sourceName = sourceName;
+        task.username = state->spec.username;
+        task.secretKey = state->spec.secretKey;
+        if (!task.id.startsWith(sourceId + u':'))
+            task.id = sourceId + u':' + task.id;
+        task.kind = u"ticktick"_s;
+        if (task.projectId.isEmpty())
+            task.projectId = entry.id;
+        task.sourceUrl = state->base;
+        if (task.remoteId.isEmpty())
+            task.remoteId = task.id.section(u':', -1);
+    }
+    state->allTasks.append(tasks);
+}
+
+void AgendaService::applyTickTickProjectResult(const std::shared_ptr<TickTickFetchState>& state,
+    const TickTickProjectEntry& entry, qsizetype index, bool dataOk, const QJsonDocument& dataDoc,
+    const QString& dataError) {
+    if (state->generation != m_taskGeneration)
+        return;
+    if (!dataOk) {
+        ++state->failures;
+        state->lastError = dataError;
+    } else {
+        appendTickTickProjectTasks(state, entry, dataDoc);
+        ++state->successes;
+    }
+    fetchTickTickProject(state, index + 1);
+}
+
 void AgendaService::fetchTickTickProject(const std::shared_ptr<TickTickFetchState>& state, qsizetype index) {
     if (state->generation != m_taskGeneration)
         return;
 
     if (index >= state->projects.size()) {
-        if (state->successes == 0 && state->failures > 0)
-            state->callback(
-                false, {}, state->lastError.isEmpty() ? QStringLiteral("request failed") : state->lastError);
-        else
-            state->callback(true, state->allTasks, {});
+        finishTickTickFetch(state);
         return;
     }
 
@@ -1054,35 +1134,7 @@ void AgendaService::fetchTickTickProject(const std::shared_ptr<TickTickFetchStat
     const QUrl url(state->base + u"/open/v1/project/"_s + encodedId + u"/data"_s);
     getJson(url, state->auth, state->sourceName, state->replies,
         [this, state, entry, index](bool dataOk, const QJsonDocument& dataDoc, const QString& dataError) {
-            if (state->generation != m_taskGeneration)
-                return;
-            if (!dataOk) {
-                ++state->failures;
-                state->lastError = dataError;
-            } else {
-                auto tasks = parseTickTickTasks(
-                    dataDoc.object(), entry.name, state->spec.readOnlyProjects, QDate::currentDate());
-                const QString sourceId = state->spec.id;
-                const QString sourceName = state->spec.name.isEmpty() ? sourceId : state->spec.name;
-                for (auto& task : tasks) {
-                    task.sourceId = sourceId;
-                    task.sourceName = sourceName;
-                    task.username = state->spec.username;
-                    task.secretKey = state->spec.secretKey;
-                    if (!task.id.startsWith(sourceId + u':'))
-                        task.id = sourceId + u':' + task.id;
-                    task.kind = u"ticktick"_s;
-                    if (task.projectId.isEmpty())
-                        task.projectId = entry.id;
-                    task.sourceUrl = state->base;
-                    if (task.remoteId.isEmpty())
-                        task.remoteId = task.id.section(u':', -1);
-                }
-                for (const auto& task : tasks)
-                    state->allTasks.append(task);
-                ++state->successes;
-            }
-            fetchTickTickProject(state, index + 1);
+            applyTickTickProjectResult(state, entry, index, dataOk, dataDoc, dataError);
         });
 }
 
@@ -1127,7 +1179,7 @@ void AgendaService::refreshCalendar() {
         setLoadingCalendar(true);
         setCalendarError({});
         setCalendarStale(false);
-        resolveSecretsAsync(missingKeys, [this, generation, specs]() {
+        resolveSecretsAsync(missingKeys, [this, generation, specs] {
             if (generation != m_calendarGeneration)
                 return;
             dispatchCalendarRefresh(specs);
@@ -1148,7 +1200,7 @@ void AgendaService::dispatchCalendarRefresh(const QList<CalendarSourceSpec>& spe
     const QDate validStart = startDate.isValid() ? startDate : today;
     const QTimeZone tz = QTimeZone::systemTimeZone();
 
-    auto state = std::make_shared<CalendarRefreshState>();
+    const auto state = std::make_shared<CalendarRefreshState>();
     state->generation = m_calendarGeneration;
     state->isDayMode = isDayMode;
     state->rangeStart = QDateTime(validStart, QTime(0, 0), tz);
@@ -1161,7 +1213,7 @@ void AgendaService::dispatchCalendarRefresh(const QList<CalendarSourceSpec>& spe
     setCalendarStale(false);
 
     for (const auto& spec : specs) {
-        startCalendarSource(spec, state, [this, state]() {
+        startCalendarSource(spec, state, [this, state] {
             onCalendarSourceDone(state);
         });
     }
@@ -1181,7 +1233,7 @@ void AgendaService::finalizeCalendar(const std::shared_ptr<CalendarRefreshState>
 
     QList<AgendaEvent> combined;
     QHash<QString, QVariantList> newCache;
-    for (const auto& spec : state->sources) {
+    for (const auto& spec : std::as_const(state->sources)) {
         QVariantList cacheList;
         if (state->results.contains(spec.id)) {
             const auto& events = state->results.value(spec.id);
@@ -1192,7 +1244,8 @@ void AgendaService::finalizeCalendar(const std::shared_ptr<CalendarRefreshState>
             }
         } else if (state->failed.contains(spec.id) && m_calendarCache.contains(spec.id)) {
             cacheList = m_calendarCache.value(spec.id);
-            for (const auto& map : toMapList(cacheList))
+            const auto maps = toMapList(cacheList);
+            for (const auto& map : maps)
                 combined.append(eventFromMap(map));
         }
         if (!state->isDayMode)
@@ -1200,10 +1253,10 @@ void AgendaService::finalizeCalendar(const std::shared_ptr<CalendarRefreshState>
     }
 
     if (!state->isDayMode) {
-        m_calendarCache = newCache;
+        m_calendarCache = std::move(newCache);
         saveCache();
     }
-    m_calendarEventsTyped = combined;
+    m_calendarEventsTyped = std::move(combined);
     rebuildPublicCalendar();
     setLoadingCalendar(false);
     setCalendarError(state->errors.join(u"\n"_s));
@@ -1242,7 +1295,7 @@ void AgendaService::refreshTasks() {
         setLoadingTasks(true);
         setTasksError({});
         setTasksStale(false);
-        resolveSecretsAsync(missingKeys, [this, generation, specs]() {
+        resolveSecretsAsync(missingKeys, [this, generation, specs] {
             if (generation != m_taskGeneration)
                 return;
             dispatchTaskRefresh(specs);
@@ -1257,7 +1310,7 @@ void AgendaService::dispatchTaskRefresh(const QList<TaskSourceSpec>& specs) {
     if (specs.isEmpty())
         return;
 
-    auto state = std::make_shared<TaskRefreshState>();
+    const auto state = std::make_shared<TaskRefreshState>();
     state->generation = m_taskGeneration;
     state->sources = specs;
     state->remaining = static_cast<int>(specs.size());
@@ -1267,7 +1320,7 @@ void AgendaService::dispatchTaskRefresh(const QList<TaskSourceSpec>& specs) {
     setTasksStale(false);
 
     for (const auto& spec : specs) {
-        startTaskSource(spec, state, [this, state]() {
+        startTaskSource(spec, state, [this, state] {
             onTaskSourceDone(state);
         });
     }
@@ -1287,7 +1340,7 @@ void AgendaService::finalizeTasks(const std::shared_ptr<TaskRefreshState>& state
 
     QList<AgendaTask> combined;
     QHash<QString, QVariantList> newCache;
-    for (const auto& spec : state->sources) {
+    for (const auto& spec : std::as_const(state->sources)) {
         QVariantList cacheList;
         if (state->results.contains(spec.id)) {
             const auto& tasks = state->results.value(spec.id);
@@ -1297,14 +1350,15 @@ void AgendaService::finalizeTasks(const std::shared_ptr<TaskRefreshState>& state
             }
         } else if (state->failed.contains(spec.id) && m_taskCache.contains(spec.id)) {
             cacheList = m_taskCache.value(spec.id);
-            for (const auto& map : toMapList(cacheList))
+            const auto maps = toMapList(cacheList);
+            for (const auto& map : maps)
                 combined.append(taskFromMap(map));
         }
         newCache.insert(spec.id, cacheList);
     }
 
-    m_taskCache = newCache;
-    m_allTasks = combined;
+    m_taskCache = std::move(newCache);
+    m_allTasks = std::move(combined);
     rebuildPublicTasks();
     setLoadingTasks(false);
     setTasksError(state->errors.join(u"\n"_s));
@@ -1312,110 +1366,107 @@ void AgendaService::finalizeTasks(const std::shared_ptr<TaskRefreshState>& state
     saveCache();
 }
 
-void AgendaService::startCalendarSource(const CalendarSourceSpec& spec,
-    const std::shared_ptr<CalendarRefreshState>& state, const std::function<void()>& done) {
-    const QString sourceName = spec.name.isEmpty() ? spec.id : spec.name;
+void AgendaService::failCalendarSource(const std::shared_ptr<CalendarRefreshState>& state,
+    const CalendarSourceSpec& spec, const QString& sourceName, const std::function<void()>& done,
+    const QString& detail) {
+    state->hadFailure = true;
+    state->failed.insert(spec.id);
+    const QString message = sourceError(sourceName, detail);
+    if (!state->errors.contains(message))
+        state->errors.append(message);
+    done();
+}
 
-    auto fail = [state, spec, sourceName, done](const QString& detail) {
-        state->hadFailure = true;
-        state->failed.insert(spec.id);
-        const QString message = sourceError(sourceName, detail);
-        if (!state->errors.contains(message))
-            state->errors.append(message);
-        done();
-    };
+void AgendaService::succeedCalendarSource(const std::shared_ptr<CalendarRefreshState>& state,
+    const CalendarSourceSpec& spec, const std::function<void()>& done, QList<AgendaEvent> events) {
+    state->results.insert(spec.id, std::move(events));
+    done();
+}
 
-    auto succeed = [state, spec, done](QList<AgendaEvent> events) {
-        state->results.insert(spec.id, std::move(events));
-        done();
-    };
+void AgendaService::enrichCalendarEvents(const CalendarSourceSpec& spec, QList<AgendaEvent>& events) {
+    for (auto& event : events) {
+        event.sourceId = spec.id;
+        event.calendar = spec.name.isEmpty() ? spec.id : spec.name;
+        event.color = spec.color;
+        if (!event.id.startsWith(spec.id + u':'))
+            event.id = spec.id + u':' + event.id;
+    }
+}
 
-    auto enrich = [spec](QList<AgendaEvent>& events) {
-        for (auto& event : events) {
-            event.sourceId = spec.id;
-            event.calendar = spec.name.isEmpty() ? spec.id : spec.name;
-            event.color = spec.color;
-            if (!event.id.startsWith(spec.id + u':'))
-                event.id = spec.id + u':' + event.id;
-        }
-    };
-
-    const QString secret = spec.secretKey.isEmpty() ? QString() : m_secrets.cached(spec.secretKey);
-    if (!spec.secretKey.isEmpty() && secret.isEmpty()) {
-        fail(u"credentials missing"_s);
+void AgendaService::startCalDavCalendarSource(const CalendarSourceSpec& spec,
+    const std::shared_ptr<CalendarRefreshState>& state, const QString& sourceName, const QString& secret,
+    const std::function<void()>& done) {
+    const QUrl url(spec.url);
+    if (!isValidHttpUrl(url)) {
+        failCalendarSource(state, spec, sourceName, done, u"invalid URL"_s);
         return;
     }
+    const QByteArray body = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+                            "<C:calendar-query xmlns:D=\"DAV:\" xmlns:C=\"urn:ietf:params:xml:ns:caldav\">\n"
+                            "  <D:prop>\n"
+                            "    <D:getetag/>\n"
+                            "    <C:calendar-data/>\n"
+                            "  </D:prop>\n"
+                            "  <C:filter>\n"
+                            "    <C:comp-filter name=\"VCALENDAR\">\n"
+                            "      <C:comp-filter name=\"VEVENT\"/>\n"
+                            "    </C:comp-filter>\n"
+                            "  </C:filter>\n"
+                            "</C:calendar-query>\n";
+    QHash<QByteArray, QByteArray> headers;
+    headers.insert("Depth", "1");
+    headers.insert("Content-Type", "application/xml; charset=utf-8");
+    request("REPORT", url, authHeaderFor(spec.username, secret), headers, body, sourceName, &m_calendarReplies,
+        [state, spec, sourceName, done](bool ok, const QByteArray& data, const QString& error) {
+            if (!ok) {
+                failCalendarSource(state, spec, sourceName, done, error);
+                return;
+            }
+            const QString xml = QString::fromUtf8(data);
+            if (!xml.contains(u"multistatus"_s, Qt::CaseInsensitive)) {
+                failCalendarSource(state, spec, sourceName, done, u"invalid CalDAV response"_s);
+                return;
+            }
+            QList<AgendaEvent> events;
+            const auto items = parseCalDavMultiStatus(xml);
+            for (const auto& item : items) {
+                if (item.calendarData.isEmpty())
+                    continue;
+                events.append(parseICalEvents(item.calendarData, state->rangeStart, state->rangeEnd));
+            }
+            enrichCalendarEvents(spec, events);
+            succeedCalendarSource(state, spec, done, std::move(events));
+        });
+}
 
-    if (spec.type == u"caldav"_s) {
-        const QUrl url(spec.url);
-        if (!isValidHttpUrl(url)) {
-            fail(u"invalid URL"_s);
-            return;
-        }
-        const QByteArray body = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
-                                "<C:calendar-query xmlns:D=\"DAV:\" xmlns:C=\"urn:ietf:params:xml:ns:caldav\">\n"
-                                "  <D:prop>\n"
-                                "    <D:getetag/>\n"
-                                "    <C:calendar-data/>\n"
-                                "  </D:prop>\n"
-                                "  <C:filter>\n"
-                                "    <C:comp-filter name=\"VCALENDAR\">\n"
-                                "      <C:comp-filter name=\"VEVENT\"/>\n"
-                                "    </C:comp-filter>\n"
-                                "  </C:filter>\n"
-                                "</C:calendar-query>\n";
-        QHash<QByteArray, QByteArray> headers;
-        headers.insert("Depth", "1");
-        headers.insert("Content-Type", "application/xml; charset=utf-8");
-        request("REPORT", url, authHeaderFor(spec.username, secret), headers, body, sourceName, &m_calendarReplies,
-            [this, state, spec, sourceName, fail, succeed, enrich](
-                bool ok, const QByteArray& data, const QString& error) {
-                if (!ok) {
-                    fail(error);
-                    return;
-                }
-                const QString xml = QString::fromUtf8(data);
-                if (!xml.contains(u"multistatus"_s, Qt::CaseInsensitive)) {
-                    fail(u"invalid CalDAV response"_s);
-                    return;
-                }
-                QList<AgendaEvent> events;
-                for (const auto& item : parseCalDavMultiStatus(xml)) {
-                    if (item.calendarData.isEmpty())
-                        continue;
-                    events.append(parseICalEvents(item.calendarData, state->rangeStart, state->rangeEnd));
-                }
-                enrich(events);
-                succeed(events);
-            });
+void AgendaService::startRemoteCalendarSource(const CalendarSourceSpec& spec,
+    const std::shared_ptr<CalendarRefreshState>& state, const QString& sourceName, const QString& secret,
+    const std::function<void()>& done) {
+    const QUrl url = normalizeRemoteUrl(spec.url);
+    if (!isValidHttpUrl(url)) {
+        failCalendarSource(state, spec, sourceName, done, u"invalid URL"_s);
         return;
     }
+    QHash<QByteArray, QByteArray> headers;
+    headers.insert("Accept", "text/calendar, */*;q=0.1");
+    request("GET", url, authHeaderFor(spec.username, secret), headers, {}, sourceName, &m_calendarReplies,
+        [state, spec, sourceName, done](bool ok, const QByteArray& data, const QString& error) {
+            if (!ok) {
+                failCalendarSource(state, spec, sourceName, done, error);
+                return;
+            }
+            auto events = parseICalEvents(QString::fromUtf8(data), state->rangeStart, state->rangeEnd);
+            enrichCalendarEvents(spec, events);
+            succeedCalendarSource(state, spec, done, std::move(events));
+        });
+}
 
-    if (isRemoteUrl(spec.url)) {
-        const QUrl url = normalizeRemoteUrl(spec.url);
-        if (!isValidHttpUrl(url)) {
-            fail(u"invalid URL"_s);
-            return;
-        }
-        QHash<QByteArray, QByteArray> headers;
-        headers.insert("Accept", "text/calendar, */*;q=0.1");
-        request("GET", url, authHeaderFor(spec.username, secret), headers, {}, sourceName, &m_calendarReplies,
-            [this, state, fail, succeed, enrich](bool ok, const QByteArray& data, const QString& error) {
-                if (!ok) {
-                    fail(error);
-                    return;
-                }
-                auto events = parseICalEvents(QString::fromUtf8(data), state->rangeStart, state->rangeEnd);
-                enrich(events);
-                succeed(events);
-            });
-        return;
-    }
-
+void AgendaService::startLocalCalendarSource(const CalendarSourceSpec& spec,
+    const std::shared_ptr<CalendarRefreshState>& state, const QString& sourceName, const std::function<void()>& done) {
     const QString path = localPathFromUrl(spec.url);
     const QFileInfo info(path);
     if (!info.exists()) {
-        fail(u"file not found"_s);
+        failCalendarSource(state, spec, sourceName, done, u"file not found"_s);
         return;
     }
 
@@ -1426,7 +1477,7 @@ void AgendaService::startCalendarSource(const CalendarSourceSpec& spec,
         while (it.hasNext())
             files.append(it.next());
         files.sort();
-        for (const QString& filePath : files) {
+        for (const QString& filePath : std::as_const(files)) {
             QFile file(filePath);
             if (!file.open(QIODevice::ReadOnly))
                 continue;
@@ -1435,444 +1486,520 @@ void AgendaService::startCalendarSource(const CalendarSourceSpec& spec,
     } else {
         QFile file(path);
         if (!file.open(QIODevice::ReadOnly)) {
-            fail(u"unable to read file"_s);
+            failCalendarSource(state, spec, sourceName, done, u"unable to read file"_s);
             return;
         }
         events = parseICalEvents(QString::fromUtf8(file.readAll()), state->rangeStart, state->rangeEnd);
     }
-    enrich(events);
-    succeed(events);
+    enrichCalendarEvents(spec, events);
+    succeedCalendarSource(state, spec, done, std::move(events));
+}
+
+void AgendaService::startCalendarSource(const CalendarSourceSpec& spec,
+    const std::shared_ptr<CalendarRefreshState>& state, const std::function<void()>& done) {
+    const QString sourceName = spec.name.isEmpty() ? spec.id : spec.name;
+    const QString secret = spec.secretKey.isEmpty() ? QString() : m_secrets.cached(spec.secretKey);
+    if (!spec.secretKey.isEmpty() && secret.isEmpty()) {
+        failCalendarSource(state, spec, sourceName, done, u"credentials missing"_s);
+        return;
+    }
+    if (spec.type == u"caldav"_s) {
+        startCalDavCalendarSource(spec, state, sourceName, secret, done);
+        return;
+    }
+    if (isRemoteUrl(spec.url)) {
+        startRemoteCalendarSource(spec, state, sourceName, secret, done);
+        return;
+    }
+    startLocalCalendarSource(spec, state, sourceName, done);
+}
+
+void AgendaService::failTaskSource(const std::shared_ptr<TaskRefreshState>& state, const TaskSourceSpec& spec,
+    const QString& sourceName, const std::function<void()>& done, const QString& detail) {
+    state->hadFailure = true;
+    state->failed.insert(spec.id);
+    const QString message = sourceError(sourceName, detail);
+    if (!state->errors.contains(message))
+        state->errors.append(message);
+    done();
+}
+
+void AgendaService::succeedTaskSource(const std::shared_ptr<TaskRefreshState>& state, const TaskSourceSpec& spec,
+    const std::function<void()>& done, QList<AgendaTask> tasks) {
+    state->results.insert(spec.id, std::move(tasks));
+    done();
+}
+
+void AgendaService::enrichTasks(const TaskSourceSpec& spec, QList<AgendaTask>& tasks) {
+    for (auto& task : tasks) {
+        task.sourceId = spec.id;
+        task.sourceName = spec.name.isEmpty() ? spec.id : spec.name;
+        task.username = spec.username;
+        task.secretKey = spec.secretKey;
+        if (!task.id.startsWith(spec.id + u':'))
+            task.id = spec.id + u':' + task.id;
+    }
+}
+
+void AgendaService::startLocalTaskSource(const TaskSourceSpec& spec, const std::shared_ptr<TaskRefreshState>& state,
+    const QString& sourceName, const std::function<void()>& done) {
+    const QString path = spec.url.isEmpty() ? defaultTodoTxtPath() : localPathFromUrl(spec.url);
+    QString content;
+    QFile file(path);
+    if (file.exists()) {
+        if (!file.open(QIODevice::ReadOnly)) {
+            failTaskSource(state, spec, sourceName, done, u"unable to read task file"_s);
+            return;
+        }
+        content = QString::fromUtf8(file.readAll());
+    }
+    auto tasks = parseTodoTxt(content, QDate::currentDate());
+    enrichTasks(spec, tasks);
+    for (auto& task : tasks) {
+        task.kind = u"local"_s;
+        task.sourceUrl = path;
+    }
+    succeedTaskSource(state, spec, done, std::move(tasks));
+}
+
+void AgendaService::startCalDavTaskSource(const TaskSourceSpec& spec, const std::shared_ptr<TaskRefreshState>& state,
+    const QString& sourceName, const QString& secret, const std::function<void()>& done) {
+    const QUrl url(spec.url);
+    if (!isValidHttpUrl(url)) {
+        failTaskSource(state, spec, sourceName, done, u"invalid URL"_s);
+        return;
+    }
+    const QByteArray body = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+                            "<C:calendar-query xmlns:D=\"DAV:\" xmlns:C=\"urn:ietf:params:xml:ns:caldav\">\n"
+                            "  <D:prop>\n"
+                            "    <D:getetag/>\n"
+                            "    <C:calendar-data/>\n"
+                            "  </D:prop>\n"
+                            "  <C:filter>\n"
+                            "    <C:comp-filter name=\"VCALENDAR\">\n"
+                            "      <C:comp-filter name=\"VTODO\"/>\n"
+                            "    </C:comp-filter>\n"
+                            "  </C:filter>\n"
+                            "</C:calendar-query>\n";
+    QHash<QByteArray, QByteArray> headers;
+    headers.insert("Depth", "1");
+    headers.insert("Content-Type", "application/xml; charset=utf-8");
+    request("REPORT", url, authHeaderFor(spec.username, secret), headers, body, sourceName, &m_taskReplies,
+        [state, spec, sourceName, done](bool ok, const QByteArray& data, const QString& error) {
+            if (!ok) {
+                failTaskSource(state, spec, sourceName, done, error);
+                return;
+            }
+            const QString xml = QString::fromUtf8(data);
+            if (!xml.contains(u"multistatus"_s, Qt::CaseInsensitive)) {
+                failTaskSource(state, spec, sourceName, done, u"invalid CalDAV response"_s);
+                return;
+            }
+            QList<AgendaTask> tasks;
+            const auto items = parseCalDavMultiStatus(xml);
+            for (const auto& item : items) {
+                if (item.calendarData.isEmpty())
+                    continue;
+                const auto parsedTasks = parseICalTasks(item.calendarData);
+                for (const auto& parsed : parsedTasks) {
+                    AgendaTask task = parsed;
+                    task.kind = u"caldav"_s;
+                    task.href = item.href;
+                    task.etag = item.etag;
+                    task.rawIcs = item.calendarData;
+                    task.sourceUrl = spec.url;
+                    tasks.append(std::move(task));
+                }
+            }
+            enrichTasks(spec, tasks);
+            succeedTaskSource(state, spec, done, std::move(tasks));
+        });
+}
+
+void AgendaService::fetchTodoistTasks(const TaskSourceSpec& spec, const std::shared_ptr<TaskRefreshState>& state,
+    const QString& base, const QUrl& baseUrl, const QString& sourceName, const QByteArray& auth,
+    const std::function<void()>& done, const QHash<QString, QString>& projects) {
+    fetchPaginated(baseUrl, u"/tasks"_s, auth, sourceName, &m_taskReplies,
+        [this, spec, base, state, sourceName, done, projects](
+            bool tasksOk, const QJsonArray& tasksArray, const QString& tasksError) {
+            if (state->generation != m_taskGeneration)
+                return;
+            if (!tasksOk) {
+                failTaskSource(state, spec, sourceName, done, tasksError);
+                return;
+            }
+            auto tasks = parseTodoistTasks(tasksArray, projects, spec.readOnlyProjects, QDate::currentDate());
+            enrichTasks(spec, tasks);
+            for (auto& task : tasks) {
+                task.kind = u"todoist"_s;
+                task.sourceUrl = base;
+                if (task.remoteId.isEmpty())
+                    task.remoteId = task.id.section(u':', -1);
+            }
+            succeedTaskSource(state, spec, done, std::move(tasks));
+        });
+}
+
+void AgendaService::startTodoistTaskSource(const TaskSourceSpec& spec, const std::shared_ptr<TaskRefreshState>& state,
+    const QString& sourceName, const QString& secret, const std::function<void()>& done) {
+    QString base = spec.url.isEmpty() ? u"https://api.todoist.com/api/v1"_s : spec.url;
+    while (base.endsWith(u'/'))
+        base.chop(1);
+    const QUrl baseUrl(base);
+    if (!isValidHttpUrl(baseUrl)) {
+        failTaskSource(state, spec, sourceName, done, u"invalid URL"_s);
+        return;
+    }
+    const QByteArray auth = "Bearer " + secret.toUtf8();
+    fetchPaginated(baseUrl, u"/projects"_s, auth, sourceName, &m_taskReplies,
+        [this, spec, base, baseUrl, auth, sourceName, state, done](
+            bool ok, const QJsonArray& projectsArray, const QString& error) {
+            if (state->generation != m_taskGeneration)
+                return;
+            if (!ok) {
+                failTaskSource(state, spec, sourceName, done, error);
+                return;
+            }
+            const auto projects = parseTodoistProjects(projectsArray);
+            fetchTodoistTasks(spec, state, base, baseUrl, sourceName, auth, done, projects);
+        });
+}
+
+void AgendaService::fetchVikunjaTasks(const TaskSourceSpec& spec, const std::shared_ptr<TaskRefreshState>& state,
+    const QString& base, const QString& sourceName, const QByteArray& auth, const std::function<void()>& done,
+    const QHash<QString, QString>& projects) {
+    const auto tasksState = std::make_shared<VikunjaPaginationState>();
+    tasksState->endpoint = base + u"/api/v1/tasks/all?filter=done%20%3D%20false"_s;
+    tasksState->auth = auth;
+    tasksState->sourceName = sourceName;
+    tasksState->listKey = u"tasks"_s;
+    tasksState->replies = &m_taskReplies;
+    tasksState->generation = state->generation;
+    tasksState->callback = [this, spec, base, state, sourceName, done, projects](
+                               bool tasksOk, const QJsonArray& tasksArray, const QString& tasksError) {
+        if (state->generation != m_taskGeneration)
+            return;
+        if (!tasksOk) {
+            failTaskSource(state, spec, sourceName, done, tasksError);
+            return;
+        }
+        auto tasks = parseVikunjaTasks(tasksArray, projects, spec.readOnlyProjects, QDate::currentDate());
+        enrichTasks(spec, tasks);
+        for (auto& task : tasks) {
+            task.kind = u"vikunja"_s;
+            task.sourceUrl = base;
+            if (task.remoteId.isEmpty())
+                task.remoteId = task.id.section(u':', -1);
+            if (task.url.isEmpty() && !task.remoteId.isEmpty())
+                task.url = base + u"/tasks/"_s + task.remoteId;
+        }
+        succeedTaskSource(state, spec, done, std::move(tasks));
+    };
+    fetchVikunjaPage(tasksState);
+}
+
+void AgendaService::startVikunjaTaskSource(const TaskSourceSpec& spec, const std::shared_ptr<TaskRefreshState>& state,
+    const QString& sourceName, const QString& secret, const std::function<void()>& done) {
+    QString base = spec.url;
+    while (base.endsWith(u'/'))
+        base.chop(1);
+    const QUrl baseUrl(base);
+    if (!isValidHttpUrl(baseUrl)) {
+        failTaskSource(state, spec, sourceName, done, u"invalid URL"_s);
+        return;
+    }
+    const QByteArray auth = "Bearer " + secret.toUtf8();
+    const auto projectsState = std::make_shared<VikunjaPaginationState>();
+    projectsState->endpoint = base + u"/api/v1/projects"_s;
+    projectsState->auth = auth;
+    projectsState->sourceName = sourceName;
+    projectsState->listKey = u"projects"_s;
+    projectsState->replies = &m_taskReplies;
+    projectsState->generation = state->generation;
+    projectsState->callback = [this, spec, base, auth, sourceName, state, done](
+                                  bool ok, const QJsonArray& projectsArray, const QString& error) {
+        if (state->generation != m_taskGeneration)
+            return;
+        if (!ok) {
+            failTaskSource(state, spec, sourceName, done, error);
+            return;
+        }
+        const auto projects = parseVikunjaProjects(projectsArray);
+        fetchVikunjaTasks(spec, state, base, sourceName, auth, done, projects);
+    };
+    fetchVikunjaPage(projectsState);
+}
+
+QList<AgendaService::TickTickProjectEntry> AgendaService::parseTickTickProjectEntries(const QJsonArray& projectsArray) {
+    QList<TickTickProjectEntry> projects;
+    for (const auto& value : std::as_const(projectsArray)) {
+        const auto obj = value.toObject();
+        QString id;
+        if (obj.value(u"id"_s).isString())
+            id = obj.value(u"id"_s).toString();
+        else if (obj.value(u"id"_s).isDouble())
+            id = QString::number(static_cast<qint64>(obj.value(u"id"_s).toDouble()));
+        if (id.isEmpty())
+            continue;
+        QString name = obj.value(u"name"_s).toString();
+        if (name.isEmpty())
+            name = id;
+        projects.append(TickTickProjectEntry{ .id = id, .name = name });
+    }
+    bool hasInbox = false;
+    for (const auto& entry : std::as_const(projects)) {
+        if (entry.id.compare(u"inbox"_s, Qt::CaseInsensitive) == 0) {
+            hasInbox = true;
+            break;
+        }
+    }
+    if (!hasInbox)
+        projects.prepend(TickTickProjectEntry{ .id = u"inbox"_s, .name = u"Inbox"_s });
+    return projects;
+}
+
+void AgendaService::startTickTickProjectsFetch(const TaskSourceSpec& spec,
+    const std::shared_ptr<TaskRefreshState>& state, const QString& base, const QString& sourceName,
+    const QByteArray& auth, const std::function<void()>& done, const QJsonDocument& projectsDoc) {
+    QJsonArray projectsArray;
+    if (projectsDoc.isArray())
+        projectsArray = projectsDoc.array();
+    else if (projectsDoc.isObject())
+        projectsArray = projectsDoc.object().value(u"projects"_s).toArray();
+
+    const auto fetchState = std::make_shared<TickTickFetchState>();
+    fetchState->spec = spec;
+    fetchState->base = base;
+    fetchState->sourceName = sourceName;
+    fetchState->auth = auth;
+    fetchState->replies = &m_taskReplies;
+    fetchState->generation = state->generation;
+    fetchState->projects = parseTickTickProjectEntries(projectsArray);
+    fetchState->callback = [state, spec, sourceName, done](
+                               bool tickOk, const QList<AgendaTask>& tasks, const QString& tickError) {
+        if (tickOk)
+            succeedTaskSource(state, spec, done, tasks);
+        else
+            failTaskSource(state, spec, sourceName, done, tickError);
+    };
+    fetchTickTickProject(fetchState, 0);
+}
+
+void AgendaService::startTickTickTaskSource(const TaskSourceSpec& spec, const std::shared_ptr<TaskRefreshState>& state,
+    const QString& sourceName, const QString& secret, const std::function<void()>& done) {
+    QString base = spec.url.isEmpty() ? u"https://api.ticktick.com"_s : spec.url;
+    while (base.endsWith(u'/'))
+        base.chop(1);
+    const QUrl baseUrl(base);
+    if (!isValidHttpUrl(baseUrl)) {
+        failTaskSource(state, spec, sourceName, done, u"invalid URL"_s);
+        return;
+    }
+    const QByteArray auth = "Bearer " + secret.toUtf8();
+    getJson(QUrl(base + u"/open/v1/project"_s), auth, sourceName, &m_taskReplies,
+        [this, spec, base, auth, sourceName, state, done](
+            bool ok, const QJsonDocument& projectsDoc, const QString& error) {
+            if (state->generation != m_taskGeneration)
+                return;
+            if (!ok) {
+                failTaskSource(state, spec, sourceName, done, error);
+                return;
+            }
+            startTickTickProjectsFetch(spec, state, base, sourceName, auth, done, projectsDoc);
+        });
 }
 
 void AgendaService::startTaskSource(
     const TaskSourceSpec& spec, const std::shared_ptr<TaskRefreshState>& state, const std::function<void()>& done) {
     const QString sourceName = spec.name.isEmpty() ? spec.id : spec.name;
-
-    auto fail = [state, spec, sourceName, done](const QString& detail) {
-        state->hadFailure = true;
-        state->failed.insert(spec.id);
-        const QString message = sourceError(sourceName, detail);
-        if (!state->errors.contains(message))
-            state->errors.append(message);
-        done();
-    };
-
-    auto succeed = [state, spec, done](QList<AgendaTask> tasks) {
-        state->results.insert(spec.id, std::move(tasks));
-        done();
-    };
-
-    auto enrich = [spec](QList<AgendaTask>& tasks) {
-        for (auto& task : tasks) {
-            task.sourceId = spec.id;
-            task.sourceName = spec.name.isEmpty() ? spec.id : spec.name;
-            task.username = spec.username;
-            task.secretKey = spec.secretKey;
-            if (!task.id.startsWith(spec.id + u':'))
-                task.id = spec.id + u':' + task.id;
-        }
-    };
-
     const QString secret = spec.secretKey.isEmpty() ? QString() : m_secrets.cached(spec.secretKey);
     if (!spec.secretKey.isEmpty() && secret.isEmpty()) {
-        fail(u"credentials missing"_s);
+        failTaskSource(state, spec, sourceName, done, u"credentials missing"_s);
         return;
     }
-
     if (spec.type == u"local"_s) {
-        const QString path = spec.url.isEmpty() ? defaultTodoTxtPath() : localPathFromUrl(spec.url);
-        QString content;
-        QFile file(path);
-        if (file.exists()) {
-            if (!file.open(QIODevice::ReadOnly)) {
-                fail(u"unable to read task file"_s);
-                return;
-            }
-            content = QString::fromUtf8(file.readAll());
-        }
-        auto tasks = parseTodoTxt(content, QDate::currentDate());
-        enrich(tasks);
-        for (auto& task : tasks) {
-            task.kind = u"local"_s;
-            task.sourceUrl = path;
-        }
-        succeed(tasks);
+        startLocalTaskSource(spec, state, sourceName, done);
         return;
     }
-
     if (spec.type == u"caldav"_s) {
-        const QUrl url(spec.url);
-        if (!isValidHttpUrl(url)) {
-            fail(u"invalid URL"_s);
-            return;
-        }
-        const QByteArray body = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
-                                "<C:calendar-query xmlns:D=\"DAV:\" xmlns:C=\"urn:ietf:params:xml:ns:caldav\">\n"
-                                "  <D:prop>\n"
-                                "    <D:getetag/>\n"
-                                "    <C:calendar-data/>\n"
-                                "  </D:prop>\n"
-                                "  <C:filter>\n"
-                                "    <C:comp-filter name=\"VCALENDAR\">\n"
-                                "      <C:comp-filter name=\"VTODO\"/>\n"
-                                "    </C:comp-filter>\n"
-                                "  </C:filter>\n"
-                                "</C:calendar-query>\n";
-        QHash<QByteArray, QByteArray> headers;
-        headers.insert("Depth", "1");
-        headers.insert("Content-Type", "application/xml; charset=utf-8");
-        request("REPORT", url, authHeaderFor(spec.username, secret), headers, body, sourceName, &m_taskReplies,
-            [this, spec, fail, succeed, enrich](bool ok, const QByteArray& data, const QString& error) {
-                if (!ok) {
-                    fail(error);
-                    return;
-                }
-                const QString xml = QString::fromUtf8(data);
-                if (!xml.contains(u"multistatus"_s, Qt::CaseInsensitive)) {
-                    fail(u"invalid CalDAV response"_s);
-                    return;
-                }
-                QList<AgendaTask> tasks;
-                for (const auto& item : parseCalDavMultiStatus(xml)) {
-                    if (item.calendarData.isEmpty())
-                        continue;
-                    for (auto& task : parseICalTasks(item.calendarData)) {
-                        task.kind = u"caldav"_s;
-                        task.href = item.href;
-                        task.etag = item.etag;
-                        task.rawIcs = item.calendarData;
-                        task.sourceUrl = spec.url;
-                        tasks.append(task);
-                    }
-                }
-                enrich(tasks);
-                succeed(tasks);
-            });
+        startCalDavTaskSource(spec, state, sourceName, secret, done);
         return;
     }
-
     if (spec.type == u"todoist"_s) {
-        QString base = spec.url.isEmpty() ? u"https://api.todoist.com/api/v1"_s : spec.url;
-        while (base.endsWith(u'/'))
-            base.chop(1);
-        const QUrl baseUrl(base);
-        if (!isValidHttpUrl(baseUrl)) {
-            fail(u"invalid URL"_s);
-            return;
-        }
-        const QByteArray auth = "Bearer " + secret.toUtf8();
-        fetchPaginated(baseUrl, u"/projects"_s, auth, sourceName, &m_taskReplies,
-            [this, spec, base, baseUrl, auth, sourceName, state, fail, succeed, enrich](
-                bool ok, const QJsonArray& projectsArray, const QString& error) {
-                if (state->generation != m_taskGeneration)
-                    return;
-                if (!ok) {
-                    fail(error);
-                    return;
-                }
-                const auto projects = parseTodoistProjects(projectsArray);
-                fetchPaginated(baseUrl, u"/tasks"_s, auth, sourceName, &m_taskReplies,
-                    [this, spec, base, state, fail, succeed, enrich, projects](
-                        bool tasksOk, const QJsonArray& tasksArray, const QString& tasksError) {
-                        if (state->generation != m_taskGeneration)
-                            return;
-                        if (!tasksOk) {
-                            fail(tasksError);
-                            return;
-                        }
-                        auto tasks =
-                            parseTodoistTasks(tasksArray, projects, spec.readOnlyProjects, QDate::currentDate());
-                        enrich(tasks);
-                        for (auto& task : tasks) {
-                            task.kind = u"todoist"_s;
-                            task.sourceUrl = base;
-                            if (task.remoteId.isEmpty())
-                                task.remoteId = task.id.section(u':', -1);
-                        }
-                        succeed(tasks);
-                    });
-            });
+        startTodoistTaskSource(spec, state, sourceName, secret, done);
         return;
     }
-
     if (spec.type == u"vikunja"_s) {
-        QString base = spec.url;
-        while (base.endsWith(u'/'))
-            base.chop(1);
-        const QUrl baseUrl(base);
-        if (!isValidHttpUrl(baseUrl)) {
-            fail(u"invalid URL"_s);
-            return;
-        }
-        const QByteArray auth = "Bearer " + secret.toUtf8();
-
-        auto projectsState = std::make_shared<VikunjaPaginationState>();
-        projectsState->endpoint = base + u"/api/v1/projects"_s;
-        projectsState->auth = auth;
-        projectsState->sourceName = sourceName;
-        projectsState->listKey = u"projects"_s;
-        projectsState->replies = &m_taskReplies;
-        projectsState->generation = state->generation;
-        projectsState->callback = [this, spec, base, auth, sourceName, state, fail, succeed, enrich](
-                                      bool ok, const QJsonArray& projectsArray, const QString& error) {
-            if (state->generation != m_taskGeneration)
-                return;
-            if (!ok) {
-                fail(error);
-                return;
-            }
-            const auto projects = parseVikunjaProjects(projectsArray);
-
-            auto tasksState = std::make_shared<VikunjaPaginationState>();
-            tasksState->endpoint = base + u"/api/v1/tasks/all?filter=done%20%3D%20false"_s;
-            tasksState->auth = auth;
-            tasksState->sourceName = sourceName;
-            tasksState->listKey = u"tasks"_s;
-            tasksState->replies = &m_taskReplies;
-            tasksState->generation = state->generation;
-            tasksState->callback = [this, spec, base, state, fail, succeed, enrich, projects](
-                                       bool tasksOk, const QJsonArray& tasksArray, const QString& tasksError) {
-                if (state->generation != m_taskGeneration)
-                    return;
-                if (!tasksOk) {
-                    fail(tasksError);
-                    return;
-                }
-                auto tasks = parseVikunjaTasks(tasksArray, projects, spec.readOnlyProjects, QDate::currentDate());
-                enrich(tasks);
-                for (auto& task : tasks) {
-                    task.kind = u"vikunja"_s;
-                    task.sourceUrl = base;
-                    if (task.remoteId.isEmpty())
-                        task.remoteId = task.id.section(u':', -1);
-                    if (task.url.isEmpty() && !task.remoteId.isEmpty())
-                        task.url = base + u"/tasks/"_s + task.remoteId;
-                }
-                succeed(tasks);
-            };
-            fetchVikunjaPage(tasksState);
-        };
-        fetchVikunjaPage(projectsState);
+        startVikunjaTaskSource(spec, state, sourceName, secret, done);
         return;
     }
-
     if (spec.type == u"ticktick"_s) {
-        QString base = spec.url.isEmpty() ? u"https://api.ticktick.com"_s : spec.url;
-        while (base.endsWith(u'/'))
-            base.chop(1);
-        const QUrl baseUrl(base);
-        if (!isValidHttpUrl(baseUrl)) {
-            fail(u"invalid URL"_s);
-            return;
-        }
-        const QByteArray auth = "Bearer " + secret.toUtf8();
-        getJson(QUrl(base + u"/open/v1/project"_s), auth, sourceName, &m_taskReplies,
-            [this, spec, base, auth, sourceName, state, fail, succeed](
-                bool ok, const QJsonDocument& projectsDoc, const QString& error) {
-                if (state->generation != m_taskGeneration)
-                    return;
-                if (!ok) {
-                    fail(error);
-                    return;
-                }
-                QJsonArray projectsArray;
-                if (projectsDoc.isArray())
-                    projectsArray = projectsDoc.array();
-                else if (projectsDoc.isObject())
-                    projectsArray = projectsDoc.object().value(u"projects"_s).toArray();
-
-                auto fetchState = std::make_shared<TickTickFetchState>();
-                fetchState->spec = spec;
-                fetchState->base = base;
-                fetchState->sourceName = sourceName;
-                fetchState->auth = auth;
-                fetchState->replies = &m_taskReplies;
-                fetchState->generation = state->generation;
-                for (const auto& value : projectsArray) {
-                    const auto obj = value.toObject();
-                    QString id;
-                    if (obj.value(u"id"_s).isString())
-                        id = obj.value(u"id"_s).toString();
-                    else if (obj.value(u"id"_s).isDouble())
-                        id = QString::number(static_cast<qint64>(obj.value(u"id"_s).toDouble()));
-                    if (id.isEmpty())
-                        continue;
-                    QString name = obj.value(u"name"_s).toString();
-                    if (name.isEmpty())
-                        name = id;
-                    fetchState->projects.append({ id, name });
-                }
-                bool hasInbox = false;
-                for (const auto& entry : fetchState->projects) {
-                    if (entry.id.compare(u"inbox"_s, Qt::CaseInsensitive) == 0) {
-                        hasInbox = true;
-                        break;
-                    }
-                }
-                if (!hasInbox)
-                    fetchState->projects.prepend({ u"inbox"_s, u"Inbox"_s });
-
-                fetchState->callback = [fail, succeed](
-                                           bool tickOk, const QList<AgendaTask>& tasks, const QString& tickError) {
-                    if (tickOk)
-                        succeed(tasks);
-                    else
-                        fail(tickError);
-                };
-                fetchTickTickProject(fetchState, 0);
-            });
+        startTickTickTaskSource(spec, state, sourceName, secret, done);
         return;
     }
 }
 
-bool AgendaService::completeTask(const QString& sourceId, const QString& taskId) {
-    AgendaTask* found = nullptr;
-    for (auto& task : m_allTasks) {
-        if (task.sourceId != sourceId)
-            continue;
-        if (task.id == taskId || task.id == sourceId + u':' + taskId || task.remoteId == taskId) {
-            found = &task;
+bool AgendaService::completeLocalTask(const AgendaTask& task, const QString& sourceName) {
+    QString error;
+    if (!completeTodoTxtFile(task.sourceUrl, task.lineIndex, task.rawLine, QDate::currentDate(), &error)) {
+        setTasksError(sourceError(sourceName, error));
+        return false;
+    }
+    for (qsizetype i = 0; i < m_allTasks.size(); ++i) {
+        if (m_allTasks.at(i).id == task.id) {
+            m_allTasks.removeAt(i);
             break;
         }
     }
-    if (!found)
+    rebuildPublicTasks();
+    QTimer::singleShot(0, this, [this] {
+        refreshTasks();
+    });
+    return true;
+}
+
+bool AgendaService::completeTodoistTask(const AgendaTask& task, const QString& sourceName, const QString& secret,
+    const FailureCallback& fail, const CompletionCallback& onDone) {
+    QString base = task.sourceUrl.isEmpty() ? u"https://api.todoist.com/api/v1"_s : task.sourceUrl;
+    while (base.endsWith(u'/'))
+        base.chop(1);
+    const QUrl baseUrl(base);
+    if (!isValidHttpUrl(baseUrl)) {
+        fail(u"invalid URL"_s);
         return false;
-    if (found->readOnly)
+    }
+    const QString encodedId = QString::fromLatin1(QUrl::toPercentEncoding(task.remoteId));
+    const QUrl url(base + u"/tasks/"_s + encodedId + u"/close"_s);
+    QHash<QByteArray, QByteArray> headers;
+    headers.insert("Content-Type", "application/json");
+    request("POST", url, "Bearer " + secret.toUtf8(), headers, "{}", sourceName, nullptr, onDone);
+    return true;
+}
+
+bool AgendaService::completeCalDavTask(const AgendaTask& task, const QString& sourceName, const QString& secret,
+    const FailureCallback& fail, const CompletionCallback& onDone) {
+    if (task.href.isEmpty() || task.rawIcs.isEmpty()) {
+        fail(u"task details unavailable"_s);
+        return false;
+    }
+    const QUrl base(task.sourceUrl);
+    const QUrl target = base.resolved(QUrl(task.href));
+    if (!isSameOrigin(base, target)) {
+        fail(u"refusing cross-origin CalDAV target"_s);
+        return false;
+    }
+    const QString uid = task.remoteId.isEmpty() ? task.id : task.remoteId;
+    const QString updated = markVTodoCompleted(task.rawIcs, QDateTime::currentDateTimeUtc(), uid);
+    QHash<QByteArray, QByteArray> headers;
+    headers.insert("Content-Type", "text/calendar; charset=utf-8");
+    if (!task.etag.isEmpty())
+        headers.insert("If-Match", task.etag.toUtf8());
+    request(
+        "PUT", target, authHeaderFor(task.username, secret), headers, updated.toUtf8(), sourceName, nullptr, onDone);
+    return true;
+}
+
+bool AgendaService::completeVikunjaTask(const AgendaTask& task, const QString& sourceName, const QString& secret,
+    const FailureCallback& fail, const CompletionCallback& onDone) {
+    QString base = task.sourceUrl;
+    while (base.endsWith(u'/'))
+        base.chop(1);
+    const QUrl baseUrl(base);
+    if (!isValidHttpUrl(baseUrl)) {
+        fail(u"invalid URL"_s);
+        return false;
+    }
+    const QString encodedId = QString::fromLatin1(QUrl::toPercentEncoding(task.remoteId));
+    const QUrl url(base + u"/api/v1/tasks/"_s + encodedId);
+    QHash<QByteArray, QByteArray> headers;
+    headers.insert("Content-Type", "application/json");
+    QJsonObject payload;
+    payload.insert(u"done"_s, true);
+    payload.insert(u"title"_s, task.content);
+    const QByteArray body = QJsonDocument(payload).toJson(QJsonDocument::Compact);
+    request("POST", url, "Bearer " + secret.toUtf8(), headers, body, sourceName, nullptr, onDone);
+    return true;
+}
+
+bool AgendaService::completeTickTickTask(const AgendaTask& task, const QString& sourceName, const QString& secret,
+    const FailureCallback& fail, const CompletionCallback& onDone) {
+    if (task.projectId.isEmpty()) {
+        fail(u"task details unavailable"_s);
+        return false;
+    }
+    QString base = task.sourceUrl.isEmpty() ? u"https://api.ticktick.com"_s : task.sourceUrl;
+    while (base.endsWith(u'/'))
+        base.chop(1);
+    const QUrl baseUrl(base);
+    if (!isValidHttpUrl(baseUrl)) {
+        fail(u"invalid URL"_s);
+        return false;
+    }
+    const QString encodedProject = QString::fromLatin1(QUrl::toPercentEncoding(task.projectId));
+    const QString encodedTask = QString::fromLatin1(QUrl::toPercentEncoding(task.remoteId));
+    const QUrl url(base + u"/open/v1/project/"_s + encodedProject + u"/task/"_s + encodedTask + u"/complete"_s);
+    QHash<QByteArray, QByteArray> headers;
+    headers.insert("Content-Type", "application/json");
+    request("POST", url, "Bearer " + secret.toUtf8(), headers, "{}", sourceName, nullptr, onDone);
+    return true;
+}
+
+bool AgendaService::dispatchCompletion(const AgendaTask& task, const QString& sourceName, const QString& secret,
+    const FailureCallback& fail, const CompletionCallback& onDone) {
+    if (task.kind == u"todoist"_s)
+        return completeTodoistTask(task, sourceName, secret, fail, onDone);
+    if (task.kind == u"caldav"_s)
+        return completeCalDavTask(task, sourceName, secret, fail, onDone);
+    if (task.kind == u"vikunja"_s)
+        return completeVikunjaTask(task, sourceName, secret, fail, onDone);
+    if (task.kind == u"ticktick"_s)
+        return completeTickTickTask(task, sourceName, secret, fail, onDone);
+    fail(u"unsupported task source"_s);
+    return false;
+}
+
+bool AgendaService::completeTask(const QString& sourceId, const QString& taskId) {
+    const AgendaTask* found = nullptr;
+    for (const auto& candidate : std::as_const(m_allTasks)) {
+        if (candidate.sourceId != sourceId)
+            continue;
+        if (candidate.id == taskId || candidate.id == sourceId + u':' + taskId || candidate.remoteId == taskId) {
+            found = &candidate;
+            break;
+        }
+    }
+    if (!found || found->readOnly)
         return false;
 
     const AgendaTask task = *found;
     const QString sourceName = task.sourceName.isEmpty() ? task.sourceId : task.sourceName;
-
-    if (task.kind == u"local"_s) {
-        QString error;
-        if (!completeTodoTxtFile(task.sourceUrl, task.lineIndex, task.rawLine, QDate::currentDate(), &error)) {
-            setTasksError(sourceError(sourceName, error));
-            return false;
-        }
-        for (qsizetype i = 0; i < m_allTasks.size(); ++i) {
-            if (m_allTasks.at(i).id == task.id) {
-                m_allTasks.removeAt(i);
-                break;
-            }
-        }
-        rebuildPublicTasks();
-        QTimer::singleShot(0, this, [this]() {
-            refreshTasks();
-        });
-        return true;
-    }
+    if (task.kind == u"local"_s)
+        return completeLocalTask(task, sourceName);
 
     if (m_pendingCompletions.contains(task.id))
         return false;
     m_pendingCompletions.insert(task.id);
 
-    auto fail = [this, sourceName, id = task.id](const QString& detail) {
+    const auto fail = [this, sourceName, id = task.id](const QString& detail) {
         m_pendingCompletions.remove(id);
         setTasksError(sourceError(sourceName, detail));
     };
 
-    auto onDone = [this, id = task.id, fail](bool ok, const QByteArray&, const QString& error) {
+    const auto onDone = [this, id = task.id, fail](bool ok, const QByteArray&, const QString& error) {
         if (!ok) {
             fail(error);
             return;
         }
         m_pendingCompletions.remove(id);
-        QTimer::singleShot(0, this, [this]() {
+        QTimer::singleShot(0, this, [this] {
             refreshTasks();
         });
     };
 
-    auto dispatch = [this, task, sourceName, fail, onDone](const QString& secret) -> bool {
-        if (task.kind == u"todoist"_s) {
-            QString base = task.sourceUrl.isEmpty() ? u"https://api.todoist.com/api/v1"_s : task.sourceUrl;
-            while (base.endsWith(u'/'))
-                base.chop(1);
-            const QUrl baseUrl(base);
-            if (!isValidHttpUrl(baseUrl)) {
-                fail(u"invalid URL"_s);
-                return false;
-            }
-            const QString encodedId = QString::fromLatin1(QUrl::toPercentEncoding(task.remoteId));
-            const QUrl url(base + u"/tasks/"_s + encodedId + u"/close"_s);
-            QHash<QByteArray, QByteArray> headers;
-            headers.insert("Content-Type", "application/json");
-            request("POST", url, "Bearer " + secret.toUtf8(), headers, "{}", sourceName, nullptr, onDone);
-            return true;
-        }
-
-        if (task.kind == u"caldav"_s) {
-            if (task.href.isEmpty() || task.rawIcs.isEmpty()) {
-                fail(u"task details unavailable"_s);
-                return false;
-            }
-            const QUrl base(task.sourceUrl);
-            const QUrl target = base.resolved(QUrl(task.href));
-            if (!isSameOrigin(base, target)) {
-                fail(u"refusing cross-origin CalDAV target"_s);
-                return false;
-            }
-            const QString uid = task.remoteId.isEmpty() ? task.id : task.remoteId;
-            const QString updated = markVTodoCompleted(task.rawIcs, QDateTime::currentDateTimeUtc(), uid);
-            QHash<QByteArray, QByteArray> headers;
-            headers.insert("Content-Type", "text/calendar; charset=utf-8");
-            if (!task.etag.isEmpty())
-                headers.insert("If-Match", task.etag.toUtf8());
-            request("PUT", target, authHeaderFor(task.username, secret), headers, updated.toUtf8(), sourceName, nullptr,
-                onDone);
-            return true;
-        }
-
-        if (task.kind == u"vikunja"_s) {
-            QString base = task.sourceUrl;
-            while (base.endsWith(u'/'))
-                base.chop(1);
-            const QUrl baseUrl(base);
-            if (!isValidHttpUrl(baseUrl)) {
-                fail(u"invalid URL"_s);
-                return false;
-            }
-            const QString encodedId = QString::fromLatin1(QUrl::toPercentEncoding(task.remoteId));
-            const QUrl url(base + u"/api/v1/tasks/"_s + encodedId);
-            QHash<QByteArray, QByteArray> headers;
-            headers.insert("Content-Type", "application/json");
-            QJsonObject payload;
-            payload.insert(u"done"_s, true);
-            payload.insert(u"title"_s, task.content);
-            const QByteArray body = QJsonDocument(payload).toJson(QJsonDocument::Compact);
-            request("POST", url, "Bearer " + secret.toUtf8(), headers, body, sourceName, nullptr, onDone);
-            return true;
-        }
-
-        if (task.kind == u"ticktick"_s) {
-            if (task.projectId.isEmpty()) {
-                fail(u"task details unavailable"_s);
-                return false;
-            }
-            QString base = task.sourceUrl.isEmpty() ? u"https://api.ticktick.com"_s : task.sourceUrl;
-            while (base.endsWith(u'/'))
-                base.chop(1);
-            const QUrl baseUrl(base);
-            if (!isValidHttpUrl(baseUrl)) {
-                fail(u"invalid URL"_s);
-                return false;
-            }
-            const QString encodedProject = QString::fromLatin1(QUrl::toPercentEncoding(task.projectId));
-            const QString encodedTask = QString::fromLatin1(QUrl::toPercentEncoding(task.remoteId));
-            const QUrl url(base + u"/open/v1/project/"_s + encodedProject + u"/task/"_s + encodedTask + u"/complete"_s);
-            QHash<QByteArray, QByteArray> headers;
-            headers.insert("Content-Type", "application/json");
-            request("POST", url, "Bearer " + secret.toUtf8(), headers, "{}", sourceName, nullptr, onDone);
-            return true;
-        }
-
-        fail(u"unsupported task source"_s);
-        return false;
-    };
-
     if (!task.secretKey.isEmpty() && !m_secrets.isResolved(task.secretKey)) {
-        QPointer<AgendaService> self(this);
+        const QPointer<AgendaService> self(this);
         const QString secretKey = task.secretKey;
-        resolveSecretsAsync({ secretKey }, [this, self, secretKey, fail, dispatch]() {
+        resolveSecretsAsync({ secretKey }, [this, self, task, sourceName, secretKey, fail, onDone] {
             if (!self)
                 return;
             const QString resolved = m_secrets.cached(secretKey);
@@ -1880,7 +2007,7 @@ bool AgendaService::completeTask(const QString& sourceId, const QString& taskId)
                 fail(u"credentials missing"_s);
                 return;
             }
-            (void)dispatch(resolved);
+            static_cast<void>(dispatchCompletion(task, sourceName, resolved, fail, onDone));
         });
         return true;
     }
@@ -1890,7 +2017,7 @@ bool AgendaService::completeTask(const QString& sourceId, const QString& taskId)
         fail(u"credentials missing"_s);
         return false;
     }
-    return dispatch(secret);
+    return dispatchCompletion(task, sourceName, secret, fail, onDone);
 }
 
 bool AgendaService::addLocalTask(const QString& content, const QString& dueDate, const QString& project, int priority) {
@@ -1900,28 +2027,9 @@ bool AgendaService::addLocalTask(const QString& content, const QString& dueDate,
     if (!m_agendaCfg)
         return false;
 
-    auto findLocalSource = [this]() -> config::AgendaTaskSource* {
-        auto* const list = m_agendaCfg->taskSources();
-        config::AgendaTaskSource* fallback = nullptr;
-        for (qsizetype i = 0; i < list->count(); ++i) {
-            auto* const source = list->at(i);
-            if (!source)
-                continue;
-            const QString type =
-                source->type().trimmed().toLower().isEmpty() ? u"local"_s : source->type().trimmed().toLower();
-            if (type != u"local"_s)
-                continue;
-            if (source->enabled())
-                return source;
-            if (!fallback)
-                fallback = source;
-        }
-        return fallback;
-    };
-
-    if (!findLocalSource())
+    if (!findLocalTaskSource())
         ensureDefaultLocalTaskSource();
-    auto* const source = findLocalSource();
+    auto* const source = findLocalTaskSource();
     if (!source) {
         setTasksError(u"No local task source configured"_s);
         return false;
@@ -1958,8 +2066,8 @@ bool AgendaService::setSecret(const QString& key, const QString& value) {
     emit secretsChanged();
     const quint64 expectedRevision = m_secrets.revision(cleanKey);
     SecretStore store = m_secrets;
-    QPointer<AgendaService> self(this);
-    (void)QtConcurrent::run(m_secretPool.get(), [store, cleanKey, value, expectedRevision, self]() mutable {
+    const QPointer<AgendaService> self(this);
+    static_cast<void>(QtConcurrent::run(m_secretPool.get(), [store, cleanKey, value, expectedRevision, self]() mutable {
         if (store.setIfUnchanged(cleanKey, value, expectedRevision))
             return;
         qCWarning(lcAgenda) << "Failed to persist secret";
@@ -1967,7 +2075,7 @@ bool AgendaService::setSecret(const QString& key, const QString& value) {
             return;
         QMetaObject::invokeMethod(
             self.data(),
-            [self, cleanKey, expectedRevision]() {
+            [self, cleanKey, expectedRevision] {
                 if (!self)
                     return;
                 if (!self->m_secrets.invalidateIfUnchanged(cleanKey, expectedRevision))
@@ -1975,7 +2083,7 @@ bool AgendaService::setSecret(const QString& key, const QString& value) {
                 emit self->secretsChanged();
             },
             Qt::QueuedConnection);
-    });
+    }));
     return true;
 }
 
@@ -2004,8 +2112,8 @@ bool AgendaService::deleteSecret(const QString& key) {
     emit secretsChanged();
     const quint64 expectedRevision = m_secrets.revision(cleanKey);
     SecretStore store = m_secrets;
-    QPointer<AgendaService> self(this);
-    (void)QtConcurrent::run(m_secretPool.get(), [store, cleanKey, expectedRevision, self]() mutable {
+    const QPointer<AgendaService> self(this);
+    static_cast<void>(QtConcurrent::run(m_secretPool.get(), [store, cleanKey, expectedRevision, self]() mutable {
         if (store.removeIfUnchanged(cleanKey, expectedRevision))
             return;
         qCWarning(lcAgenda) << "Failed to delete secret";
@@ -2013,7 +2121,7 @@ bool AgendaService::deleteSecret(const QString& key) {
             return;
         QMetaObject::invokeMethod(
             self.data(),
-            [self, cleanKey, expectedRevision]() {
+            [self, cleanKey, expectedRevision] {
                 if (!self)
                     return;
                 if (!self->m_secrets.invalidateIfUnchanged(cleanKey, expectedRevision))
@@ -2021,7 +2129,7 @@ bool AgendaService::deleteSecret(const QString& key) {
                 emit self->secretsChanged();
             },
             Qt::QueuedConnection);
-    });
+    }));
     return true;
 }
 
@@ -2034,8 +2142,7 @@ void AgendaService::ensureDefaultLocalTaskSource() {
         auto* const source = list->at(i);
         if (!source)
             continue;
-        const QString type =
-            source->type().trimmed().toLower().isEmpty() ? u"local"_s : source->type().trimmed().toLower();
+        const QString type = normalizedSourceType(source->type(), u"local"_s);
         if (type == u"local"_s) {
             if (!source->enabled())
                 source->set_enabled(true);
@@ -2049,7 +2156,7 @@ void AgendaService::ensureDefaultLocalTaskSource() {
     props.insert(u"name"_s, u"Local"_s);
     props.insert(u"type"_s, u"local"_s);
     props.insert(u"url"_s, defaultTodoTxtPath());
-    (void)list->insert(props);
+    static_cast<void>(list->insert(props));
 }
 
 void AgendaService::setSelectedDate(const QString& dateText) {
@@ -2071,14 +2178,16 @@ void AgendaService::clearSelectedDate() {
     setSelectedDateInternal({});
 
     QList<AgendaEvent> cachedEvents;
-    for (const auto& spec : activeCalendarSources()) {
+    const auto specs = activeCalendarSources();
+    for (const auto& spec : specs) {
         const auto it = m_calendarCache.constFind(spec.id);
         if (it == m_calendarCache.constEnd())
             continue;
-        for (const auto& map : toMapList(it.value()))
+        const auto maps = toMapList(it.value());
+        for (const auto& map : maps)
             cachedEvents.append(eventFromMap(map));
     }
-    m_calendarEventsTyped = cachedEvents;
+    m_calendarEventsTyped = std::move(cachedEvents);
     rebuildPublicCalendar();
     rebuildPublicTasks();
     refreshCalendar();

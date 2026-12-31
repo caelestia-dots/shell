@@ -6,6 +6,8 @@
 #include <qregularexpression.h>
 #include <qsavefile.h>
 
+#include <utility>
+
 namespace caelestia::shell::services::agenda {
 
 using Qt::StringLiterals::operator""_s;
@@ -50,6 +52,91 @@ bool writeFileAtomic(const QString& filePath, const QString& content, QString* e
     return true;
 }
 
+bool applyTodoTxtToken(const QString& token, AgendaTask& task) {
+    if (token.startsWith(u'+') && token.size() > 1) {
+        if (task.project.isEmpty())
+            task.project = token.mid(1);
+        return false;
+    }
+    if (token.startsWith(u'@') && token.size() > 1) {
+        task.labels.append(token.mid(1));
+        return false;
+    }
+    if (token.startsWith(u"due:"_s, Qt::CaseInsensitive)) {
+        const QDate due = QDate::fromString(token.mid(4), u"yyyy-MM-dd"_s);
+        if (due.isValid())
+            task.dueDate = isoDate(due);
+        return false;
+    }
+    return true;
+}
+
+AgendaTask parseTodoTxtLine(const QString& rawLine, int lineIndex, const QDate& today) {
+    static const QRegularExpression k_priorityRe(u"^\\(([A-Za-z])\\)\\s*"_s);
+    static const QRegularExpression k_whitespaceRe(u"\\s+"_s);
+
+    AgendaTask task;
+    task.id = QString::number(lineIndex);
+    task.remoteId = task.id;
+    task.lineIndex = lineIndex;
+    task.rawLine = rawLine;
+    task.kind = u"local"_s;
+
+    const QString line = rawLine.trimmed();
+    QString working = line;
+    const auto priorityMatch = k_priorityRe.match(working);
+    if (priorityMatch.hasMatch()) {
+        const QChar letter = priorityMatch.captured(1).at(0).toUpper();
+        if (letter == u'A')
+            task.priority = 4;
+        else if (letter == u'B')
+            task.priority = 3;
+        else if (letter == u'C')
+            task.priority = 2;
+        else
+            task.priority = 1;
+        working = working.mid(priorityMatch.capturedLength()).trimmed();
+    } else {
+        task.priority = 1;
+    }
+
+    QStringList contentTokens;
+    const QStringList tokens = working.split(k_whitespaceRe, Qt::SkipEmptyParts);
+    for (const QString& token : tokens) {
+        if (applyTodoTxtToken(token, task))
+            contentTokens.append(token);
+    }
+
+    task.content = contentTokens.join(u' ');
+    if (task.content.isEmpty())
+        task.content = std::move(working);
+
+    const QDate due = parseIsoDate(task.dueDate);
+    task.overdue = due.isValid() && today.isValid() && due < today;
+    return task;
+}
+
+int findTodoTxtTargetIndex(const QStringList& lines, int lineIndex, const QString& expectedRawLine) {
+    QString expected = expectedRawLine;
+    expected.remove(u'\r');
+    const auto matchesExpected = [&expected](const QString& line) {
+        QString cleaned = line;
+        cleaned.remove(u'\r');
+        return !expected.isEmpty() && cleaned == expected;
+    };
+
+    if (lineIndex >= 0 && lineIndex < lines.size() && matchesExpected(lines.at(lineIndex)))
+        return lineIndex;
+    for (int i = 0; i < lines.size(); ++i) {
+        const QString trimmed = lines.at(i).trimmed();
+        if (trimmed.isEmpty() || trimmed.startsWith(u"x "_s))
+            continue;
+        if (matchesExpected(lines.at(i)))
+            return i;
+    }
+    return -1;
+}
+
 } // namespace
 
 QString defaultTodoTxtPath() {
@@ -65,64 +152,11 @@ QList<AgendaTask> parseTodoTxt(const QString& content, const QDate& today) {
     const QStringList lines = splitLines(content, &trailing);
     Q_UNUSED(trailing)
 
-    static const QRegularExpression priorityRe(u"^\\(([A-Za-z])\\)\\s*"_s);
-    static const QRegularExpression whitespaceRe(u"\\s+"_s);
-
     for (int lineIndex = 0; lineIndex < lines.size(); ++lineIndex) {
         const QString line = lines.at(lineIndex).trimmed();
-        if (line.isEmpty())
+        if (line.isEmpty() || line.startsWith(u"x "_s))
             continue;
-        if (line.startsWith(u"x "_s))
-            continue;
-
-        AgendaTask task;
-        task.id = QString::number(lineIndex);
-        task.remoteId = task.id;
-        task.lineIndex = lineIndex;
-        task.rawLine = lines.at(lineIndex);
-        task.kind = u"local"_s;
-
-        QString working = line;
-        const auto priorityMatch = priorityRe.match(working);
-        if (priorityMatch.hasMatch()) {
-            const QChar letter = priorityMatch.captured(1).at(0).toUpper();
-            if (letter == u'A')
-                task.priority = 4;
-            else if (letter == u'B')
-                task.priority = 3;
-            else if (letter == u'C')
-                task.priority = 2;
-            else
-                task.priority = 1;
-            working = working.mid(priorityMatch.capturedLength()).trimmed();
-        } else {
-            task.priority = 1;
-        }
-
-        QStringList contentTokens;
-        const QStringList tokens = working.split(whitespaceRe, Qt::SkipEmptyParts);
-        for (const QString& token : tokens) {
-            if (token.startsWith(u'+') && token.size() > 1) {
-                if (task.project.isEmpty())
-                    task.project = token.mid(1);
-            } else if (token.startsWith(u'@') && token.size() > 1) {
-                task.labels.append(token.mid(1));
-            } else if (token.startsWith(u"due:"_s, Qt::CaseInsensitive)) {
-                const QDate due = QDate::fromString(token.mid(4), u"yyyy-MM-dd"_s);
-                if (due.isValid())
-                    task.dueDate = isoDate(due);
-            } else {
-                contentTokens.append(token);
-            }
-        }
-
-        task.content = contentTokens.join(u' ');
-        if (task.content.isEmpty())
-            task.content = working;
-
-        const QDate due = parseIsoDate(task.dueDate);
-        task.overdue = due.isValid() && today.isValid() && due < today;
-        tasks.append(task);
+        tasks.append(parseTodoTxtLine(lines.at(lineIndex), lineIndex, today));
     }
 
     return tasks;
@@ -148,28 +182,7 @@ bool completeTodoTxtFile(
     bool trailing = false;
     QStringList lines = splitLines(content, &trailing);
 
-    QString expected = expectedRawLine;
-    expected.remove(u'\r');
-    auto matchesExpected = [&expected](const QString& line) {
-        QString cleaned = line;
-        cleaned.remove(u'\r');
-        return !expected.isEmpty() && cleaned == expected;
-    };
-
-    int targetIndex = -1;
-    if (lineIndex >= 0 && lineIndex < lines.size() && matchesExpected(lines.at(lineIndex)))
-        targetIndex = lineIndex;
-    else {
-        for (int i = 0; i < lines.size(); ++i) {
-            const QString trimmed = lines.at(i).trimmed();
-            if (trimmed.isEmpty() || trimmed.startsWith(u"x "_s))
-                continue;
-            if (matchesExpected(lines.at(i))) {
-                targetIndex = i;
-                break;
-            }
-        }
-    }
+    const int targetIndex = findTodoTxtTargetIndex(lines, lineIndex, expectedRawLine);
 
     if (targetIndex < 0) {
         if (error)
@@ -229,7 +242,8 @@ bool addTodoTxtTask(const QString& filePath, const QString& text, const QDate& d
     QString cleanProject = project.trimmed();
     if (cleanProject.startsWith(u'+'))
         cleanProject = cleanProject.mid(1);
-    cleanProject.replace(QRegularExpression(u"\\s+"_s), u"_"_s);
+    static const QRegularExpression k_whitespaceRe(u"\\s+"_s);
+    cleanProject.replace(k_whitespaceRe, u"_"_s);
     if (!cleanProject.isEmpty())
         parts.append(u'+' + cleanProject);
 

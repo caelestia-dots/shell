@@ -5,6 +5,8 @@
 #include <qregularexpression.h>
 #include <qxmlstream.h>
 
+#include <algorithm>
+
 namespace caelestia::shell::services::agenda {
 
 using Qt::StringLiterals::operator""_s;
@@ -31,11 +33,9 @@ bool isReadOnlyProject(const QString& project, const QStringList& readOnlyProjec
     const QString trimmed = project.trimmed();
     if (trimmed.isEmpty())
         return false;
-    for (const QString& entry : readOnlyProjects) {
-        if (entry.trimmed().compare(trimmed, Qt::CaseInsensitive) == 0)
-            return true;
-    }
-    return false;
+    return std::ranges::any_of(readOnlyProjects, [&trimmed](const QString& entry) {
+        return entry.trimmed().compare(trimmed, Qt::CaseInsensitive) == 0;
+    });
 }
 
 int effectivePort(const QUrl& url) {
@@ -59,9 +59,9 @@ void applyDueIso(const QString& raw, bool allDay, AgendaTask& task) {
         }
     }
 
-    static const QRegularExpression offsetRe(u"([+-]\\d{2})(\\d{2})$"_s);
-    if (offsetRe.match(value).hasMatch())
-        value.replace(offsetRe, u"\\1:\\2"_s);
+    static const QRegularExpression k_offsetRe(u"([+-]\\d{2})(\\d{2})$"_s);
+    if (k_offsetRe.match(value).hasMatch())
+        value.replace(k_offsetRe, u"\\1:\\2"_s);
 
     QDateTime dt = QDateTime::fromString(value, Qt::ISODateWithMs);
     if (!dt.isValid())
@@ -82,7 +82,7 @@ void applyDueIso(const QString& raw, bool allDay, AgendaTask& task) {
 }
 
 void applyDueDateOnly(const QString& raw, AgendaTask& task) {
-    QString value = raw.trimmed();
+    const QString value = raw.trimmed();
     if (value.isEmpty())
         return;
     if (value.size() >= 10 && !value.contains(u'T')) {
@@ -99,7 +99,8 @@ QStringList stringArrayFromJson(const QJsonValue& value) {
     QStringList result;
     if (!value.isArray())
         return result;
-    for (const auto& entry : value.toArray()) {
+    const QJsonArray array = value.toArray();
+    for (const auto& entry : array) {
         if (entry.isString()) {
             const QString text = entry.toString().trimmed();
             if (!text.isEmpty())
@@ -145,6 +146,18 @@ int mapTickTickPriority(int priority) {
     }
 }
 
+void parseCalDavResponseElement(
+    QXmlStreamReader& reader, CalDavItem& current, const QStringView name, const QStringView ns) {
+    if (name == u"href"_s && isDavNamespace(ns)) {
+        if (current.href.isEmpty())
+            current.href = reader.readElementText().trimmed();
+    } else if (name == u"getetag"_s && isDavNamespace(ns)) {
+        current.etag = reader.readElementText().trimmed();
+    } else if (name == u"calendar-data"_s && isCalDavNamespace(ns)) {
+        current.calendarData = reader.readElementText();
+    }
+}
+
 } // namespace
 
 bool isValidHttpUrl(const QUrl& url) {
@@ -178,21 +191,15 @@ QList<CalDavItem> parseCalDavMultiStatus(const QString& xml) {
             if (name == u"response"_s && isDavNamespace(ns)) {
                 current = {};
                 inResponse = true;
-            } else if (inResponse && name == u"href"_s && isDavNamespace(ns)) {
-                if (current.href.isEmpty())
-                    current.href = reader.readElementText().trimmed();
-            } else if (inResponse && name == u"getetag"_s && isDavNamespace(ns)) {
-                current.etag = reader.readElementText().trimmed();
-            } else if (inResponse && name == u"calendar-data"_s && isCalDavNamespace(ns)) {
-                current.calendarData = reader.readElementText();
+            } else if (inResponse) {
+                parseCalDavResponseElement(reader, current, name, ns);
             }
-        } else if (reader.isEndElement()) {
-            if (reader.name() == u"response"_s && isDavNamespace(reader.namespaceUri()) && inResponse) {
-                if (!current.href.isEmpty() || !current.calendarData.isEmpty())
-                    items.append(current);
-                inResponse = false;
-                current = {};
-            }
+        } else if (reader.isEndElement() && reader.name() == u"response"_s && isDavNamespace(reader.namespaceUri()) &&
+                   inResponse) {
+            if (!current.href.isEmpty() || !current.calendarData.isEmpty())
+                items.append(current);
+            inResponse = false;
+            current = {};
         }
     }
 

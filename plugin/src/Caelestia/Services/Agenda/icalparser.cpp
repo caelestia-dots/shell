@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <functional>
 #include <optional>
+#include <ranges>
+#include <utility>
 
 namespace caelestia::shell::services::agenda {
 
@@ -16,7 +18,8 @@ using Qt::StringLiterals::operator""_s;
 
 namespace {
 
-constexpr int kMaxRecurrenceIterations = 2000;
+constexpr int k_maxRecurrenceIterations = 2000;
+constexpr qint64 k_msPerDay = qint64{ 24 } * 3600 * 1000;
 
 struct ICalProperty {
     QString name;
@@ -191,7 +194,7 @@ ParsedDate parseICalDate(const QString& rawValue, const QHash<QString, QString>&
         if (!parsed.isValid() && tzid.startsWith('/'))
             parsed = QTimeZone(tzid.mid(1));
         if (parsed.isValid())
-            tz = parsed;
+            tz = std::move(parsed);
     }
 
     if (isDate) {
@@ -200,7 +203,7 @@ ParsedDate parseICalDate(const QString& rawValue, const QHash<QString, QString>&
         const QDate date = QDate::fromString(value.left(8), u"yyyyMMdd"_s);
         if (!date.isValid())
             return {};
-        return { QDateTime(date, QTime(0, 0), QTimeZone::systemTimeZone()), true, true };
+        return { .dt = QDateTime(date, QTime(0, 0), QTimeZone::systemTimeZone()), .isDate = true, .valid = true };
     }
 
     if (value.size() < 10 || value.at(8) != u'T')
@@ -218,13 +221,13 @@ ParsedDate parseICalDate(const QString& rawValue, const QHash<QString, QString>&
     const QDateTime dt(date, time, utc ? QTimeZone::UTC : tz);
     if (!dt.isValid())
         return {};
-    return { dt, false, true };
+    return { .dt = dt, .isDate = false, .valid = true };
 }
 
 qint64 parseDurationMs(const QString& value) {
-    static const QRegularExpression re(
+    static const QRegularExpression k_re(
         u"^([+-])?P(?:(\\d+)W)?(?:(\\d+)D)?(?:T(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?)?$"_s);
-    const auto match = re.match(value.trimmed().toUpper());
+    const auto match = k_re.match(value.trimmed().toUpper());
     if (!match.hasMatch())
         return -1;
 
@@ -262,62 +265,73 @@ int weekdayFromName(const QString& name) {
     return 0;
 }
 
+void parseRRuleByDay(RRule& rule, const QString& value) {
+    const auto tokens = value.split(u',', Qt::SkipEmptyParts);
+    for (const auto& token : tokens) {
+        const QString upper = token.trimmed().toUpper();
+        const QString dayName = upper.right(2);
+        const int dow = weekdayFromName(dayName);
+        if (dow == 0)
+            continue;
+        const QString ordinalText = upper.left(upper.size() - 2);
+        int ordinal = 0;
+        if (!ordinalText.isEmpty()) {
+            bool ok = false;
+            ordinal = ordinalText.toInt(&ok);
+            if (!ok || qAbs(ordinal) > 53)
+                continue;
+        }
+        rule.byDay.append({ dow, ordinal });
+    }
+}
+
+void parseRRuleIntList(const QString& value, QList<int>& target) {
+    const auto tokens = value.split(u',', Qt::SkipEmptyParts);
+    for (const auto& token : tokens)
+        target.append(token.toInt());
+}
+
+void applyRRuleKey(RRule& rule, const QString& key, const QString& value) {
+    if (key == u"FREQ"_s) {
+        rule.freq = value.toUpper();
+    } else if (key == u"INTERVAL"_s) {
+        rule.interval = qMax(1, value.toInt());
+    } else if (key == u"COUNT"_s) {
+        rule.count = value.toInt();
+    } else if (key == u"UNTIL"_s) {
+        const auto parsed = parseICalDate(value, {});
+        if (parsed.valid) {
+            rule.until =
+                parsed.isDate ? QDateTime(parsed.dt.date(), QTime(23, 59, 59), QTimeZone::systemTimeZone()) : parsed.dt;
+            rule.untilIsDate = parsed.isDate;
+        }
+    } else if (key == u"BYDAY"_s) {
+        parseRRuleByDay(rule, value);
+    } else if (key == u"BYMONTHDAY"_s) {
+        parseRRuleIntList(value, rule.byMonthDay);
+    } else if (key == u"BYMONTH"_s) {
+        parseRRuleIntList(value, rule.byMonth);
+    } else if (key == u"WKST"_s) {
+        const int dow = weekdayFromName(value.toUpper());
+        if (dow > 0)
+            rule.weekStart = dow;
+    }
+}
+
 RRule parseRRule(const QString& text) {
     RRule rule;
     const auto parts = text.split(u';', Qt::SkipEmptyParts);
-    for (const QString& part : parts) {
+    for (const auto& part : parts) {
         const qsizetype eq = part.indexOf(u'=');
         if (eq <= 0)
             continue;
-        const QString key = part.left(eq).trimmed().toUpper();
-        const QString value = part.mid(eq + 1).trimmed();
-
-        if (key == u"FREQ"_s) {
-            rule.freq = value.toUpper();
-        } else if (key == u"INTERVAL"_s) {
-            rule.interval = qMax(1, value.toInt());
-        } else if (key == u"COUNT"_s) {
-            rule.count = value.toInt();
-        } else if (key == u"UNTIL"_s) {
-            const auto parsed = parseICalDate(value, {});
-            if (parsed.valid) {
-                rule.until = parsed.isDate ? QDateTime(parsed.dt.date(), QTime(23, 59, 59), QTimeZone::systemTimeZone())
-                                           : parsed.dt;
-                rule.untilIsDate = parsed.isDate;
-            }
-        } else if (key == u"BYDAY"_s) {
-            for (const QString& token : value.split(u',', Qt::SkipEmptyParts)) {
-                const QString upper = token.trimmed().toUpper();
-                const QString dayName = upper.right(2);
-                const int dow = weekdayFromName(dayName);
-                if (dow == 0)
-                    continue;
-                const QString ordinalText = upper.left(upper.size() - 2);
-                int ordinal = 0;
-                if (!ordinalText.isEmpty()) {
-                    bool ok = false;
-                    ordinal = ordinalText.toInt(&ok);
-                    if (!ok || qAbs(ordinal) > 53)
-                        continue;
-                }
-                rule.byDay.append({ dow, ordinal });
-            }
-        } else if (key == u"BYMONTHDAY"_s) {
-            for (const QString& token : value.split(u',', Qt::SkipEmptyParts))
-                rule.byMonthDay.append(token.toInt());
-        } else if (key == u"BYMONTH"_s) {
-            for (const QString& token : value.split(u',', Qt::SkipEmptyParts))
-                rule.byMonth.append(token.toInt());
-        } else if (key == u"WKST"_s) {
-            const int dow = weekdayFromName(value.toUpper());
-            if (dow > 0)
-                rule.weekStart = dow;
-        }
+        applyRRuleKey(rule, part.left(eq).trimmed().toUpper(), part.mid(eq + 1).trimmed());
     }
 
-    if (rule.freq != u"DAILY"_s && rule.freq != u"WEEKLY"_s && rule.freq != u"MONTHLY"_s && rule.freq != u"YEARLY"_s) {
+    const bool supported =
+        rule.freq == u"DAILY"_s || rule.freq == u"WEEKLY"_s || rule.freq == u"MONTHLY"_s || rule.freq == u"YEARLY"_s;
+    if (!supported)
         rule.freq.clear();
-    }
     return rule;
 }
 
@@ -325,83 +339,90 @@ bool matchesByMonth(const QDate& date, const QList<int>& months) {
     return months.isEmpty() || months.contains(date.month());
 }
 
+int resolveMonthDay(int dayOfMonth, int daysInMonth) {
+    return dayOfMonth > 0 ? dayOfMonth : daysInMonth + 1 + dayOfMonth;
+}
+
 bool matchesMonthDay(const QDate& date, const QList<int>& monthDays) {
     if (monthDays.isEmpty())
         return true;
     const int daysInMonth = date.daysInMonth();
-    for (const int md : monthDays) {
-        const int day = md > 0 ? md : daysInMonth + 1 + md;
-        if (date.day() == day)
-            return true;
-    }
-    return false;
+    return std::ranges::any_of(monthDays, [&](int md) {
+        return date.day() == resolveMonthDay(md, daysInMonth);
+    });
 }
 
 bool matchesByDayFilter(const QDate& date, const QList<QPair<int, int>>& byDay) {
     if (byDay.isEmpty())
         return true;
-    for (const auto& [dow, ordinal] : byDay) {
-        Q_UNUSED(ordinal)
-        if (date.dayOfWeek() == dow)
-            return true;
+    return std::ranges::any_of(byDay, [&](const QPair<int, int>& entry) {
+        return date.dayOfWeek() == entry.first;
+    });
+}
+
+QSet<QDate> monthByMonthDayDates(int year, int month, const QList<int>& byMonthDay) {
+    const int daysInMonth = QDate(year, month, 1).daysInMonth();
+    QSet<QDate> dates;
+    for (const int md : byMonthDay) {
+        const int day = resolveMonthDay(md, daysInMonth);
+        if (day >= 1 && day <= daysInMonth)
+            dates.insert(QDate(year, month, day));
     }
-    return false;
+    return dates;
+}
+
+void addMonthByDayDates(QSet<QDate>& dates, int year, int month, const QList<QPair<int, int>>& byDay) {
+    const QDate first(year, month, 1);
+    const int daysInMonth = first.daysInMonth();
+    for (const auto& [dow, ordinal] : byDay) {
+        if (ordinal == 0) {
+            QDate d = first;
+            d = d.addDays((dow - d.dayOfWeek() + 7) % 7);
+            while (d.month() == month) {
+                dates.insert(d);
+                d = d.addDays(7);
+            }
+        } else if (ordinal > 0) {
+            const QDate d = first.addDays((dow - first.dayOfWeek() + 7) % 7 + 7 * (ordinal - 1));
+            if (d.month() == month)
+                dates.insert(d);
+        } else {
+            const QDate lastDay(year, month, daysInMonth);
+            const QDate d = lastDay.addDays(-((lastDay.dayOfWeek() - dow + 7) % 7) - 7 * (-ordinal - 1));
+            if (d.month() == month)
+                dates.insert(d);
+        }
+    }
 }
 
 QSet<QDate> monthDatesForRule(int year, int month, const RRule& rule, const QDate& dtStartDate) {
-    const QDate first(year, month, 1);
-    const int daysInMonth = first.daysInMonth();
+    if (rule.byMonthDay.isEmpty() && rule.byDay.isEmpty()) {
+        const int daysInMonth = QDate(year, month, 1).daysInMonth();
+        const int day = dtStartDate.day();
+        if (day >= 1 && day <= daysInMonth)
+            return { QDate(year, month, day) };
+        return {};
+    }
+
     QSet<QDate> byMonthDayDates;
-    QSet<QDate> byDayDates;
-
-    if (!rule.byMonthDay.isEmpty()) {
-        for (const int md : rule.byMonthDay) {
-            const int day = md > 0 ? md : daysInMonth + 1 + md;
-            if (day >= 1 && day <= daysInMonth)
-                byMonthDayDates.insert(QDate(year, month, day));
-        }
-    }
-
-    if (!rule.byDay.isEmpty()) {
-        for (const auto& [dow, ordinal] : rule.byDay) {
-            if (ordinal == 0) {
-                QDate d = first;
-                d = d.addDays((dow - d.dayOfWeek() + 7) % 7);
-                while (d.month() == month) {
-                    byDayDates.insert(d);
-                    d = d.addDays(7);
-                }
-            } else if (ordinal > 0) {
-                QDate d = first;
-                d = d.addDays((dow - d.dayOfWeek() + 7) % 7 + 7 * (ordinal - 1));
-                if (d.month() == month)
-                    byDayDates.insert(d);
-            } else {
-                QDate d(year, month, daysInMonth);
-                d = d.addDays(-((d.dayOfWeek() - dow + 7) % 7) - 7 * (-ordinal - 1));
-                if (d.month() == month)
-                    byDayDates.insert(d);
-            }
-        }
-    }
-
-    if (!rule.byMonthDay.isEmpty() && !rule.byDay.isEmpty()) {
-        QSet<QDate> intersection;
-        for (const auto& date : byMonthDayDates) {
-            if (byDayDates.contains(date))
-                intersection.insert(date);
-        }
-        return intersection;
-    }
     if (!rule.byMonthDay.isEmpty())
-        return byMonthDayDates;
-    if (!rule.byDay.isEmpty())
-        return byDayDates;
+        byMonthDayDates = monthByMonthDayDates(year, month, rule.byMonthDay);
 
-    const int day = dtStartDate.day();
-    if (day >= 1 && day <= daysInMonth)
-        return { QDate(year, month, day) };
-    return {};
+    QSet<QDate> byDayDates;
+    if (!rule.byDay.isEmpty())
+        addMonthByDayDates(byDayDates, year, month, rule.byDay);
+
+    if (rule.byMonthDay.isEmpty())
+        return byDayDates;
+    if (rule.byDay.isEmpty())
+        return byMonthDayDates;
+
+    QSet<QDate> intersection;
+    for (const auto& date : std::as_const(byMonthDayDates)) {
+        if (byDayDates.contains(date))
+            intersection.insert(date);
+    }
+    return intersection;
 }
 
 QSet<QDate> yearByDayDates(int year, const RRule& rule) {
@@ -416,11 +437,11 @@ QSet<QDate> yearByDayDates(int year, const RRule& rule) {
                 d = d.addDays(7);
             }
         } else if (ordinal > 0) {
-            QDate d = first.addDays((dow - first.dayOfWeek() + 7) % 7 + 7 * (ordinal - 1));
+            const QDate d = first.addDays((dow - first.dayOfWeek() + 7) % 7 + 7 * (ordinal - 1));
             if (d.year() == year)
                 dates.insert(d);
         } else {
-            QDate d = last.addDays(-((last.dayOfWeek() - dow + 7) % 7) - 7 * (-ordinal - 1));
+            const QDate d = last.addDays(-((last.dayOfWeek() - dow + 7) % 7) - 7 * (-ordinal - 1));
             if (d.year() == year)
                 dates.insert(d);
         }
@@ -428,39 +449,35 @@ QSet<QDate> yearByDayDates(int year, const RRule& rule) {
     return dates;
 }
 
-void expandRule(const QDateTime& dtStart, const RRule& rule, const QDateTime& rangeStart, const QDateTime& rangeEnd,
-    int lookbackDays, const std::function<bool(const QDateTime&)>& onCandidate) {
-    if (rule.freq.isEmpty() || !dtStart.isValid())
-        return;
+bool exceedsRuleUntil(const QDateTime& candidate, const RRule& rule) {
+    if (!rule.until.isValid())
+        return false;
+    if (rule.untilIsDate)
+        return candidate.date() > rule.until.date();
+    return candidate.toUTC() > rule.until.toUTC();
+}
 
-    const QDate startDate = dtStart.date();
-    const QTime startTime = dtStart.time();
-    const QTimeZone tz = dtStart.timeZone();
-
+struct RecurrenceExpander {
+    const RRule& rule;
+    const std::function<bool(const QDateTime&)>& onCandidate;
+    QDate startDate;
+    QTime startTime;
+    QTimeZone tz;
     int generated = 0;
     int iterations = 0;
 
-    auto process = [&](const QDateTime& candidate) -> bool {
+    bool process(const QDateTime& candidate) {
         if (!candidate.isValid())
             return true;
-        if (rule.until.isValid()) {
-            if (rule.untilIsDate) {
-                if (candidate.date() > rule.until.date())
-                    return false;
-            } else if (candidate.toUTC() > rule.until.toUTC()) {
-                return false;
-            }
-        }
+        if (exceedsRuleUntil(candidate, rule))
+            return false;
         if (rule.count > 0 && generated >= rule.count)
             return false;
         ++generated;
         return onCandidate(candidate);
-    };
+    }
 
-    const QDate searchDate =
-        rangeStart.isValid() ? rangeStart.toTimeZone(tz).date().addDays(-(qMax(0, lookbackDays) + 2)) : startDate;
-
-    if (rule.freq == u"DAILY"_s) {
+    void expandDaily(const QDate& searchDate) {
         const qint64 stepDays = qMax(1, rule.interval);
         QDate current = startDate;
         if (rule.count < 0 && searchDate > current) {
@@ -469,33 +486,51 @@ void expandRule(const QDateTime& dtStart, const RRule& rule, const QDateTime& ra
             if (jump > 0)
                 current = current.addDays(jump * stepDays);
         }
-        while (iterations < kMaxRecurrenceIterations) {
+        while (iterations < k_maxRecurrenceIterations) {
             ++iterations;
-            if (matchesByMonth(current, rule.byMonth) && matchesMonthDay(current, rule.byMonthDay) &&
-                matchesByDayFilter(current, rule.byDay)) {
-                if (!process(QDateTime(current, startTime, tz)))
-                    break;
-            }
+            const bool matches = matchesByMonth(current, rule.byMonth) && matchesMonthDay(current, rule.byMonthDay) &&
+                                 matchesByDayFilter(current, rule.byDay);
+            if (matches && !process(QDateTime(current, startTime, tz)))
+                break;
             current = current.addDays(stepDays);
         }
-        return;
     }
 
-    if (rule.freq == u"WEEKLY"_s) {
+    [[nodiscard]] QList<int> weeklyWeekdays() const {
         QList<int> weekdays;
         if (rule.byDay.isEmpty()) {
             weekdays.append(startDate.dayOfWeek());
-        } else {
-            for (const auto& [dow, ordinal] : rule.byDay) {
-                Q_UNUSED(ordinal)
-                if (!weekdays.contains(dow))
-                    weekdays.append(dow);
-            }
+            return weekdays;
         }
-        std::sort(weekdays.begin(), weekdays.end(), [&](int a, int b) {
+        for (const auto& [dow, ordinal] : rule.byDay) {
+            Q_UNUSED(ordinal)
+            if (!weekdays.contains(dow))
+                weekdays.append(dow);
+        }
+        std::ranges::sort(weekdays, [&](int a, int b) {
             return ((a - rule.weekStart + 7) % 7) < ((b - rule.weekStart + 7) % 7);
         });
+        return weekdays;
+    }
 
+    bool processWeek(const QDate& weekStart, const QList<int>& weekdays) {
+        for (const int dow : weekdays) {
+            if (iterations >= k_maxRecurrenceIterations)
+                break;
+            const QDate candidateDate = weekStart.addDays((dow - rule.weekStart + 7) % 7);
+            if (candidateDate < startDate)
+                continue;
+            if (!matchesByMonth(candidateDate, rule.byMonth) || !matchesMonthDay(candidateDate, rule.byMonthDay))
+                continue;
+            ++iterations;
+            if (!process(QDateTime(candidateDate, startTime, tz)))
+                return true;
+        }
+        return false;
+    }
+
+    void expandWeekly(const QDateTime& rangeEnd, const QDate& searchDate) {
+        const QList<int> weekdays = weeklyWeekdays();
         QDate weekStart = startDate.addDays(-((startDate.dayOfWeek() - rule.weekStart + 7) % 7));
         if (rule.count < 0 && searchDate > weekStart) {
             const QDate searchWeekStart = searchDate.addDays(-((searchDate.dayOfWeek() - rule.weekStart + 7) % 7));
@@ -509,35 +544,37 @@ void expandRule(const QDateTime& dtStart, const RRule& rule, const QDateTime& ra
         const QDate rangeEndDate = rangeEnd.isValid() ? rangeEnd.toTimeZone(tz).date().addDays(7) : QDate();
         const QDate untilDate = rule.until.isValid() ? rule.until.toTimeZone(tz).date() : QDate();
         int safety = 0;
-        while (iterations < kMaxRecurrenceIterations && safety < kMaxRecurrenceIterations * 4) {
+        while (iterations < k_maxRecurrenceIterations && safety < k_maxRecurrenceIterations * 4) {
             ++safety;
             if (rangeEndDate.isValid() && weekStart > rangeEndDate)
                 break;
             if (untilDate.isValid() && weekStart > untilDate)
                 break;
-            bool stop = false;
-            for (const int dow : weekdays) {
-                if (iterations >= kMaxRecurrenceIterations)
-                    break;
-                const QDate candidateDate = weekStart.addDays((dow - rule.weekStart + 7) % 7);
-                if (candidateDate < startDate)
-                    continue;
-                if (!matchesByMonth(candidateDate, rule.byMonth) || !matchesMonthDay(candidateDate, rule.byMonthDay))
-                    continue;
-                ++iterations;
-                if (!process(QDateTime(candidateDate, startTime, tz))) {
-                    stop = true;
-                    break;
-                }
-            }
-            if (stop)
+            if (processWeek(weekStart, weekdays))
                 break;
-            weekStart = weekStart.addDays(7 * qMax(1, rule.interval));
+            weekStart = weekStart.addDays(7LL * qMax(1, rule.interval));
         }
-        return;
     }
 
-    if (rule.freq == u"MONTHLY"_s) {
+    bool processMonth(const QDate& monthStart) {
+        if (!matchesByMonth(monthStart, rule.byMonth))
+            return false;
+        const QSet<QDate> dates = monthDatesForRule(monthStart.year(), monthStart.month(), rule, startDate);
+        QList<QDate> sorted(dates.begin(), dates.end());
+        std::ranges::sort(sorted);
+        for (const QDate& date : std::as_const(sorted)) {
+            if (date < startDate)
+                continue;
+            if (iterations >= k_maxRecurrenceIterations)
+                break;
+            ++iterations;
+            if (!process(QDateTime(date, startTime, tz)))
+                return true;
+        }
+        return false;
+    }
+
+    void expandMonthly(const QDate& searchDate) {
         QDate monthStart(startDate.year(), startDate.month(), 1);
         if (rule.count < 0 && searchDate > monthStart) {
             const int diffMonths =
@@ -548,33 +585,62 @@ void expandRule(const QDateTime& dtStart, const RRule& rule, const QDateTime& ra
         }
 
         int safety = 0;
-        while (iterations < kMaxRecurrenceIterations && safety < kMaxRecurrenceIterations * 4) {
+        while (iterations < k_maxRecurrenceIterations && safety < k_maxRecurrenceIterations * 4) {
             ++safety;
-            if (matchesByMonth(monthStart, rule.byMonth)) {
-                auto dates = monthDatesForRule(monthStart.year(), monthStart.month(), rule, startDate);
-                QList<QDate> sorted(dates.begin(), dates.end());
-                std::sort(sorted.begin(), sorted.end());
-                bool stop = false;
-                for (const QDate& date : sorted) {
-                    if (date < startDate)
-                        continue;
-                    if (iterations >= kMaxRecurrenceIterations)
-                        break;
-                    ++iterations;
-                    if (!process(QDateTime(date, startTime, tz))) {
-                        stop = true;
-                        break;
-                    }
-                }
-                if (stop)
-                    break;
-            }
+            if (processMonth(monthStart))
+                break;
             monthStart = monthStart.addMonths(qMax(1, rule.interval));
         }
-        return;
     }
 
-    if (rule.freq == u"YEARLY"_s) {
+    [[nodiscard]] QSet<QDate> yearlyDates(int year) const {
+        QSet<QDate> dates;
+        if (!rule.byMonth.isEmpty()) {
+            for (const int month : rule.byMonth) {
+                if (month < 1 || month > 12)
+                    continue;
+                dates.unite(monthDatesForRule(year, month, rule, startDate));
+            }
+            return dates;
+        }
+        if (!rule.byDay.isEmpty()) {
+            dates = yearByDayDates(year, rule);
+            if (!rule.byMonthDay.isEmpty()) {
+                QSet<QDate> intersection;
+                for (const auto& date : std::as_const(dates)) {
+                    if (matchesMonthDay(date, rule.byMonthDay))
+                        intersection.insert(date);
+                }
+                dates = std::move(intersection);
+            }
+            return dates;
+        }
+        if (!rule.byMonthDay.isEmpty()) {
+            for (int month = 1; month <= 12; ++month)
+                dates.unite(monthDatesForRule(year, month, rule, startDate));
+            return dates;
+        }
+        dates.insert(QDate(year, startDate.month(), startDate.day()));
+        return dates;
+    }
+
+    bool processYear(int year) {
+        const QSet<QDate> dates = yearlyDates(year);
+        QList<QDate> sorted(dates.begin(), dates.end());
+        std::ranges::sort(sorted);
+        for (const QDate& date : std::as_const(sorted)) {
+            if (!date.isValid() || date < startDate)
+                continue;
+            if (iterations >= k_maxRecurrenceIterations)
+                break;
+            ++iterations;
+            if (!process(QDateTime(date, startTime, tz)))
+                return true;
+        }
+        return false;
+    }
+
+    void expandYearly(const QDate& searchDate) {
         int year = startDate.year();
         if (rule.count < 0 && searchDate.year() > year) {
             const int diff = searchDate.year() - year;
@@ -584,195 +650,264 @@ void expandRule(const QDateTime& dtStart, const RRule& rule, const QDateTime& ra
         }
 
         int safety = 0;
-        while (iterations < kMaxRecurrenceIterations && safety < kMaxRecurrenceIterations * 2) {
+        while (iterations < k_maxRecurrenceIterations && safety < k_maxRecurrenceIterations * 2) {
             ++safety;
-            QSet<QDate> dates;
-            if (!rule.byMonth.isEmpty()) {
-                for (const int month : rule.byMonth) {
-                    if (month < 1 || month > 12)
-                        continue;
-                    dates.unite(monthDatesForRule(year, month, rule, startDate));
-                }
-            } else if (!rule.byDay.isEmpty()) {
-                dates = yearByDayDates(year, rule);
-                if (!rule.byMonthDay.isEmpty()) {
-                    QSet<QDate> intersection;
-                    for (const auto& date : dates) {
-                        if (matchesMonthDay(date, rule.byMonthDay))
-                            intersection.insert(date);
-                    }
-                    dates = intersection;
-                }
-            } else if (!rule.byMonthDay.isEmpty()) {
-                for (int month = 1; month <= 12; ++month)
-                    dates.unite(monthDatesForRule(year, month, rule, startDate));
-            } else {
-                dates.insert(QDate(year, startDate.month(), startDate.day()));
-            }
-
-            QList<QDate> sorted(dates.begin(), dates.end());
-            std::sort(sorted.begin(), sorted.end());
-            bool stop = false;
-            for (const QDate& date : sorted) {
-                if (!date.isValid() || date < startDate)
-                    continue;
-                if (iterations >= kMaxRecurrenceIterations)
-                    break;
-                ++iterations;
-                if (!process(QDateTime(date, startTime, tz))) {
-                    stop = true;
-                    break;
-                }
-            }
-            if (stop)
+            if (processYear(year))
                 break;
             year += qMax(1, rule.interval);
         }
     }
+};
+
+void expandRule(const QDateTime& dtStart, const RRule& rule, const QDateTime& rangeStart, const QDateTime& rangeEnd,
+    int lookbackDays, const std::function<bool(const QDateTime&)>& onCandidate) {
+    if (rule.freq.isEmpty() || !dtStart.isValid())
+        return;
+
+    RecurrenceExpander expander{
+        .rule = rule,
+        .onCandidate = onCandidate,
+        .startDate = dtStart.date(),
+        .startTime = dtStart.time(),
+        .tz = dtStart.timeZone(),
+    };
+
+    const QDate searchDate = rangeStart.isValid()
+                                 ? rangeStart.toTimeZone(expander.tz).date().addDays(-(qMax(0, lookbackDays) + 2))
+                                 : expander.startDate;
+
+    if (rule.freq == u"DAILY"_s) {
+        expander.expandDaily(searchDate);
+    } else if (rule.freq == u"WEEKLY"_s) {
+        expander.expandWeekly(rangeEnd, searchDate);
+    } else if (rule.freq == u"MONTHLY"_s) {
+        expander.expandMonthly(searchDate);
+    } else if (rule.freq == u"YEARLY"_s) {
+        expander.expandYearly(searchDate);
+    }
 }
 
-std::optional<RawEvent> buildRawEvent(const QList<ICalProperty>& props) {
+struct EventBuildState {
     std::optional<ParsedDate> dtStart;
     std::optional<ParsedDate> dtEnd;
     qint64 durationMs = -1;
     std::optional<ParsedDate> recurrenceId;
+};
 
-    RawEvent raw;
-    for (const auto& prop : props) {
-        if (prop.name == u"UID"_s) {
-            raw.uid = unescapeText(prop.value).trimmed();
-        } else if (prop.name == u"SUMMARY"_s) {
-            raw.summary = unescapeText(prop.value);
-        } else if (prop.name == u"DESCRIPTION"_s) {
-            raw.description = unescapeText(prop.value);
-        } else if (prop.name == u"LOCATION"_s) {
-            raw.location = unescapeText(prop.value);
-        } else if (prop.name == u"URL"_s) {
-            raw.url = prop.value.trimmed();
-        } else if (prop.name == u"STATUS"_s) {
-            raw.status = prop.value.trimmed().toUpper();
-        } else if (prop.name == u"DTSTART"_s) {
-            const auto parsed = parseICalDate(prop.value, prop.params);
-            if (parsed.valid)
-                dtStart = parsed;
-        } else if (prop.name == u"DTEND"_s) {
-            const auto parsed = parseICalDate(prop.value, prop.params);
-            if (parsed.valid)
-                dtEnd = parsed;
-        } else if (prop.name == u"DURATION"_s) {
-            durationMs = parseDurationMs(prop.value);
-        } else if (prop.name == u"RRULE"_s) {
-            raw.rruleText = prop.value.trimmed();
-        } else if (prop.name == u"EXDATE"_s) {
-            for (const QString& token : prop.value.split(u',', Qt::SkipEmptyParts)) {
-                const auto parsed = parseICalDate(token, prop.params);
-                if (parsed.valid)
-                    raw.exdates.insert(parsed.dt.toUTC().toMSecsSinceEpoch());
-            }
-        } else if (prop.name == u"RECURRENCE-ID"_s) {
-            const auto parsed = parseICalDate(prop.value, prop.params);
-            if (parsed.valid)
-                recurrenceId = parsed;
+void applyExdate(RawEvent& raw, const ICalProperty& prop) {
+    const auto tokens = prop.value.split(u',', Qt::SkipEmptyParts);
+    for (const auto& token : tokens) {
+        const auto parsed = parseICalDate(token, prop.params);
+        if (parsed.valid)
+            raw.exdates.insert(parsed.dt.toUTC().toMSecsSinceEpoch());
+    }
+}
+
+bool applyRawEventTextProperty(RawEvent& raw, const ICalProperty& prop) {
+    if (prop.name == u"UID"_s) {
+        raw.uid = unescapeText(prop.value).trimmed();
+        return true;
+    }
+    if (prop.name == u"SUMMARY"_s) {
+        raw.summary = unescapeText(prop.value);
+        return true;
+    }
+    if (prop.name == u"DESCRIPTION"_s) {
+        raw.description = unescapeText(prop.value);
+        return true;
+    }
+    if (prop.name == u"LOCATION"_s) {
+        raw.location = unescapeText(prop.value);
+        return true;
+    }
+    if (prop.name == u"URL"_s) {
+        raw.url = prop.value.trimmed();
+        return true;
+    }
+    if (prop.name == u"STATUS"_s) {
+        raw.status = prop.value.trimmed().toUpper();
+        return true;
+    }
+    if (prop.name == u"RRULE"_s) {
+        raw.rruleText = prop.value.trimmed();
+        return true;
+    }
+    return false;
+}
+
+bool applyRawEventDateProperty(RawEvent& raw, EventBuildState& state, const ICalProperty& prop) {
+    if (prop.name == u"DTSTART"_s) {
+        const auto parsed = parseICalDate(prop.value, prop.params);
+        if (parsed.valid)
+            state.dtStart = parsed;
+        return true;
+    }
+    if (prop.name == u"DTEND"_s) {
+        const auto parsed = parseICalDate(prop.value, prop.params);
+        if (parsed.valid)
+            state.dtEnd = parsed;
+        return true;
+    }
+    if (prop.name == u"DURATION"_s) {
+        state.durationMs = parseDurationMs(prop.value);
+        return true;
+    }
+    if (prop.name == u"EXDATE"_s) {
+        applyExdate(raw, prop);
+        return true;
+    }
+    if (prop.name == u"RECURRENCE-ID"_s) {
+        const auto parsed = parseICalDate(prop.value, prop.params);
+        if (parsed.valid)
+            state.recurrenceId = parsed;
+        return true;
+    }
+    return false;
+}
+
+QDateTime resolveRawEventEnd(const RawEvent& raw, const EventBuildState& state) {
+    if (state.dtEnd && state.dtEnd->valid)
+        return state.dtEnd->dt;
+    if (state.durationMs >= 0) {
+        if (raw.allDay) {
+            const qint64 days = qMax<qint64>(1, (state.durationMs + k_msPerDay - 1) / k_msPerDay);
+            return { raw.start.date().addDays(days), QTime(0, 0), QTimeZone::systemTimeZone() };
         }
+        return raw.start.addMSecs(state.durationMs);
+    }
+    if (raw.allDay)
+        return { raw.start.date().addDays(1), QTime(0, 0), QTimeZone::systemTimeZone() };
+    return raw.start;
+}
+
+std::optional<RawEvent> buildRawEvent(const QList<ICalProperty>& props) {
+    RawEvent raw;
+    EventBuildState state;
+    for (const auto& prop : props) {
+        if (applyRawEventTextProperty(raw, prop))
+            continue;
+        applyRawEventDateProperty(raw, state, prop);
     }
 
-    if (!dtStart || !dtStart->valid)
+    if (!state.dtStart || !state.dtStart->valid)
         return std::nullopt;
 
-    raw.start = dtStart->dt;
-    raw.allDay = dtStart->isDate;
+    raw.start = state.dtStart->dt;
+    raw.allDay = state.dtStart->isDate;
     raw.cancelled = raw.status == u"CANCELLED"_s;
-
-    if (dtEnd && dtEnd->valid) {
-        raw.end = dtEnd->dt;
-    } else if (durationMs >= 0) {
-        if (raw.allDay) {
-            const qint64 days = qMax<qint64>(1, (durationMs + 24 * 3600 * 1000 - 1) / (24 * 3600 * 1000));
-            raw.end = QDateTime(raw.start.date().addDays(days), QTime(0, 0), QTimeZone::systemTimeZone());
-        } else {
-            raw.end = raw.start.addMSecs(durationMs);
-        }
-    } else if (raw.allDay) {
-        raw.end = QDateTime(raw.start.date().addDays(1), QTime(0, 0), QTimeZone::systemTimeZone());
-    } else {
-        raw.end = raw.start;
-    }
-
+    raw.end = resolveRawEventEnd(raw, state);
     if (raw.end < raw.start)
         raw.end = raw.start;
 
-    if (recurrenceId && recurrenceId->valid) {
+    if (state.recurrenceId && state.recurrenceId->valid) {
         raw.hasRecurrenceId = true;
-        raw.recurrenceIdEpoch = recurrenceId->dt.toUTC().toMSecsSinceEpoch();
+        raw.recurrenceIdEpoch = state.recurrenceId->dt.toUTC().toMSecsSinceEpoch();
     }
 
     return raw;
+}
+
+struct VTodoBuildState {
+    std::optional<ParsedDate> due;
+    std::optional<ParsedDate> dtStart;
+    int priority = 0;
+    bool skip = false;
+};
+
+bool applyVTodoTextProperty(AgendaTask& task, VTodoBuildState& state, const ICalProperty& prop) {
+    if (prop.name == u"UID"_s) {
+        task.remoteId = unescapeText(prop.value).trimmed();
+        return true;
+    }
+    if (prop.name == u"SUMMARY"_s) {
+        task.content = unescapeText(prop.value);
+        return true;
+    }
+    if (prop.name == u"DESCRIPTION"_s) {
+        task.description = unescapeText(prop.value);
+        return true;
+    }
+    if (prop.name == u"URL"_s) {
+        task.url = prop.value.trimmed();
+        return true;
+    }
+    if (prop.name == u"STATUS"_s) {
+        const QString status = prop.value.trimmed().toUpper();
+        if (status == u"COMPLETED"_s || status == u"CANCELLED"_s)
+            state.skip = true;
+        return true;
+    }
+    if (prop.name == u"CATEGORIES"_s) {
+        const auto categories = splitEscapedCommas(prop.value);
+        for (const auto& token : categories) {
+            const QString category = unescapeText(token).trimmed();
+            if (!category.isEmpty())
+                task.labels.append(category);
+        }
+        return true;
+    }
+    return false;
+}
+
+bool applyVTodoDateProperty(VTodoBuildState& state, const ICalProperty& prop) {
+    if (prop.name == u"DUE"_s) {
+        const auto parsed = parseICalDate(prop.value, prop.params);
+        if (parsed.valid)
+            state.due = parsed;
+        return true;
+    }
+    if (prop.name == u"DTSTART"_s) {
+        const auto parsed = parseICalDate(prop.value, prop.params);
+        if (parsed.valid)
+            state.dtStart = parsed;
+        return true;
+    }
+    if (prop.name == u"PRIORITY"_s) {
+        state.priority = prop.value.trimmed().toInt();
+        return true;
+    }
+    return false;
+}
+
+int mapVTodoPriority(int priority) {
+    if (priority >= 1 && priority <= 4)
+        return 4;
+    if (priority == 5)
+        return 3;
+    if (priority >= 6 && priority <= 9)
+        return 2;
+    return 1;
+}
+
+void applyVTodoDue(AgendaTask& task, const VTodoBuildState& state) {
+    const auto& dateSource = state.due ? state.due : state.dtStart;
+    if (!dateSource || !dateSource->valid)
+        return;
+    if (dateSource->isDate) {
+        task.dueDate = isoDate(dateSource->dt.date());
+        return;
+    }
+    const QDateTime local = dateSource->dt.toLocalTime();
+    task.dueDate = isoDate(local.date());
+    if (local.time() != QTime(0, 0))
+        task.dueTime = local.time().toString(u"HH:mm"_s);
 }
 
 QList<AgendaTask> parseVTodosFromProps(const QList<QList<ICalProperty>>& components) {
     QList<AgendaTask> tasks;
     for (const auto& props : components) {
         AgendaTask task;
-        std::optional<ParsedDate> due;
-        std::optional<ParsedDate> dtStart;
-        int priority = 0;
-        bool skip = false;
-
+        VTodoBuildState state;
         for (const auto& prop : props) {
-            if (prop.name == u"UID"_s) {
-                task.remoteId = unescapeText(prop.value).trimmed();
-            } else if (prop.name == u"SUMMARY"_s) {
-                task.content = unescapeText(prop.value);
-            } else if (prop.name == u"DESCRIPTION"_s) {
-                task.description = unescapeText(prop.value);
-            } else if (prop.name == u"URL"_s) {
-                task.url = prop.value.trimmed();
-            } else if (prop.name == u"STATUS"_s) {
-                const QString status = prop.value.trimmed().toUpper();
-                if (status == u"COMPLETED"_s || status == u"CANCELLED"_s)
-                    skip = true;
-            } else if (prop.name == u"DUE"_s) {
-                const auto parsed = parseICalDate(prop.value, prop.params);
-                if (parsed.valid)
-                    due = parsed;
-            } else if (prop.name == u"DTSTART"_s) {
-                const auto parsed = parseICalDate(prop.value, prop.params);
-                if (parsed.valid)
-                    dtStart = parsed;
-            } else if (prop.name == u"PRIORITY"_s) {
-                priority = prop.value.trimmed().toInt();
-            } else if (prop.name == u"CATEGORIES"_s) {
-                for (const QString& token : splitEscapedCommas(prop.value)) {
-                    const QString category = unescapeText(token).trimmed();
-                    if (!category.isEmpty())
-                        task.labels.append(category);
-                }
-            }
+            if (!applyVTodoTextProperty(task, state, prop))
+                applyVTodoDateProperty(state, prop);
         }
 
-        if (skip || (task.content.trimmed().isEmpty() && task.remoteId.isEmpty()))
+        if (state.skip || (task.content.trimmed().isEmpty() && task.remoteId.isEmpty()))
             continue;
 
-        if (priority >= 1 && priority <= 4)
-            task.priority = 4;
-        else if (priority == 5)
-            task.priority = 3;
-        else if (priority >= 6 && priority <= 9)
-            task.priority = 2;
-        else
-            task.priority = 1;
-
-        const auto& dateSource = due ? due : dtStart;
-        if (dateSource && dateSource->valid) {
-            if (dateSource->isDate) {
-                task.dueDate = isoDate(dateSource->dt.date());
-            } else {
-                const QDateTime local = dateSource->dt.toLocalTime();
-                task.dueDate = isoDate(local.date());
-                if (local.time() != QTime(0, 0))
-                    task.dueTime = local.time().toString(u"HH:mm"_s);
-            }
-        }
+        task.priority = mapVTodoPriority(state.priority);
+        applyVTodoDue(task, state);
 
         if (task.remoteId.isEmpty()) {
             const QString basis = task.content + u"|"_s + task.dueDate;
@@ -785,72 +920,64 @@ QList<AgendaTask> parseVTodosFromProps(const QList<QList<ICalProperty>>& compone
     return tasks;
 }
 
-} // namespace
-
-QString formatICalUtc(const QDateTime& dateTime) {
-    return dateTime.toUTC().toString(u"yyyyMMddTHHmmssZ"_s);
-}
-
-QList<AgendaEvent> parseICalEvents(const QString& ics, const QDateTime& rangeStart, const QDateTime& rangeEnd) {
-    QList<AgendaEvent> events;
-    if (ics.trimmed().isEmpty() || !rangeStart.isValid() || !rangeEnd.isValid() || rangeStart >= rangeEnd)
-        return events;
-
+struct ICalParseState {
     QList<QList<ICalProperty>> eventComponents;
     QList<QList<ICalProperty>> todoComponents;
-
-    const auto lines = unfoldLines(ics);
+    QList<ICalProperty> currentProps;
     bool inEvent = false;
     bool inTodo = false;
     int nestedDepth = 0;
-    QList<ICalProperty> currentProps;
+};
 
-    for (const QString& line : lines) {
-        const QString trimmed = line.trimmed();
-        const QString upper = trimmed.toUpper();
+void handleBeginComponent(ICalParseState& state, const QString& component, bool collectEvents, bool collectTodos) {
+    const bool idle = !state.inEvent && !state.inTodo;
+    if (idle && collectEvents && component == u"VEVENT"_s) {
+        state.inEvent = true;
+        state.nestedDepth = 0;
+        state.currentProps.clear();
+    } else if (idle && collectTodos && component == u"VTODO"_s) {
+        state.inTodo = true;
+        state.nestedDepth = 0;
+        state.currentProps.clear();
+    } else if (state.inEvent || state.inTodo) {
+        ++state.nestedDepth;
+    }
+}
 
+void handleEndComponent(ICalParseState& state, const QString& component) {
+    if (state.inEvent && component == u"VEVENT"_s && state.nestedDepth == 0) {
+        state.eventComponents.append(state.currentProps);
+        state.inEvent = false;
+        state.currentProps.clear();
+    } else if (state.inTodo && component == u"VTODO"_s && state.nestedDepth == 0) {
+        state.todoComponents.append(state.currentProps);
+        state.inTodo = false;
+        state.currentProps.clear();
+    } else if ((state.inEvent || state.inTodo) && state.nestedDepth > 0) {
+        --state.nestedDepth;
+    }
+}
+
+ICalParseState parseICalComponents(const QString& ics, bool collectEvents, bool collectTodos) {
+    ICalParseState state;
+    const auto lines = unfoldLines(ics);
+    for (const auto& line : lines) {
+        const QString upper = line.trimmed().toUpper();
         if (upper.startsWith(u"BEGIN:"_s)) {
-            const QString component = upper.mid(6);
-            if (!inEvent && !inTodo && component == u"VEVENT"_s) {
-                inEvent = true;
-                nestedDepth = 0;
-                currentProps.clear();
-            } else if (!inEvent && !inTodo && component == u"VTODO"_s) {
-                inTodo = true;
-                nestedDepth = 0;
-                currentProps.clear();
-            } else if (inEvent || inTodo) {
-                ++nestedDepth;
-            }
-            continue;
-        }
-
-        if (upper.startsWith(u"END:"_s)) {
-            const QString component = upper.mid(4);
-            if (inEvent && component == u"VEVENT"_s && nestedDepth == 0) {
-                eventComponents.append(currentProps);
-                inEvent = false;
-                currentProps.clear();
-            } else if (inTodo && component == u"VTODO"_s && nestedDepth == 0) {
-                todoComponents.append(currentProps);
-                inTodo = false;
-                currentProps.clear();
-            } else if ((inEvent || inTodo) && nestedDepth > 0) {
-                --nestedDepth;
-            }
-            continue;
-        }
-
-        if ((inEvent || inTodo) && nestedDepth == 0) {
+            handleBeginComponent(state, upper.mid(6), collectEvents, collectTodos);
+        } else if (upper.startsWith(u"END:"_s)) {
+            handleEndComponent(state, upper.mid(4));
+        } else if ((state.inEvent || state.inTodo) && state.nestedDepth == 0) {
             const auto prop = parsePropertyLine(line);
             if (prop)
-                currentProps.append(*prop);
+                state.currentProps.append(*prop);
         }
     }
-    Q_UNUSED(todoComponents)
+    return state;
+}
 
-    QList<RawEvent> masters;
-    QHash<QString, RawEvent> overrides;
+void collectRawEvents(
+    const QList<QList<ICalProperty>>& eventComponents, QList<RawEvent>& masters, QHash<QString, RawEvent>& overrides) {
     for (const auto& props : eventComponents) {
         const auto raw = buildRawEvent(props);
         if (!raw)
@@ -862,9 +989,35 @@ QList<AgendaEvent> parseICalEvents(const QString& ics, const QDateTime& rangeSta
             masters.append(*raw);
         }
     }
+}
 
-    auto appendOccurrence = [&](const RawEvent& raw, const QDateTime& occurrenceStart, const QDateTime& occurrenceEnd,
-                                const QString& baseId, const QString& suffix, bool recurring) {
+AgendaEvent makeAgendaEvent(const RawEvent& raw, const QDateTime& occurrenceStart, const QDateTime& occurrenceEnd,
+    const QDate& endDate, const QDate& displayDate, const QString& baseId, const QString& suffix, bool recurring) {
+    AgendaEvent event;
+    event.uid = raw.uid;
+    event.id = baseId + suffix;
+    if (raw.allDay && (displayDate != occurrenceStart.date() || endDate > occurrenceStart.date()))
+        event.id += u"@"_s + displayDate.toString(u"yyyyMMdd"_s);
+    event.summary = raw.summary;
+    event.description = raw.description;
+    event.location = raw.location;
+    event.url = raw.url;
+    event.start = occurrenceStart;
+    event.end = occurrenceEnd;
+    event.allDay = raw.allDay;
+    event.recurring = recurring;
+    event.displayDate = displayDate;
+    event.endDate = endDate;
+    return event;
+}
+
+struct OccurrenceAppender {
+    QList<AgendaEvent>& events;
+    const QDateTime& rangeStart;
+    const QDateTime& rangeEnd;
+
+    void append(const RawEvent& raw, const QDateTime& occurrenceStart, const QDateTime& occurrenceEnd,
+        const QString& baseId, const QString& suffix, bool recurring) const {
         const QDate startDate = occurrenceStart.toLocalTime().date();
         QDate endDate = occurrenceEnd.toLocalTime().date();
         if (raw.allDay) {
@@ -875,40 +1028,30 @@ QList<AgendaEvent> parseICalEvents(const QString& ics, const QDateTime& rangeSta
             endDate = startDate;
         }
 
-        auto makeEvent = [&](const QDate& displayDate) {
-            AgendaEvent event;
-            event.uid = raw.uid;
-            event.id = baseId + suffix;
-            if (raw.allDay && displayDate != occurrenceStart.date())
-                event.id += u"@"_s + displayDate.toString(u"yyyyMMdd"_s);
-            else if (raw.allDay && endDate > occurrenceStart.date())
-                event.id += u"@"_s + displayDate.toString(u"yyyyMMdd"_s);
-            event.summary = raw.summary;
-            event.description = raw.description;
-            event.location = raw.location;
-            event.url = raw.url;
-            event.start = occurrenceStart;
-            event.end = occurrenceEnd;
-            event.allDay = raw.allDay;
-            event.recurring = recurring;
-            event.displayDate = displayDate;
-            event.endDate = endDate;
-            events.append(event);
-        };
-
         if (raw.allDay) {
-            const QDate firstDate = occurrenceStart.date();
-            const QDate lastDate = endDate;
-            for (QDate day = firstDate; day <= lastDate; day = day.addDays(1)) {
-                const QDateTime dayStart(day, QTime(0, 0), QTimeZone::systemTimeZone());
-                const QDateTime dayEnd(day.addDays(1), QTime(0, 0), QTimeZone::systemTimeZone());
-                if (dayEnd <= rangeStart || dayStart >= rangeEnd)
-                    continue;
-                makeEvent(day);
-            }
+            appendAllDay(raw, occurrenceStart, occurrenceEnd, endDate, baseId, suffix, recurring);
             return;
         }
+        appendTimed(raw, occurrenceStart, occurrenceEnd, startDate, endDate, baseId, suffix, recurring);
+    }
 
+    void appendAllDay(const RawEvent& raw, const QDateTime& occurrenceStart, const QDateTime& occurrenceEnd,
+        const QDate& endDate, const QString& baseId, const QString& suffix, bool recurring) const {
+        const QDate firstDate = occurrenceStart.date();
+        const QDate lastDate = endDate;
+        for (QDate day = firstDate; day <= lastDate; day = day.addDays(1)) {
+            const QDateTime dayStart(day, QTime(0, 0), QTimeZone::systemTimeZone());
+            const QDateTime dayEnd(day.addDays(1), QTime(0, 0), QTimeZone::systemTimeZone());
+            if (dayEnd <= rangeStart || dayStart >= rangeEnd)
+                continue;
+            events.append(
+                makeAgendaEvent(raw, occurrenceStart, occurrenceEnd, endDate, day, baseId, suffix, recurring));
+        }
+    }
+
+    void appendTimed(const RawEvent& raw, const QDateTime& occurrenceStart, const QDateTime& occurrenceEnd,
+        const QDate& startDate, const QDate& endDate, const QString& baseId, const QString& suffix,
+        bool recurring) const {
         const bool overlaps = occurrenceEnd <= occurrenceStart
                                   ? (occurrenceStart >= rangeStart && occurrenceStart < rangeEnd)
                                   : (occurrenceEnd > rangeStart && occurrenceStart < rangeEnd);
@@ -922,74 +1065,83 @@ QList<AgendaEvent> parseICalEvents(const QString& ics, const QDateTime& rangeSta
             displayDate = rangeStartDate;
         if (displayDate >= rangeEndDateExclusive)
             displayDate = rangeEndDateExclusive.addDays(-1);
-        makeEvent(displayDate);
-    };
+        events.append(
+            makeAgendaEvent(raw, occurrenceStart, occurrenceEnd, endDate, displayDate, baseId, suffix, recurring));
+    }
+};
 
-    for (const RawEvent& master : masters) {
-        if (master.cancelled)
-            continue;
+QString masterEventUid(const RawEvent& raw) {
+    if (!raw.uid.isEmpty())
+        return raw.uid;
+    return u"evt-"_s + QString::number(qHash(raw.summary + u"|"_s + raw.start.toString(Qt::ISODate)), 16);
+}
 
-        const QString uid =
-            master.uid.isEmpty()
-                ? u"evt-"_s + QString::number(qHash(master.summary + u"|"_s + master.start.toString(Qt::ISODate)), 16)
-                : master.uid;
+QString overrideEventUid(const RawEvent& raw) {
+    if (!raw.uid.isEmpty())
+        return raw.uid;
+    return u"evt-"_s + QString::number(qHash(raw.summary + raw.start.toString(Qt::ISODate)), 16);
+}
 
-        if (master.rruleText.isEmpty()) {
-            appendOccurrence(master, master.start, master.end, uid, {}, false);
-            continue;
-        }
+bool handleRecurrenceCandidate(const RawEvent& master, const QHash<QString, RawEvent>& overrides,
+    const OccurrenceAppender& appender, const QString& uid, bool allDay, int allDayDuration, qint64 timedDurationMs,
+    const QDateTime& rangeEnd, const QDateTime& candidate) {
+    if (candidate >= rangeEnd)
+        return false;
+    const qint64 candidateEpoch = candidate.toUTC().toMSecsSinceEpoch();
+    const QString overrideKey = master.uid + u"|"_s + QString::number(candidateEpoch);
+    if (master.exdates.contains(candidateEpoch))
+        return true;
+    if (!master.uid.isEmpty() && overrides.contains(overrideKey))
+        return true;
 
-        const RRule rule = parseRRule(master.rruleText);
-        if (rule.freq.isEmpty()) {
-            appendOccurrence(master, master.start, master.end, uid, {}, false);
-            continue;
-        }
+    const QDateTime occurrenceEnd =
+        allDay ? QDateTime(candidate.date().addDays(allDayDuration), QTime(0, 0), QTimeZone::systemTimeZone())
+               : candidate.addMSecs(timedDurationMs);
+    appender.append(
+        master, candidate, occurrenceEnd, uid, u"#"_s + QString::number(candidate.toUTC().toSecsSinceEpoch()), true);
+    return true;
+}
 
-        const bool allDay = master.allDay;
-        const int allDayDuration =
-            allDay ? static_cast<int>(qMax<qsizetype>(1, master.start.date().daysTo(master.end.date()))) : 0;
-        const qint64 timedDurationMs = qMax<qint64>(0, master.start.msecsTo(master.end));
-        const int lookbackDays =
-            allDay ? allDayDuration : static_cast<int>((timedDurationMs + 24 * 3600 * 1000 - 1) / (24 * 3600 * 1000));
-
-        expandRule(master.start, rule, rangeStart, rangeEnd, lookbackDays, [&](const QDateTime& candidate) -> bool {
-            if (candidate >= rangeEnd)
-                return false;
-
-            const QString overrideKey = master.uid + u"|"_s + QString::number(candidate.toUTC().toMSecsSinceEpoch());
-            if (master.exdates.contains(candidate.toUTC().toMSecsSinceEpoch()))
-                return true;
-            if (!master.uid.isEmpty() && overrides.contains(overrideKey))
-                return true;
-
-            QDateTime occurrenceEnd;
-            if (allDay) {
-                const QDate candidateDate = candidate.date();
-                occurrenceEnd =
-                    QDateTime(candidateDate.addDays(allDayDuration), QTime(0, 0), QTimeZone::systemTimeZone());
-            } else {
-                occurrenceEnd = candidate.addMSecs(timedDurationMs);
-            }
-
-            appendOccurrence(master, candidate, occurrenceEnd, uid,
-                u"#"_s + QString::number(candidate.toUTC().toSecsSinceEpoch()), true);
-            return true;
-        });
+void expandMasterEvent(const RawEvent& master, const OccurrenceAppender& appender,
+    const QHash<QString, RawEvent>& overrides, const QDateTime& rangeStart, const QDateTime& rangeEnd) {
+    if (master.cancelled)
+        return;
+    const QString uid = masterEventUid(master);
+    if (master.rruleText.isEmpty()) {
+        appender.append(master, master.start, master.end, uid, {}, false);
+        return;
+    }
+    const RRule rule = parseRRule(master.rruleText);
+    if (rule.freq.isEmpty()) {
+        appender.append(master, master.start, master.end, uid, {}, false);
+        return;
     }
 
+    const bool allDay = master.allDay;
+    const int allDayDuration =
+        allDay ? static_cast<int>(qMax<qsizetype>(1, master.start.date().daysTo(master.end.date()))) : 0;
+    const qint64 timedDurationMs = qMax<qint64>(0, master.start.msecsTo(master.end));
+    const int lookbackDays =
+        allDay ? allDayDuration : static_cast<int>((timedDurationMs + k_msPerDay - 1) / k_msPerDay);
+
+    expandRule(master.start, rule, rangeStart, rangeEnd, lookbackDays, [&](const QDateTime& candidate) {
+        return handleRecurrenceCandidate(
+            master, overrides, appender, uid, allDay, allDayDuration, timedDurationMs, rangeEnd, candidate);
+    });
+}
+
+void appendOverrideEvents(const QHash<QString, RawEvent>& overrides, const OccurrenceAppender& appender) {
     for (const RawEvent& overrideEvent : std::as_const(overrides)) {
         if (overrideEvent.cancelled)
             continue;
-        const QString uid =
-            overrideEvent.uid.isEmpty()
-                ? u"evt-"_s +
-                      QString::number(qHash(overrideEvent.summary + overrideEvent.start.toString(Qt::ISODate)), 16)
-                : overrideEvent.uid;
-        appendOccurrence(overrideEvent, overrideEvent.start, overrideEvent.end, uid,
+        const QString uid = overrideEventUid(overrideEvent);
+        appender.append(overrideEvent, overrideEvent.start, overrideEvent.end, uid,
             u"#"_s + QString::number(overrideEvent.recurrenceIdEpoch), false);
     }
+}
 
-    std::sort(events.begin(), events.end(), [](const AgendaEvent& a, const AgendaEvent& b) {
+void sortAgendaEvents(QList<AgendaEvent>& events) {
+    std::ranges::sort(events, [](const AgendaEvent& a, const AgendaEvent& b) {
         if (a.displayDate != b.displayDate)
             return a.displayDate < b.displayDate;
         if (a.allDay != b.allDay)
@@ -998,7 +1150,154 @@ QList<AgendaEvent> parseICalEvents(const QString& ics, const QDateTime& rangeSta
             return a.start < b.start;
         return a.summary < b.summary;
     });
+}
 
+QString foldedLineAt(const QStringList& lines, qsizetype& index) {
+    QString line = lines.at(index);
+    while (index + 1 < lines.size()) {
+        const QString& next = lines.at(index + 1);
+        if (next.isEmpty() || (next.at(0) != u' ' && next.at(0) != u'\t'))
+            break;
+        line += next.mid(1);
+        ++index;
+    }
+    return line;
+}
+
+QString readVTodoUid(const QStringList& lines, qsizetype& index) {
+    const auto prop = parsePropertyLine(foldedLineAt(lines, index));
+    if (prop && prop->name == u"UID"_s)
+        return unescapeText(prop->value).trimmed();
+    return {};
+}
+
+void findVTodoCandidate(
+    const QStringList& lines, qsizetype beginIndex, qsizetype& candidateEnd, QString& candidateUid) {
+    candidateEnd = -1;
+    candidateUid.clear();
+    for (qsizetype j = beginIndex + 1; j < lines.size(); ++j) {
+        const QString lineUpper = lines.at(j).trimmed().toUpper();
+        if (lineUpper == u"END:VTODO"_s) {
+            candidateEnd = j;
+            return;
+        }
+        if (candidateUid.isEmpty())
+            candidateUid = readVTodoUid(lines, j);
+    }
+}
+
+struct VTodoSpan {
+    int begin = -1;
+    int end = -1;
+};
+
+VTodoSpan findTargetVTodoSpan(const QStringList& lines, const QString& uid) {
+    for (qsizetype i = 0; i < lines.size(); ++i) {
+        const QString upper = lines.at(i).trimmed().toUpper();
+        if (upper != u"BEGIN:VTODO"_s)
+            continue;
+
+        qsizetype candidateEnd = -1;
+        QString candidateUid;
+        findVTodoCandidate(lines, i, candidateEnd, candidateUid);
+        if (candidateEnd < 0)
+            break;
+        if (uid.isEmpty() || candidateUid == uid)
+            return { .begin = static_cast<int>(i), .end = static_cast<int>(candidateEnd) };
+        i = candidateEnd;
+    }
+    return {};
+}
+
+bool isFoldedContinuation(const QString& line) {
+    return !line.isEmpty() && (line.at(0) == u' ' || line.at(0) == u'\t');
+}
+
+bool startsWithProperty(const QString& upper, const QString& name) {
+    return upper.startsWith(name + u":"_s) || upper.startsWith(name + u";"_s);
+}
+
+bool isVTodoCompletionProperty(const QString& upper) {
+    return startsWithProperty(upper, u"STATUS"_s) || startsWithProperty(upper, u"COMPLETED"_s) ||
+           startsWithProperty(upper, u"PERCENT-COMPLETE"_s) || startsWithProperty(upper, u"DTSTAMP"_s);
+}
+
+class VTodoRewriter {
+public:
+    VTodoRewriter(const QStringList& lines, int beginIndex, int endIndex, const QString& stamp)
+        : m_lines(lines)
+        , m_beginIndex(beginIndex)
+        , m_endIndex(endIndex)
+        , m_stamp(stamp) {}
+
+    QStringList run() {
+        QStringList result;
+        result.reserve(m_lines.size() + 4);
+        for (int i = 0; i < m_lines.size(); ++i)
+            appendLine(result, i);
+        return result;
+    }
+
+private:
+    bool shouldSkipLine(int index) {
+        if (index <= m_beginIndex || index >= m_endIndex) {
+            m_skipFolded = false;
+            return false;
+        }
+        const QString& line = m_lines.at(index);
+        if (m_skipFolded) {
+            if (isFoldedContinuation(line))
+                return true;
+            m_skipFolded = false;
+        }
+        if (isVTodoCompletionProperty(line.trimmed().toUpper())) {
+            m_skipFolded = true;
+            return true;
+        }
+        return false;
+    }
+
+    void appendLine(QStringList& result, int index) {
+        if (shouldSkipLine(index))
+            return;
+        if (index == m_endIndex) {
+            result.append(u"STATUS:COMPLETED"_s);
+            result.append(u"COMPLETED:"_s + m_stamp);
+            result.append(u"PERCENT-COMPLETE:100"_s);
+            result.append(u"DTSTAMP:"_s + m_stamp);
+        }
+        result.append(m_lines.at(index));
+    }
+
+    const QStringList& m_lines;
+    const int m_beginIndex;
+    const int m_endIndex;
+    const QString& m_stamp;
+    bool m_skipFolded = false;
+};
+
+} // namespace
+
+QString formatICalUtc(const QDateTime& dateTime) {
+    return dateTime.toUTC().toString(u"yyyyMMddTHHmmssZ"_s);
+}
+
+QList<AgendaEvent> parseICalEvents(const QString& ics, const QDateTime& rangeStart, const QDateTime& rangeEnd) {
+    QList<AgendaEvent> events;
+    if (ics.trimmed().isEmpty() || !rangeStart.isValid() || !rangeEnd.isValid() || rangeStart >= rangeEnd)
+        return events;
+
+    const ICalParseState state = parseICalComponents(ics, true, false);
+    QList<RawEvent> masters;
+    QHash<QString, RawEvent> overrides;
+    collectRawEvents(state.eventComponents, masters, overrides);
+
+    const OccurrenceAppender appender{ .events = events, .rangeStart = rangeStart, .rangeEnd = rangeEnd };
+    for (const RawEvent& master : std::as_const(masters))
+        expandMasterEvent(master, appender, overrides, rangeStart, rangeEnd);
+    appendOverrideEvents(overrides, appender);
+
+    sortAgendaEvents(events);
     return events;
 }
 
@@ -1006,44 +1305,8 @@ QList<AgendaTask> parseICalTasks(const QString& ics) {
     if (ics.trimmed().isEmpty())
         return {};
 
-    QList<QList<ICalProperty>> todoComponents;
-    const auto lines = unfoldLines(ics);
-    bool inTodo = false;
-    int nestedDepth = 0;
-    QList<ICalProperty> currentProps;
-
-    for (const QString& line : lines) {
-        const QString upper = line.trimmed().toUpper();
-        if (upper.startsWith(u"BEGIN:"_s)) {
-            const QString component = upper.mid(6);
-            if (!inTodo && component == u"VTODO"_s) {
-                inTodo = true;
-                nestedDepth = 0;
-                currentProps.clear();
-            } else if (inTodo) {
-                ++nestedDepth;
-            }
-            continue;
-        }
-        if (upper.startsWith(u"END:"_s)) {
-            const QString component = upper.mid(4);
-            if (inTodo && component == u"VTODO"_s && nestedDepth == 0) {
-                todoComponents.append(currentProps);
-                inTodo = false;
-                currentProps.clear();
-            } else if (inTodo && nestedDepth > 0) {
-                --nestedDepth;
-            }
-            continue;
-        }
-        if (inTodo && nestedDepth == 0) {
-            const auto prop = parsePropertyLine(line);
-            if (prop)
-                currentProps.append(*prop);
-        }
-    }
-
-    return parseVTodosFromProps(todoComponents);
+    const ICalParseState state = parseICalComponents(ics, false, true);
+    return parseVTodosFromProps(state.todoComponents);
 }
 
 QString markVTodoCompleted(const QString& rawIcs, const QDateTime& nowUtc, const QString& uid) {
@@ -1063,83 +1326,13 @@ QString markVTodoCompleted(const QString& rawIcs, const QDateTime& nowUtc, const
         lines.removeLast();
     }
 
-    int beginIndex = -1;
-    int endIndex = -1;
-    for (int i = 0; i < lines.size(); ++i) {
-        const QString upper = lines.at(i).trimmed().toUpper();
-        if (upper != u"BEGIN:VTODO"_s)
-            continue;
-
-        int candidateEnd = -1;
-        QString candidateUid;
-        for (int j = i + 1; j < lines.size(); ++j) {
-            const QString lineUpper = lines.at(j).trimmed().toUpper();
-            if (lineUpper == u"END:VTODO"_s) {
-                candidateEnd = j;
-                break;
-            }
-            if (candidateUid.isEmpty()) {
-                QString line = lines.at(j);
-                while (j + 1 < lines.size()) {
-                    const QString& next = lines.at(j + 1);
-                    if (next.isEmpty() || (next.at(0) != u' ' && next.at(0) != u'\t'))
-                        break;
-                    line += next.mid(1);
-                    ++j;
-                }
-                const auto prop = parsePropertyLine(line);
-                if (prop && prop->name == u"UID"_s)
-                    candidateUid = unescapeText(prop->value).trimmed();
-            }
-        }
-        if (candidateEnd < 0)
-            break;
-
-        if (uid.isEmpty() || candidateUid == uid) {
-            beginIndex = i;
-            endIndex = candidateEnd;
-            break;
-        }
-        i = candidateEnd;
-    }
-
-    if (beginIndex < 0 || endIndex < 0)
+    const VTodoSpan span = findTargetVTodoSpan(lines, uid);
+    if (span.begin < 0 || span.end < 0)
         return rawIcs;
 
     const QString stamp = formatICalUtc(nowUtc);
-    QStringList result;
-    result.reserve(lines.size() + 4);
-    bool skipFolded = false;
-    for (int i = 0; i < lines.size(); ++i) {
-        if (i > beginIndex && i < endIndex) {
-            const QString& line = lines.at(i);
-            const bool continuation = !line.isEmpty() && (line.at(0) == u' ' || line.at(0) == u'\t');
-            if (skipFolded) {
-                if (continuation)
-                    continue;
-                skipFolded = false;
-            }
-            const QString upper = line.trimmed().toUpper();
-            if (upper.startsWith(u"STATUS:"_s) || upper.startsWith(u"STATUS;"_s) || upper.startsWith(u"COMPLETED:"_s) ||
-                upper.startsWith(u"COMPLETED;"_s) || upper.startsWith(u"PERCENT-COMPLETE:"_s) ||
-                upper.startsWith(u"PERCENT-COMPLETE;"_s) || upper.startsWith(u"DTSTAMP:"_s) ||
-                upper.startsWith(u"DTSTAMP;"_s)) {
-                skipFolded = true;
-                continue;
-            }
-        } else {
-            skipFolded = false;
-        }
-        if (i == endIndex) {
-            result.append(u"STATUS:COMPLETED"_s);
-            result.append(u"COMPLETED:"_s + stamp);
-            result.append(u"PERCENT-COMPLETE:100"_s);
-            result.append(u"DTSTAMP:"_s + stamp);
-        }
-        result.append(lines.at(i));
-    }
-
-    QString output = result.join(lineEnding);
+    VTodoRewriter rewriter(lines, span.begin, span.end, stamp);
+    QString output = rewriter.run().join(lineEnding);
     if (trailingNewline)
         output += lineEnding;
     return output;

@@ -16,8 +16,8 @@ QDate parseIsoDate(const QString& text) {
 }
 
 bool isValidHexColor(const QString& color) {
-    static const QRegularExpression re(u"^#[0-9a-fA-F]{6}$"_s);
-    return re.match(color.trimmed()).hasMatch();
+    static const QRegularExpression k_re(u"^#[0-9a-fA-F]{6}$"_s);
+    return k_re.match(color.trimmed()).hasMatch();
 }
 
 QVariantMap eventToMap(const AgendaEvent& event) {

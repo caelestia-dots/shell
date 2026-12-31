@@ -45,12 +45,12 @@ private:
 
     [[nodiscard]] bool useKeyring() const;
     [[nodiscard]] bool keyringLookup(const QString& key, QString* value, bool* found) const;
-    bool keyringStore(const QString& key, const QString& value) const;
-    bool keyringClear(const QString& key) const;
+    [[nodiscard]] bool keyringStore(const QString& key, const QString& value) const;
+    [[nodiscard]] bool keyringClear(const QString& key) const;
 
-    [[nodiscard]] QString fileGet(const QString& key, bool* found, bool* ok = nullptr) const;
-    bool fileSet(const QString& key, const QString& value);
-    bool fileRemove(const QString& key);
+    [[nodiscard]] static QString fileGet(const QString& key, bool* found, bool* ok = nullptr);
+    static bool fileSet(const QString& key, const QString& value);
+    static bool fileRemove(const QString& key);
 
     [[nodiscard]] QString lookup(
         const QString& key, quint64 expectedRevision, bool* found, bool* updatedOut = nullptr) const;
