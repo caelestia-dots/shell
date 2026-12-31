@@ -12,8 +12,6 @@ import qs.components.controls
 CustomMouseArea {
     id: root
 
-    signal dateSelected(date selectedDate)
-
     property date currentDate: new Date()
     property bool interactive: true
 
@@ -23,6 +21,8 @@ CustomMouseArea {
         const now = new Date();
         return currMonth === now.getMonth() && currYear === now.getFullYear();
     }
+
+    signal dateSelected(date selectedDate)
 
     function goToToday(): void {
         currentDate = new Date();
