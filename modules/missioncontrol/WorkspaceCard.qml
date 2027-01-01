@@ -29,17 +29,19 @@ Column {
     // One driver for the whole exit: fade, shrink and layout-width collapse
     // all read exitT, so neighbours ease shut 1:1 with the fade (the Row
     // repositions them continuously as this width shrinks)
-    width: area.width * (1 - exitT)
+    width: area.width * Math.max(0, 1 - exitT)
     scale: 1 - 0.15 * exitT
     transformOrigin: Item.TopLeft
-    opacity: (1 - exitT) * (isReorderSource ? 0.35 : 1)
+    opacity: Math.max(0, 1 - exitT) * (isReorderSource ? 0.35 : 1)
 
     Component.onCompleted: root.strip.registerCard(root)
     Component.onDestruction: root.strip.unregisterCard(root)
 
+    // DefaultEffects (non-overshoot curve): a spatial curve would push
+    // exitT past 1 mid-flight, slamming width/opacity into their clamps
     Behavior on exitT {
         Anim {
-            duration: Math.max(100, Math.min(120, Tokens.anim.durations.small))
+            type: Anim.DefaultEffects
         }
     }
 

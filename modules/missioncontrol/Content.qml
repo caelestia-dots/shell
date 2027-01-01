@@ -155,6 +155,7 @@ Item {
     function _purgeExiting(): void {
         root.exitingWorkspaces = [];
         root.displayWorkspaces = (root.ownGroup?.workspaces ?? []).map(String);
+        Qt.callLater(root.followActive);
     }
 
     function cardItemFor(ws: string): var {
@@ -193,7 +194,7 @@ Item {
     }
 
     function followActive(): void {
-        if (!activeCard || viewWrap.dragging || MissionDrag.dragActive || WorkspaceReorder.dragWsFrom !== "")
+        if (!activeCard || viewWrap.dragging || MissionDrag.dragActive || WorkspaceReorder.dragWsFrom !== "" || root.exitingWorkspaces.length > 0)
             return;
 
         const end = Math.max(0, viewWrap.contentWidth - viewWrap.width);
@@ -296,11 +297,11 @@ Item {
         MissionDrag.unregisterHitTester("card", screen.name);
     }
 
-    // Outlasts the card's exitT Behavior (capped at 120ms)
+    // Outlasts the card's exitT Behavior (DefaultEffects, 200ms)
     Timer {
         id: exitTimer
 
-        interval: 140
+        interval: 230
         onTriggered: root._purgeExiting()
     }
 
