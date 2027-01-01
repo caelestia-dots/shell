@@ -19,3 +19,6 @@ jobs:
       contents: write # Needed to create releases and update stable
     with:
       package: shell
+      publish-aur: true
+    secrets:
+      AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
