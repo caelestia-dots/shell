@@ -71,9 +71,11 @@ For home-manager, you can also use Caelestia's Home Manager module (explained in
 Dependencies:
 
 - [`caelestia-cli`](https://github.com/caelestia-dots/cli)
+- [`caelestia-lib`](https://github.com/caelestia-dots/lib)
 - [`quickshell-git`](https://git.outfoxxed.me/quickshell/quickshell) - this has to be the git version, not the latest tagged version
-- `glibc`
-- `gcc-libs`
+- [`glibc`](https://www.gnu.org/software/libc)
+- [`libgcc`](https://gcc.gnu.org)
+- [`libstdc++`](https://gcc.gnu.org) 
 - [`ddcutil`](https://github.com/rockowitz/ddcutil)
 - [`brightnessctl`](https://github.com/Hummer12007/brightnessctl)
 - [`libcava`](https://github.com/LukashonakV/cava)
@@ -91,52 +93,57 @@ Dependencies:
 - `qt6-imageformats`
 - `qt6-multimedia`
 - [`qt6-m3shapes-git`](https://github.com/soramanew/m3shapes)
-- [`swappy`](https://github.com/jtheoof/swappy)
 - [`fish`](https://github.com/fish-shell/fish-shell)
 - [`bash`](https://www.gnu.org/software/bash)
 
 Build dependencies:
 
+- [`clang`](https://clang.llvm.org) (or another C++20-compatible compiler)
 - [`cmake`](https://gitlab.kitware.com/cmake/cmake)
+- [`git`](https://git-scm.com)
 - [`ninja`](https://github.com/ninja-build/ninja)
+- [`pkg-config`](https://wiki.freedesktop.org/Software/pkg-config) (`pkgconf` on Arch Linux)
 - `qt6-shadertools`
 
 > [!IMPORTANT]
-> The commands below (and in the "Updating" section) assume `$XDG_CONFIG_HOME` is set.
-> If it is unset, substitute it with the path to your config folder (typically `~/.config`).
+> If you set `$XDG_CONFIG_HOME` to a custom config directory, replace `~/.config` with
+> `"$XDG_CONFIG_HOME"` in the commands below.
 
-To install the shell manually, install all dependencies and clone this repo to `$XDG_CONFIG_HOME/quickshell/caelestia`.
-Then build and install using CMake.
+After installing the dependencies, clone the repo into Quickshell's config directory.
+Quickshell loads the shell directly from the checkout and automatically reloads it when
+you edit the QML files. Only the QML plugin needs to be built and installed system-wide.
 
 ```sh
-cd $XDG_CONFIG_HOME/quickshell
-git clone https://github.com/caelestia-dots/shell.git caelestia
+git clone https://github.com/caelestia-dots/shell.git ~/.config/quickshell/caelestia
 
-cd caelestia
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/
+cd ~/.config/quickshell/caelestia
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/ -DENABLE_MODULES=plugin
 cmake --build build
 sudo cmake --install build
 ```
 
 > [!TIP]
-> You can customise the installation location via the CMake flags `INSTALL_LIBDIR`, `INSTALL_QMLDIR`, and
-> `INSTALL_QSCONFDIR` for the libraries (e.g. the version helper), QML plugin, and Quickshell config directories
-> respectively. If you set the `INSTALL_LIBDIR` flag, the `CAELESTIA_LIB_DIR` variable must also be set to
-> the same directory in your system's environment.
->
-> For example, installing to `~/.config/quickshell/caelestia` for easy local changes:
+> To install the shell for all users instead, clone the repo outside Quickshell's config
+> directory and omit `-DENABLE_MODULES=plugin`. CMake installs both the plugin and the
+> shell by default. The installed shell has automatic reloading disabled.
 >
 > ```sh
-> mkdir -p ~/.config/quickshell/caelestia
-> cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/ -DINSTALL_QSCONFDIR="$HOME/.config/quickshell/caelestia"
+> git clone https://github.com/caelestia-dots/shell.git ~/src/caelestia-shell
+> cd ~/src/caelestia-shell
+>
+> cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/
 > cmake --build build
 > sudo cmake --install build
-> sudo chown -R $USER ~/.config/quickshell/caelestia
 > ```
+>
+> With this prefix, the shell is installed to `/etc/xdg/quickshell/caelestia`.
+> You can customise the shell destination with `-DINSTALL_QSCONFDIR=...` and the QML
+> plugin destination with `-DINSTALL_QMLDIR=...`. Keep the shell destination separate
+> from the checkout to avoid overwriting `shell.qml`.
 
 ## Usage
 
-You can start the shell by running `caelestia shell -d` (preferred) or `qs -c caelestia -n -d`.
+You can start the shell by running `caelestia shell start -d` (preferred) or `qs -c caelestia -n -d`.
 You may omit `-d` from the command to keep the shell attached to the current terminal if necessary,
 though you likely want it to be detached (so it doesn't close when the terminal is closed).
 
@@ -145,18 +152,18 @@ via a `hl.on("hyprland.start", ...)` function in the Hyprland config.
 
 ### Shortcuts/IPC
 
-All keybinds are accessible via Hyprland [global shortcuts](https://wiki.hypr.land/Configuring/Basics/Binds/#dbus-global-shortcuts).
+All keybinds are accessible via Hyprland [global shortcuts](https://wiki.hypr.land/configuring/core/binds/globals/#d-bus-global-shortcuts).
 If using the [Caelestia dotfiles][dots-repo], the keybinds are already configured for you.
 Otherwise, the [`keybinds.lua`](https://github.com/caelestia-dots/caelestia/blob/main/hypr/hyprland/keybinds.lua#L63-L67) file
 contains an example of how to use global shortcuts.
 
-All IPC commands can be accessed via `caelestia shell ...`, for example:
+All IPC commands can be accessed via `caelestia shell ipc ...`. For example, to get the active track title:
 
 ```sh
-caelestia shell mpris getActive trackTitle
+caelestia shell ipc mpris getActive trackTitle
 ```
 
-You can view the list of available IPC commands by running `caelestia shell -s`.
+You can view the list of available IPC commands by running `caelestia shell ipc show`.
 
 ### PFP/Wallpapers
 
@@ -164,11 +171,13 @@ The profile picture for the dashboard is read from the file `~/.face`. You can s
 or by manually copying or symlinking your image to the path.
 
 The wallpapers for the wallpaper switcher are read from `~/Pictures/Wallpapers`
-by default. To change it, modify `paths.wallpaperDir` in `~/.config/caelestia/shell.json`.
+by default. To change it, modify `paths.wallpapersDir` in `~/.config/caelestia/config.json`.
+The dynamic scheme's light/dark mode and flavour follow the wallpaper unless
+`scheme.smart.mode` or `scheme.smart.flavour` is set to `false` in the same file.
 
 To set the wallpaper, you can type `>wallpaper` in the launcher to open the wallpaper switcher.
-Alternatively, you can also use `caelestia wallpaper -f <path_to_wallpaper>` to set the wallpaper directly.
-Use `caelestia wallpaper -h` for more info about this command.
+Alternatively, you can use `caelestia wallpaper set <path_to_wallpaper>` to set the wallpaper directly.
+Use `caelestia wallpaper set -h` for more info about this command.
 
 ## Updating
 
@@ -180,15 +189,18 @@ Otherwise, if you installed the shell on its own, update your system using your 
 
 ### Manual install
 
-If you installed the shell manually by cloning the repo, you can update by pulling the changes from git
-in the local checkout.
-
-For example, if you installed to `$XDG_CONFIG_HOME/quickshell/caelestia`:
+From your local checkout (`~/.config/quickshell/caelestia` or `~/src/caelestia-shell` in the examples above),
+pull the latest changes and reuse your existing build directory to keep the same installation options.
 
 ```sh
-cd $XDG_CONFIG_HOME/quickshell/caelestia
 git pull
+cmake -S . -B build
+cmake --build build
+sudo cmake --install build
 ```
+
+If you run the shell directly from the checkout and only the shell configuration changed,
+`git pull` is enough. Restart the shell after updating the plugin or the system-wide installation.
 
 ## Configuring
 
@@ -235,8 +247,8 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
 > - `lock`: `enabled`, `enableFaceAuth`, `enableFprint`, `faceAuthProvider`, `maxFaceAuthTries`, `maxFprintTries`, `triggerFaceAuthOnWake`
 > - `nexus`: `networkRescanInterval`
 > - `notifs`: `actionOnClick`, `defaultExpireTimeout`, `expire`, `fullscreen`, `fullscreenExpireTimeout`
-> - `paths`: `lyricsDir`, `wallpaperDir`
-> - `services`: `audioIncrement`, `brightnessIncrement`, `clockFormat`, `dataUnits`, `defaultPlayer`, `gpuType`, `lyricsBackend`, `maxVolume`, `playerAliases`, `sensorUnits`, `smartScheme`, `visualiserBars`, `weatherLocation`, `weatherUnits`
+> - `paths`: `lyricsDir`
+> - `services`: `audioIncrement`, `brightnessIncrement`, `clockFormat`, `dataUnits`, `defaultPlayer`, `gpuType`, `lyricsBackend`, `maxVolume`, `playerAliases`, `sensorUnits`, `visualiserBars`, `weatherLocation`, `weatherUnits`
 > - `utilities`: `gameMode.*`, `toasts.*`, `vpn.*`
 >
 > </details>
@@ -691,7 +703,6 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
             "apps": false,
             "actions": false,
             "schemes": false,
-            "variants": false,
             "wallpapers": false
         },
         "actions": [
@@ -720,18 +731,10 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
                 "dangerous": false
             },
             {
-                "name": "Variant",
-                "icon": "colors",
-                "description": "Change the current scheme variant",
-                "command": ["autocomplete", "variant"],
-                "enabled": true,
-                "dangerous": false
-            },
-            {
                 "name": "Random",
                 "icon": "casino",
                 "description": "Switch to a random wallpaper",
-                "command": ["caelestia", "wallpaper", "-r"],
+                "command": ["ipc", "wallpaper", "random"],
                 "enabled": true,
                 "dangerous": false
             },
@@ -795,7 +798,7 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
                 "name": "Settings",
                 "icon": "settings",
                 "description": "Configure the shell",
-                "command": ["caelestia", "shell", "nexus", "open"],
+                "command": ["ipc", "nexus", "open"],
                 "enabled": true,
                 "dangerous": false
             }
@@ -825,6 +828,7 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
         "defaultExpireTimeout": 5000,
         "fullscreenExpireTimeout": 2000,
         "clearThreshold": 0.3,
+        "clearVelocity": 1000,
         "expandThreshold": 20,
         "actionOnClick": false,
         "groupPreviewNum": 3,
@@ -848,7 +852,6 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
         "audioIncrement": 0.1,
         "brightnessIncrement": 0.1,
         "maxVolume": 1.0,
-        "smartScheme": true,
         "defaultPlayer": "Spotify",
         "playerAliases": [
             { "from": "com.github.th_ch.youtube_music", "to": "YT Music" }
@@ -952,7 +955,6 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
         }
     },
     "paths": {
-        "wallpaperDir": "~/Pictures/Wallpapers",
         "lyricsDir": "~/Music/lyrics/",
         "sessionGif": "root:/assets/kurukuru.gif",
         "mediaGif": "root:/assets/bongocat.gif",
@@ -1001,7 +1003,6 @@ programs.caelestia = {
       { id = "bluetooth"; enabled = true; }
       { id = "battery"; enabled = false; }
     ];
-    paths.wallpaperDir = "~/Images";
   };
   cli = {
     enable = true; # Also add caelestia-cli to path
@@ -1037,17 +1038,18 @@ If there is no corresponding option, make a [feature request](https://github.com
 
 ### How do I make my colour scheme change to match my wallpaper?
 
-Set a wallpaper via `>wallpaper` in the launcher or `caelestia wallpaper`, and set the scheme to the dynamic scheme via
+Set a wallpaper via `>wallpaper` in the launcher or `caelestia wallpaper set`, and set the scheme to the dynamic scheme via
 `>scheme` in the launcher or `caelestia scheme set`, e.g.:
 
 ```sh
-caelestia wallpaper -f <path_to_wallpaper>
+caelestia wallpaper set <path_to_wallpaper>
 caelestia scheme set -n dynamic
 ```
 
 ### My wallpapers aren't showing up in the launcher!
 
-The launcher pulls wallpapers from `~/Pictures/Wallpapers` by default. You can change this in the config. Additionally,
+The launcher pulls wallpapers from `~/Pictures/Wallpapers` by default. You can change this via `paths.wallpapersDir` in
+`~/.config/caelestia/config.json`. Additionally,
 the launcher only shows an odd number of wallpapers at one time. If you only have 2 wallpapers, consider getting more
 (or just putting one).
 

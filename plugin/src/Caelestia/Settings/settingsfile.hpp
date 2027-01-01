@@ -1,9 +1,10 @@
 #pragma once
 
-#include <qfilesystemwatcher.h>
 #include <qjsonvalue.h>
 #include <qobject.h>
 #include <qtimer.h>
+
+#include <caelestia/utils/filewatcher.hpp>
 
 namespace caelestia::shell::settings {
 
@@ -33,17 +34,13 @@ signals:
 
 private:
     QString m_path;
-    QFileSystemWatcher* m_watcher; // Null when not watching
+    utils::FileWatcher* m_watcher; // Null when not watching
     QTimer* m_saveDebounce;
     QTimer* m_loadDebounce; // Null when not watching
     int m_loadRetries;
     std::optional<QJsonValue> m_lastData;
     std::optional<QJsonValue> m_pendingWrite;
 
-    void onFileChanged();
-    void onDirChanged();
-
-    void initWatcher();
     void scheduleLoad();
     void onLoadDebounced();
     void save();

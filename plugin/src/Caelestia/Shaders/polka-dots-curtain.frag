@@ -12,21 +12,11 @@ layout(std140, binding = 0) uniform buf {
 layout(binding = 1) uniform sampler2D from;
 layout(binding = 2) uniform sampler2D to;
 
-const float SQRT_2 = 1.414213562373;
 const float dots = 20.0;
-const vec2 center = vec2(0, 0);
-
-vec4 transition(vec2 uv) {
-  if (progress >= 1.0) return texture(to, uv);
-  bool nextImage = distance(fract(uv * dots), vec2(0.5, 0.5)) < ( progress / distance(uv, center));
-  return nextImage ? texture(to, uv) : texture(from, uv);
-}
-
-void transitionMain() {
-    fragColor = transition(qt_TexCoord0);
-}
 
 void main() {
-    transitionMain();
-    fragColor *= qt_Opacity;
+    vec2 uv = qt_TexCoord0;
+    bool nextImage = progress >= 1.0
+        || distance(fract(uv * dots), vec2(0.5)) < progress / distance(uv, vec2(0.0));
+    fragColor = (nextImage ? texture(to, uv) : texture(from, uv)) * qt_Opacity;
 }
