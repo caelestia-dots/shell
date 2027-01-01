@@ -15,6 +15,8 @@ Column {
     required property var strip // The Content that owns this card
     property bool exiting
     property real exitT: exiting ? 1 : 0
+    property real enterT: 1
+    property bool enterReady: false
 
     readonly property bool isOccupied: WorkspaceGroups.isWorkspaceOccupied(modelData)
     readonly property bool isActive: modelData === root.strip.activeWs
@@ -24,22 +26,43 @@ Column {
     readonly property real areaWidth: area.width
     readonly property real areaHeight: area.height
     readonly property Item blurredBackdrop: null
+    // Shared enter/exit progress: layout width, opacity and scale all read
+    // this, so neighbours and centering shift 1:1 with fade in/out (the Row
+    // repositions them continuously as this width grows/shrinks)
+    readonly property real growT: enterT * Math.max(0, 1 - exitT)
 
     spacing: Tokens.spacing.extraSmall
-    // One driver for the whole exit: fade, shrink and layout-width collapse
-    // all read exitT, so neighbours ease shut 1:1 with the fade (the Row
-    // repositions them continuously as this width shrinks)
-    width: area.width * Math.max(0, 1 - exitT)
-    scale: 1 - 0.15 * exitT
+    width: area.width * growT
+    scale: (0.85 + 0.15 * enterT) * (1 - 0.15 * exitT)
     transformOrigin: Item.TopLeft
-    opacity: Math.max(0, 1 - exitT) * (isReorderSource ? 0.35 : 1)
+    opacity: growT * (isReorderSource ? 0.35 : 1)
 
-    Component.onCompleted: root.strip.registerCard(root)
+    Component.onCompleted: {
+        root.strip.registerCard(root);
+        // Cards created after the strip settled animate in; the initial
+        // population (stripSettled still false) stays put
+        if (root.strip.stripSettled) {
+            root.enterT = 0;
+            root.enterReady = true;
+            Qt.callLater(() => root.enterT = 1);
+        } else {
+            root.enterReady = true;
+        }
+    }
+
     Component.onDestruction: root.strip.unregisterCard(root)
 
     // DefaultEffects (non-overshoot curve): a spatial curve would push
     // exitT past 1 mid-flight, slamming width/opacity into their clamps
     Behavior on exitT {
+        Anim {
+            type: Anim.DefaultEffects
+        }
+    }
+
+    Behavior on enterT {
+        enabled: root.enterReady
+
         Anim {
             type: Anim.DefaultEffects
         }

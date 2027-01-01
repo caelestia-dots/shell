@@ -38,6 +38,8 @@ Item {
     // (exitingWorkspaces) until its card has scaled/faded out, then purges.
     property var displayWorkspaces: []
     property var exitingWorkspaces: []
+    property var enteringWorkspaces: []
+    property bool stripSettled: false
     // Offer a new workspace while a dragged window is over this strip
     readonly property bool offerNew: {
         if (!MissionDrag.dragActive || !screenState.missionControl || GlobalConfig.missionControl.dynamicWorkspaces)
@@ -140,14 +142,24 @@ Item {
             next.splice(Math.min(were.indexOf(item), next.length), 0, item);
         }
         root.displayWorkspaces = next;
-        if (added > 0) {
-            MissionControlState.cardExitDepth += added;
+        if (added > 0)
             exitTimer.restart();
+        // Cards created after this strip settled animate in (width/scale/
+        // fade 1:1, like exits); the initial population does not
+        const created = target.filter(ws => !were.includes(ws));
+        if (created.length > 0 && root.stripSettled) {
+            root.enteringWorkspaces = created;
+            enterTimer.restart();
+        }
+        if (!root.stripSettled && next.length > 0) {
+            Qt.callLater(() => {
+                if (root.displayWorkspaces.length > 0)
+                    root.stripSettled = true;
+            });
         }
     }
 
     function _purgeExiting(): void {
-        MissionControlState.cardExitDepth = Math.max(0, MissionControlState.cardExitDepth - root.exitingWorkspaces.length);
         root.exitingWorkspaces = [];
         root.displayWorkspaces = (root.ownGroup?.workspaces ?? []).map(String);
         Qt.callLater(root.followActive);
@@ -189,7 +201,7 @@ Item {
     }
 
     function followActive(): void {
-        if (!activeCard || viewWrap.dragging || MissionDrag.dragActive || WorkspaceReorder.dragWsFrom !== "" || root.exitingWorkspaces.length > 0)
+        if (!activeCard || viewWrap.dragging || MissionDrag.dragActive || WorkspaceReorder.dragWsFrom !== "" || root.exitingWorkspaces.length > 0 || root.enteringWorkspaces.length > 0)
             return;
 
         const end = Math.max(0, viewWrap.contentWidth - viewWrap.width);
@@ -290,16 +302,24 @@ Item {
 
     Component.onDestruction: {
         MissionDrag.unregisterHitTester("card", screen.name);
-        // Mid-exit teardown (MC closed): hand our exits back so the depth never leaks
-        MissionControlState.cardExitDepth = Math.max(0, MissionControlState.cardExitDepth - root.exitingWorkspaces.length);
     }
 
-    // Outlasts the card's exitT Behavior (DefaultEffects, 200ms)
+    // Outlasts the cards' exitT/enterT Behaviors (DefaultEffects, 200ms)
     Timer {
         id: exitTimer
 
         interval: 230
         onTriggered: root._purgeExiting()
+    }
+
+    Timer {
+        id: enterTimer
+
+        interval: 230
+        onTriggered: {
+            root.enteringWorkspaces = [];
+            Qt.callLater(root.followActive);
+        }
     }
 
     Anim {
