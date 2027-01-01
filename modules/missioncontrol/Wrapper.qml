@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Caelestia.Config
 import qs.components
+import qs.services
 
 Item {
     id: root
@@ -54,6 +55,23 @@ Item {
         target: root.screenState
     }
 
+    // Preloaded outside the strip Loader so the downsampled wallpaper is
+    // already decoded when Mission Control opens (no pop-in); cards sample
+    // it via ShaderEffectSource. Sized from implicitHeight (stable) rather
+    // than the flickable height (transient while Content is created).
+    Image {
+        id: sharedWallpaper
+
+        opacity: 0
+        height: Math.max(1, root.implicitHeight)
+        width: height * root.screen.width / Math.max(1, root.screen.height)
+        source: MissionControlState.wallpaperIsVideo ? "" : MissionControlState.wallpaperUrl
+        sourceSize.height: Math.ceil(height)
+        fillMode: Image.PreserveAspectCrop
+        cache: true
+        asynchronous: true
+    }
+
     Loader {
         id: stripLoader
 
@@ -64,6 +82,7 @@ Item {
         sourceComponent: Content {
             screen: root.screen
             screenState: root.screenState
+            sharedWallpaper: root.sharedWallpaper
         }
 
         Behavior on opacity {
