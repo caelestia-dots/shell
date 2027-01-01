@@ -34,6 +34,12 @@ Item {
 
     property int cardsVersion: 0
     property var _cards: ({})
+    // Lagging copy of the workspace list: a removed workspace stays here
+    // (exitingWorkspaces) until its card has scaled/faded out, then purges.
+    property var displayWorkspaces: []
+    property var exitingWorkspaces: []
+    property bool newConsumed: false
+    property real newCardFrozenX: -1
     // Offer a new workspace while a dragged window is over this strip
     readonly property bool offerNew: {
         if (!MissionDrag.dragActive || !screenState.missionControl || GlobalConfig.missionControl.dynamicWorkspaces)
@@ -119,6 +125,38 @@ Item {
         }
     }
 
+    function _syncDisplay(): void {
+        const target = (root.ownGroup?.workspaces ?? []).map(String);
+        const were = root.displayWorkspaces.map(String);
+        const exiting = root.exitingWorkspaces.filter(ws => !target.includes(ws));
+        let removed = false;
+        for (const item of were) {
+            if (!target.includes(item) && !exiting.includes(item)) {
+                exiting.push(item);
+                removed = true;
+            }
+        }
+        root.exitingWorkspaces = exiting;
+        // A workspace created by dropping on the New card takes its place:
+        // fade the New card to zero in place instead of letting it jump right.
+        if (target.some(ws => !were.includes(ws)) && MissionDrag.dragActive && MissionDrag.hoverWs === "new" && !root.newConsumed) {
+            root.newCardFrozenX = newCard.x;
+            root.newConsumed = true;
+        }
+        const next = target.slice();
+        for (const item of exiting) {
+            next.splice(Math.min(were.indexOf(item), next.length), 0, item);
+        }
+        root.displayWorkspaces = next;
+        if (removed)
+            exitTimer.restart();
+    }
+
+    function _purgeExiting(): void {
+        root.exitingWorkspaces = [];
+        root.displayWorkspaces = (root.ownGroup?.workspaces ?? []).map(String);
+    }
+
     function cardItemFor(ws: string): var {
         if (!ws)
             return null;
@@ -131,7 +169,7 @@ Item {
             return null;
         for (const key in root._cards) {
             const card = root._cards[key];
-            if (card && card.visible && card.contains(card.mapFromItem(root, px, py)))
+            if (card && !card.exiting && card.visible && card.contains(card.mapFromItem(root, px, py)))
                 return card;
         }
         return null;
@@ -241,8 +279,10 @@ Item {
 
     onActiveCardXChanged: Qt.callLater(root.followActive)
     onActiveCardWidthChanged: Qt.callLater(root.followActive)
+    onOwnGroupChanged: root._syncDisplay()
 
     Component.onCompleted: {
+        root._syncDisplay();
         Hyprland.refreshWorkspaces();
         Hyprland.refreshToplevels();
         MissionDrag.registerHitTester("card", screen.name, (gx, gy) => {
@@ -254,6 +294,14 @@ Item {
 
     Component.onDestruction: {
         MissionDrag.unregisterHitTester("card", screen.name);
+    }
+
+    // Outlasts the card's scale/fade Behaviors (capped at 120ms)
+    Timer {
+        id: exitTimer
+
+        interval: 180
+        onTriggered: root._purgeExiting()
     }
 
     Anim {
@@ -293,6 +341,13 @@ Item {
     Connections {
         function onHoverWsChanged(): void {
             Qt.callLater(root.followHovered);
+        }
+
+        function onDragActiveChanged(): void {
+            if (!MissionDrag.dragActive) {
+                root.newConsumed = false;
+                root.newCardFrozenX = -1;
+            }
         }
 
         target: MissionDrag
@@ -384,10 +439,11 @@ Item {
             NewWorkspaceCard {
                 id: newCard
 
-                x: cardsRow.width + root.cardGap
+                x: root.newCardFrozenX >= 0 ? root.newCardFrozenX : cardsRow.width + root.cardGap
                 width: (root.activeCard as WorkspaceCard)?.areaWidth ?? 0
                 height: (root.activeCard as WorkspaceCard)?.areaHeight ?? 0
                 shown: root.offerNew
+                consumed: root.newConsumed
             }
 
             // Workspace cards for this monitor group
@@ -403,13 +459,14 @@ Item {
                     id: cards
 
                     model: ScriptModel {
-                        values: root.ownGroup?.workspaces ?? []
+                        values: root.displayWorkspaces
                     }
 
                     WorkspaceCard {
                         screen: root.screen
                         strip: root
                         height: cardsRow.height
+                        exiting: root.exitingWorkspaces.includes(String(modelData))
                     }
                 }
             }
@@ -455,7 +512,7 @@ Item {
 
                 Repeater {
                     model: ScriptModel {
-                        values: root.ownGroup?.workspaces ?? []
+                        values: root.displayWorkspaces
                     }
 
                     CardOverlay {

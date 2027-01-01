@@ -13,6 +13,7 @@ Column {
     required property string modelData
     required property ShellScreen screen
     required property var strip // The Content that owns this card
+    property bool exiting
 
     readonly property bool isOccupied: WorkspaceGroups.isWorkspaceOccupied(modelData)
     readonly property bool isActive: modelData === root.strip.activeWs
@@ -24,12 +25,19 @@ Column {
     readonly property Item blurredBackdrop: null
 
     spacing: Tokens.spacing.extraSmall
-    opacity: isReorderSource ? 0.35 : 1
+    scale: exiting ? 0.85 : 1
+    opacity: exiting ? 0 : (isReorderSource ? 0.35 : 1)
 
     Component.onCompleted: root.strip.registerCard(root)
     Component.onDestruction: root.strip.unregisterCard(root)
 
     Behavior on opacity {
+        Anim {
+            duration: Math.max(100, Math.min(120, Tokens.anim.durations.small))
+        }
+    }
+
+    Behavior on scale {
         Anim {
             duration: Math.max(100, Math.min(120, Tokens.anim.durations.small))
         }
@@ -63,6 +71,7 @@ Column {
 
         MouseArea {
             anchors.fill: parent
+            enabled: !root.exiting
             onClicked: root.strip.switchTo(root.modelData, root.strip.monitor)
         }
 

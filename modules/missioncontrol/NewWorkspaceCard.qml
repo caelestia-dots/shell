@@ -10,10 +10,13 @@ Rectangle {
     id: root
 
     property bool shown
-    readonly property bool hovered: shown && MissionDrag.hoverWs === "new"
+    property bool consumed
+    readonly property bool hovered: shown && !consumed && MissionDrag.hoverWs === "new"
 
-    visible: opacity > 0
-    opacity: shown ? 1 : 0
+    // consumed zeroes dead-on (visible, not the opacity fade) so the ghost
+    // card never blips right when the created workspace takes its place
+    visible: !consumed && opacity > 0
+    opacity: shown && !consumed ? 1 : 0
     radius: Tokens.rounding.medium
     color: Qt.alpha(Colours.palette.primary, hovered ? 0.18 : 0.06)
     border.width: hovered ? 2 : 1
