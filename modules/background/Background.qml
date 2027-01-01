@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Services.UPower
 import Caelestia.Config
 import Caelestia.Services
 import qs.components
@@ -52,6 +53,9 @@ Variants {
                 sourceComponent: WallpaperImpl {
                     playing: {
                         if (SessionManager.locked)
+                            return false;
+
+                        if (Config.background.wallpaperPauseOnBattery && (UPower.onBattery || UPower.displayDevice.state === UPowerDeviceState.Discharging))
                             return false;
 
                         const mon = Hypr.monitorFor(win.screen);
