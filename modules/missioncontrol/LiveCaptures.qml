@@ -105,6 +105,10 @@ Item {
 
         interval: 350
         onTriggered: {
+            if (MissionControlState.cardExitDepth > 0) {
+                settle.restart();
+                return;
+            }
             Hyprland.refreshToplevels();
             late.restart();
         }
@@ -114,7 +118,13 @@ Item {
         id: late
 
         interval: 250
-        onTriggered: root.refreshAll()
+        onTriggered: {
+            if (MissionControlState.cardExitDepth > 0) {
+                late.restart();
+                return;
+            }
+            root.refreshAll();
+        }
     }
 
     Repeater {

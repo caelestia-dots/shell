@@ -38,8 +38,6 @@ Item {
     // (exitingWorkspaces) until its card has scaled/faded out, then purges.
     property var displayWorkspaces: []
     property var exitingWorkspaces: []
-    property bool newConsumed: false
-    property real newCardFrozenX: -1
     // Offer a new workspace while a dragged window is over this strip
     readonly property bool offerNew: {
         if (!MissionDrag.dragActive || !screenState.missionControl || GlobalConfig.missionControl.dynamicWorkspaces)
@@ -129,30 +127,27 @@ Item {
         const target = (root.ownGroup?.workspaces ?? []).map(String);
         const were = root.displayWorkspaces.map(String);
         const exiting = root.exitingWorkspaces.filter(ws => !target.includes(ws));
-        let removed = false;
+        let added = 0;
         for (const item of were) {
             if (!target.includes(item) && !exiting.includes(item)) {
                 exiting.push(item);
-                removed = true;
+                added++;
             }
         }
         root.exitingWorkspaces = exiting;
-        // A workspace created by dropping on the New card takes its place:
-        // fade the New card to zero in place instead of letting it jump right.
-        if (target.some(ws => !were.includes(ws)) && MissionDrag.dragActive && MissionDrag.hoverWs === "new" && !root.newConsumed) {
-            root.newCardFrozenX = newCard.x;
-            root.newConsumed = true;
-        }
         const next = target.slice();
         for (const item of exiting) {
             next.splice(Math.min(were.indexOf(item), next.length), 0, item);
         }
         root.displayWorkspaces = next;
-        if (removed)
+        if (added > 0) {
+            MissionControlState.cardExitDepth += added;
             exitTimer.restart();
+        }
     }
 
     function _purgeExiting(): void {
+        MissionControlState.cardExitDepth = Math.max(0, MissionControlState.cardExitDepth - root.exitingWorkspaces.length);
         root.exitingWorkspaces = [];
         root.displayWorkspaces = (root.ownGroup?.workspaces ?? []).map(String);
         Qt.callLater(root.followActive);
@@ -295,6 +290,8 @@ Item {
 
     Component.onDestruction: {
         MissionDrag.unregisterHitTester("card", screen.name);
+        // Mid-exit teardown (MC closed): hand our exits back so the depth never leaks
+        MissionControlState.cardExitDepth = Math.max(0, MissionControlState.cardExitDepth - root.exitingWorkspaces.length);
     }
 
     // Outlasts the card's exitT Behavior (DefaultEffects, 200ms)
@@ -342,13 +339,6 @@ Item {
     Connections {
         function onHoverWsChanged(): void {
             Qt.callLater(root.followHovered);
-        }
-
-        function onDragActiveChanged(): void {
-            if (!MissionDrag.dragActive) {
-                root.newConsumed = false;
-                root.newCardFrozenX = -1;
-            }
         }
 
         target: MissionDrag
@@ -440,11 +430,10 @@ Item {
             NewWorkspaceCard {
                 id: newCard
 
-                x: root.newCardFrozenX >= 0 ? root.newCardFrozenX : cardsRow.width + root.cardGap
+                x: cardsRow.width + root.cardGap
                 width: (root.activeCard as WorkspaceCard)?.areaWidth ?? 0
                 height: (root.activeCard as WorkspaceCard)?.areaHeight ?? 0
                 shown: root.offerNew
-                consumed: root.newConsumed
             }
 
             // Workspace cards for this monitor group

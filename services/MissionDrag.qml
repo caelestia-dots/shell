@@ -23,6 +23,10 @@ Singleton {
     property bool cloneMorphed: false
     property point cursorPos: Qt.point(0, 0)
     property string hoverWs: ""
+    // Set at the drop moment on "new" (after _resetDrag, inside moveWindow):
+    // the strip's ghost card reads this to vanish dead-on instead of fading
+    // right while Hyprland creates the workspace. Cleared at next drag begin.
+    property bool droppedOnNew: false
 
     // Hover-hold workspace preview state while dragging a window
     property string stagePreviewWs: ""
@@ -102,6 +106,8 @@ Singleton {
         const prevMonName = String(Hypr.focusedMonitor?.name ?? "");
         const originMonName = WorkspaceGroups.workspaceMonitorName(originWs || dragOriginWs) || prevMonName;
 
+        if (wsId === "new")
+            droppedOnNew = true;
         Hypr.moveWindowToWorkspace(cleanAddr, targetWs, false);
         if (follow) {
             followTimer.address = cleanAddr;
@@ -138,6 +144,7 @@ Singleton {
         if (state)
             MissionControlState.pinnedState = state;
         root.dragSource = "external";
+        root.droppedOnNew = false;
         root.draggedAddress = addr;
         root.draggedToplevel = tl;
         root.dragOriginWs = String(WindowDrag.originWs ?? "");
@@ -189,6 +196,7 @@ Singleton {
         if (!toplevel)
             return;
         grabPoint = grab;
+        droppedOnNew = false;
         _grabLost = false;
         dragSource = source;
         draggedToplevel = toplevel;

@@ -10,13 +10,12 @@ Rectangle {
     id: root
 
     property bool shown
-    property bool consumed
-    readonly property bool hovered: shown && !consumed && MissionDrag.hoverWs === "new"
+    readonly property bool hovered: shown && !MissionDrag.droppedOnNew && MissionDrag.hoverWs === "new"
 
-    // consumed zeroes dead-on (visible, not the opacity fade) so the ghost
-    // card never blips right when the created workspace takes its place
-    visible: !consumed && opacity > 0
-    opacity: shown && !consumed ? 1 : 0
+    // droppedOnNew zeroes dead-on (visible, not the opacity fade) in the
+    // drop moment, before the created workspace takes this card's place
+    visible: !MissionDrag.droppedOnNew && opacity > 0
+    opacity: shown ? 1 : 0
     radius: Tokens.rounding.medium
     color: Qt.alpha(Colours.palette.primary, hovered ? 0.18 : 0.06)
     border.width: hovered ? 2 : 1

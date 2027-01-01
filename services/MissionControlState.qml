@@ -45,6 +45,10 @@ Singleton {
     readonly property real edgePad: 25 // extra work-area padding while Mission Control is open
     readonly property bool freezeCompaction: MissionDrag.dragActive || WindowDrag.active || WorkspaceReorder.dragWsFrom !== "" || WorkspaceReorder.reorderPaused || isOpen
 
+    // Cards currently scaling/fading out (per-screen strips sum here);
+    // LiveCaptures defers its recapture wave while this is non-zero
+    property int cardExitDepth: 0
+
     // Shared wallpaper URL derived from Wallpapers singleton
     readonly property string wallpaperPath: Wallpapers.current ?? ""
     readonly property bool wallpaperIsVideo: /\.(mp4|mkv|webm|mov|avi|gif)$/i.test(wallpaperPath)
