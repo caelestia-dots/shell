@@ -14,6 +14,7 @@ Column {
     required property ShellScreen screen
     required property var strip // The Content that owns this card
     property bool exiting
+    property real exitT: exiting ? 1 : 0
 
     readonly property bool isOccupied: WorkspaceGroups.isWorkspaceOccupied(modelData)
     readonly property bool isActive: modelData === root.strip.activeWs
@@ -25,19 +26,18 @@ Column {
     readonly property Item blurredBackdrop: null
 
     spacing: Tokens.spacing.extraSmall
-    scale: exiting ? 0.85 : 1
-    opacity: exiting ? 0 : (isReorderSource ? 0.35 : 1)
+    // One driver for the whole exit: fade, shrink and layout-width collapse
+    // all read exitT, so neighbours ease shut 1:1 with the fade (the Row
+    // repositions them continuously as this width shrinks)
+    width: area.width * (1 - exitT)
+    scale: 1 - 0.15 * exitT
+    transformOrigin: Item.TopLeft
+    opacity: (1 - exitT) * (isReorderSource ? 0.35 : 1)
 
     Component.onCompleted: root.strip.registerCard(root)
     Component.onDestruction: root.strip.unregisterCard(root)
 
-    Behavior on opacity {
-        Anim {
-            duration: Math.max(100, Math.min(120, Tokens.anim.durations.small))
-        }
-    }
-
-    Behavior on scale {
+    Behavior on exitT {
         Anim {
             duration: Math.max(100, Math.min(120, Tokens.anim.durations.small))
         }

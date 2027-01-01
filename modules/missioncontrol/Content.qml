@@ -296,11 +296,11 @@ Item {
         MissionDrag.unregisterHitTester("card", screen.name);
     }
 
-    // Outlasts the card's scale/fade Behaviors (capped at 120ms)
+    // Outlasts the card's exitT Behavior (capped at 120ms)
     Timer {
         id: exitTimer
 
-        interval: 180
+        interval: 140
         onTriggered: root._purgeExiting()
     }
 
