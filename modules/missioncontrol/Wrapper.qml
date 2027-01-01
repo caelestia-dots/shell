@@ -60,7 +60,7 @@ Item {
     // it via ShaderEffectSource. Sized from implicitHeight (stable) rather
     // than the flickable height (transient while Content is created).
     Image {
-        id: sharedWallpaper
+        id: preloadedWallpaper
 
         opacity: 0
         height: Math.max(1, root.implicitHeight)
@@ -82,7 +82,7 @@ Item {
         sourceComponent: Content {
             screen: root.screen
             screenState: root.screenState
-            sharedWallpaper: root.sharedWallpaper
+            sharedWallpaper: preloadedWallpaper
         }
 
         Behavior on opacity {
