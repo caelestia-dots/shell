@@ -72,6 +72,13 @@ ColumnLayout {
             popouts.currentName = id.toLowerCase();
             popouts.currentCenter = (ch.item as Item).mapToItem(root, 0, (ch.item as Item).implicitHeight / 2).y ?? 0;
             popouts.hasCurrent = true;
+        } else if (id === "clock" && Config.bar.popouts.clock) {
+            popouts.currentName = "clock";
+            popouts.currentCenter = Qt.binding(() => {
+                const item = ch?.item as Item;
+                return item ? item.mapToItem(root, 0, item.implicitHeight / 2).y : 0;
+            });
+            popouts.hasCurrent = true;
         }
     }
 
