@@ -32,7 +32,7 @@ QtObject {
         if (nameFilters.length > 0 && !nameFilters.some(f => CUtils.matchesGlob(selectedPath.name, f)))
             return false;
 
-        if (files || !(images || videos))
+        if (files || !(images || videos || dirs))
             return true;
 
         return (images && MediaUtils.isImage(selectedPath.path)) || (videos && MediaUtils.isVideo(selectedPath.path));
