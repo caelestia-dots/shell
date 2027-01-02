@@ -31,7 +31,8 @@ LazyLoader {
     onUnsupported: open = false
     onCancelled: open = false
 
-    activeAsync: contentOpacity > 0
+    // If cancelled while loading, unload as soon as the session is ready.
+    activeAsync: contentOpacity > 0 || loading
 
     Behavior on contentOpacity {
         Anim {

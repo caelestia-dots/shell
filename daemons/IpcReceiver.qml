@@ -21,12 +21,7 @@ Scope {
             regionSelect.open = true;
         }
 
-        onScreenshotRequested: req => {
-            root.scRequest = req;
-            capture.annotate = req.annotate;
-            capture.region = req.region;
-            capture.open = true;
-        }
+        onScreenshotRequested: req => capture.pendingRequest = req
 
         onAnnotateRequested: req => {
             annotationComp.createObject(dummy, {
@@ -74,6 +69,26 @@ Scope {
     CaptureOverlay {
         id: capture
 
+        property ScreenshotRequest pendingRequest
+        readonly property bool readyToOpen: pendingRequest !== null && !active && !loading
+
+        function openPending(): void {
+            if (!readyToOpen)
+                return;
+
+            root.scRequest = pendingRequest;
+            annotate = pendingRequest.annotate;
+            region = pendingRequest.region;
+            pendingRequest = null;
+            open = true;
+        }
+
+        onReadyToOpenChanged: {
+            // LazyLoader defers deletion of the previous session's windows.
+            if (readyToOpen)
+                Qt.callLater(openPending);
+        }
+
         onSaved: path => root.scRequest?.respond(path)
         onCopied: path => root.scRequest?.respondCopied(path)
         onFailed: root.scRequest?.reject(IpcError.Failed)
@@ -83,10 +98,11 @@ Scope {
 
     Connections {
         function onCancelled(): void {
+            capture.pendingRequest = null;
             capture.open = false;
         }
 
-        target: root.scRequest
+        target: capture.pendingRequest ?? root.scRequest
     }
 
     Component {
