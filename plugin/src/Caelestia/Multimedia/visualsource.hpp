@@ -1,5 +1,6 @@
 #pragma once
 
+#include <qaudiooutput.h>
 #include <qmediaplayer.h>
 #include <qobject.h>
 #include <qpointer.h>
@@ -12,6 +13,7 @@
 #include <qvariantanimation.h>
 
 #include <atomic>
+#include <memory>
 
 namespace caelestia::shell::multimedia {
 
@@ -30,6 +32,8 @@ class VisualSource : public QObject {
     Q_PROPERTY(QUrl imagePath READ imagePath NOTIFY imagePathChanged)
     Q_PROPERTY(QString source READ source WRITE setSource NOTIFY sourceChanged)
     Q_PROPERTY(bool playing READ playing WRITE setPlaying NOTIFY playingChanged)
+    Q_PROPERTY(bool audioEnabled READ audioEnabled WRITE setAudioEnabled NOTIFY audioEnabledChanged)
+    Q_PROPERTY(qreal audioVolume READ audioVolume WRITE setAudioVolume NOTIFY audioVolumeChanged)
     // How long a paused video stays loaded, in milliseconds
     Q_PROPERTY(int unloadDelay READ unloadDelay WRITE setUnloadDelay NOTIFY unloadDelayChanged)
     Q_PROPERTY(caelestia::shell::multimedia::VisualSource::FillMode fillMode READ fillMode WRITE setFillMode NOTIFY
@@ -68,6 +72,12 @@ public:
     [[nodiscard]] bool playing() const;
     void setPlaying(bool playing);
 
+    [[nodiscard]] bool audioEnabled() const;
+    void setAudioEnabled(bool audioEnabled);
+
+    [[nodiscard]] qreal audioVolume() const;
+    void setAudioVolume(qreal audioVolume);
+
     [[nodiscard]] int unloadDelay() const;
     void setUnloadDelay(int unloadDelay);
 
@@ -90,6 +100,8 @@ signals:
     void imagePathChanged();
     void sourceChanged();
     void playingChanged();
+    void audioEnabledChanged();
+    void audioVolumeChanged();
     void unloadDelayChanged();
     void fillModeChanged();
     void videoOutputChanged();
@@ -110,6 +122,8 @@ private:
     void onVideoFrame();
     void onMediaStatusChanged(QMediaPlayer::MediaStatus status);
     void syncPlayer();
+    void syncAudio();
+    void releaseAudio();
     void easeTo(qreal rate);
     void onEaseFinished();
     void unload();
@@ -125,6 +139,8 @@ private:
     QString m_source;
     QString m_localPath;
     bool m_playing = false;
+    bool m_audioEnabled = false;
+    qreal m_audioVolume = 0.5;
     FillMode m_fillMode = FillMode::PreserveAspectCrop;
     QObject* m_videoOutput = nullptr;
     QQuickItem* m_sizeSource = nullptr;
@@ -139,6 +155,7 @@ private:
     QMetaObject::Connection m_windowConn;
     QMetaObject::Connection m_sinkConn;
     QMediaPlayer m_player;
+    std::unique_ptr<QAudioOutput> m_audioOutput;
     QVariantAnimation m_rateAnim;
     QTimer m_unloadTimer;
 };

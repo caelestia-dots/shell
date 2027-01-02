@@ -50,6 +50,8 @@ Variants {
                 active: Config.background.wallpaperEnabled
 
                 sourceComponent: WallpaperImpl {
+                    audioEnabled: Config.background.wallpaperAudioEnabled && win.screen === Screens.screens.find(s => GlobalConfig.forScreen(s.name).background.enabled)
+                    audioVolume: Config.background.wallpaperAudioVolume
                     playing: {
                         if (SessionManager.locked)
                             return false;

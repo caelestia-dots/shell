@@ -121,6 +121,26 @@ PageBase {
         ToggleRow {
             Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
 
+            text: Tr.tr("Wallpaper audio")
+            subtext: Tr.tr("Play audio from video wallpapers")
+            checked: Config.background.wallpaperAudioEnabled
+            onToggled: GlobalConfig.background.wallpaperAudioEnabled = checked
+        }
+
+        SliderRow {
+            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
+
+            visible: Config.background.wallpaperAudioEnabled
+            icon: Config.background.wallpaperAudioVolume <= 0 ? "volume_off" : Config.background.wallpaperAudioVolume < 0.5 ? "volume_down" : "volume_up"
+            label: Tr.tr("Wallpaper audio volume")
+            valueLabel: `${Math.round(Config.background.wallpaperAudioVolume * 100)}%`
+            value: Config.background.wallpaperAudioVolume
+            onMoved: v => GlobalConfig.background.wallpaperAudioVolume = Math.max(0, Math.min(1, v))
+        }
+
+        ToggleRow {
+            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
+
             text: Tr.tr("Transparency")
             // TRANSLATORS: %1/%2 = opacity values from 0 to 1 for the base surface and layered surfaces
             subtext: Tr.tr("Base %1, layers %2").arg(Tokens.transparency.base).arg(Tokens.transparency.layers)
