@@ -1,5 +1,6 @@
 #pragma once
 
+#include <qhash.h>
 #include <qobject.h>
 #include <qqmlintegration.h>
 #include <qvariantmap.h>
@@ -12,6 +13,31 @@ namespace caelestia::shell::config {
 class AppearanceFont;
 class FontStyleBase;
 class IconFontStyle;
+
+class FontPreview : public QObject {
+    Q_OBJECT
+
+public:
+    static FontPreview* instance();
+
+    void setUiPreview(const QString& headline, const QString& title, const QString& body, const QString& label,
+        const QString& clock, const QString& workspaces);
+    void setMonoPreview(const QString& mono);
+    void clearPreview();
+
+    [[nodiscard]] bool active() const;
+    [[nodiscard]] QString familyFor(const QString& role) const;
+
+signals:
+    void changed();
+
+private:
+    explicit FontPreview(QObject* parent = nullptr);
+
+    void replace(const QHash<QString, QString>& families);
+
+    QHash<QString, QString> m_families;
+};
 
 class FontBuilders : public QObject {
     Q_OBJECT
@@ -59,6 +85,7 @@ public:
 
     virtual void bind(settings::ObjectNode* cfg);
     void setScale(qreal scale);
+    void setPreviewRole(const QString& role);
 
     [[nodiscard]] QFont large() const;
     [[nodiscard]] QFont medium() const;
@@ -70,9 +97,12 @@ signals:
 protected:
     virtual void rebuild();
 
-    static QFont buildFont(const settings::ObjectNode* cfg, const QString& fallbackFamily, qreal scale);
+    [[nodiscard]] QString resolvedFamily(bool& forced) const;
+    static QFont buildFont(
+        const settings::ObjectNode* cfg, const QString& fallbackFamily, qreal scale, bool forceFallback = false);
 
     settings::ObjectNode* m_cfg = nullptr;
+    QString m_previewRole;
     qreal m_scale = 1;
     QFont m_large;
     QFont m_medium;

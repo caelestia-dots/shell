@@ -12,10 +12,65 @@ settings::ObjectNode* style(const settings::ObjectNode* cfg, const QString& key)
 
 } // namespace
 
+// FontPreview
+
+FontPreview::FontPreview(QObject* parent)
+    : QObject(parent) {}
+
+FontPreview* FontPreview::instance() {
+    static FontPreview s_instance;
+    return &s_instance;
+}
+
+void FontPreview::setUiPreview(const QString& headline, const QString& title, const QString& body, const QString& label,
+    const QString& clock, const QString& workspaces) {
+    QHash<QString, QString> families;
+    const auto add = [&families](const QString& role, const QString& family) {
+        if (!family.isEmpty())
+            families.insert(role, family);
+    };
+    add(u"headline"_s, headline);
+    add(u"title"_s, title);
+    add(u"body"_s, body);
+    add(u"label"_s, label);
+    add(u"clock"_s, clock);
+    add(u"workspaces"_s, workspaces);
+    replace(families);
+}
+
+void FontPreview::setMonoPreview(const QString& mono) {
+    QHash<QString, QString> families;
+    if (!mono.isEmpty())
+        families.insert(u"mono"_s, mono);
+    replace(families);
+}
+
+void FontPreview::clearPreview() {
+    replace({});
+}
+
+bool FontPreview::active() const {
+    return !m_families.isEmpty();
+}
+
+QString FontPreview::familyFor(const QString& role) const {
+    return m_families.value(role);
+}
+
+void FontPreview::replace(const QHash<QString, QString>& families) {
+    if (m_families == families)
+        return;
+
+    m_families = families;
+    emit changed();
+}
+
 // FontStyleBase
 
 FontStyleBase::FontStyleBase(QObject* parent)
-    : QObject(parent) {}
+    : QObject(parent) {
+    connect(FontPreview::instance(), &FontPreview::changed, this, &FontStyleBase::rebuild);
+}
 
 QFont FontStyleBase::large() const {
     return m_large;
@@ -29,7 +84,8 @@ QFont FontStyleBase::small() const {
     return m_small;
 }
 
-QFont FontStyleBase::buildFont(const settings::ObjectNode* cfg, const QString& fallbackFamily, qreal scale) {
+QFont FontStyleBase::buildFont(
+    const settings::ObjectNode* cfg, const QString& fallbackFamily, qreal scale, bool forceFallback) {
     const auto family = cfg->value(u"family"_s).toString();
     const auto size = cfg->value(u"size"_s).toInt();
     const auto weight = cfg->value(u"weight"_s).value<QFont::Weight>();
@@ -37,7 +93,7 @@ QFont FontStyleBase::buildFont(const settings::ObjectNode* cfg, const QString& f
     const auto vaxes = cfg->value(u"vaxes"_s).toMap();
 
     QFont font;
-    font.setFamily(family.isEmpty() ? fallbackFamily : family);
+    font.setFamily(forceFallback || family.isEmpty() ? fallbackFamily : family);
     const int scaledSize = static_cast<int>(size * scale);
     const int cappedSize = scaledSize > 0 ? scaledSize : 1;
     font.setPointSize(cappedSize);
@@ -79,10 +135,11 @@ void FontStyleBase::bind(settings::ObjectNode* cfg) {
 
 void FontStyleBase::rebuild() {
     if (m_cfg) {
-        const auto family = m_cfg->value(u"family"_s).toString();
-        m_large = buildFont(style(m_cfg, u"large"_s), family, m_scale);
-        m_medium = buildFont(style(m_cfg, u"medium"_s), family, m_scale);
-        m_small = buildFont(style(m_cfg, u"small"_s), family, m_scale);
+        bool forced = false;
+        const auto family = resolvedFamily(forced);
+        m_large = buildFont(style(m_cfg, u"large"_s), family, m_scale, forced);
+        m_medium = buildFont(style(m_cfg, u"medium"_s), family, m_scale, forced);
+        m_small = buildFont(style(m_cfg, u"small"_s), family, m_scale, forced);
     } else {
         m_large = QFont();
         m_medium = QFont();
@@ -96,6 +153,23 @@ void FontStyleBase::setScale(qreal scale) {
         return;
     m_scale = scale;
     rebuild();
+}
+
+void FontStyleBase::setPreviewRole(const QString& role) {
+    m_previewRole = role;
+}
+
+QString FontStyleBase::resolvedFamily(bool& forced) const {
+    forced = false;
+    if (!m_cfg)
+        return {};
+
+    QString preview = FontPreview::instance()->familyFor(m_previewRole);
+    if (!preview.isEmpty()) {
+        forced = true;
+        return preview;
+    }
+    return m_cfg->value(u"family"_s).toString();
 }
 
 // FontStyle
@@ -141,8 +215,9 @@ IconFontBuilders* IconFontStyle::builders() const {
 
 void IconFontStyle::rebuild() {
     if (m_cfg) {
-        const auto family = m_cfg->value(u"family"_s).toString();
-        m_extraLarge = buildFont(style(m_cfg, u"extraLarge"_s), family, m_scale);
+        bool forced = false;
+        const auto family = resolvedFamily(forced);
+        m_extraLarge = buildFont(style(m_cfg, u"extraLarge"_s), family, m_scale, forced);
     } else {
         m_extraLarge = QFont();
     }
@@ -187,7 +262,19 @@ FontTokens::FontTokens(QObject* parent)
     , m_body(new FontStyle(this))
     , m_label(new FontStyle(this))
     , m_mono(new FontStyle(this))
-    , m_icon(new IconFontStyle(this)) {}
+    , m_icon(new IconFontStyle(this)) {
+    m_headline->setPreviewRole(u"headline"_s);
+    m_title->setPreviewRole(u"title"_s);
+    m_body->setPreviewRole(u"body"_s);
+    m_label->setPreviewRole(u"label"_s);
+    m_mono->setPreviewRole(u"mono"_s);
+    m_icon->setPreviewRole(u"icon"_s);
+
+    connect(FontPreview::instance(), &FontPreview::changed, this, [this] {
+        rebuildClock();
+        emit workspacesChanged();
+    });
+}
 
 FontStyle* FontTokens::headline() const {
     return m_headline;
@@ -218,6 +305,9 @@ FontBuilder FontTokens::clock() const {
 }
 
 QString FontTokens::workspaces() const {
+    QString preview = FontPreview::instance()->familyFor(u"workspaces"_s);
+    if (!preview.isEmpty())
+        return preview;
     return m_font ? m_font->workspaces() : QString();
 }
 
@@ -268,8 +358,10 @@ void FontTokens::rebuildScale() {
 
 void FontTokens::rebuildClock() {
     QFont f;
-    if (m_font)
-        f.setFamily(m_font->clock());
+    if (m_font) {
+        const QString preview = FontPreview::instance()->familyFor(u"clock"_s);
+        f.setFamily(preview.isEmpty() ? m_font->clock() : preview);
+    }
     m_clock = std::move(f);
     emit clockChanged();
 }

@@ -22,6 +22,7 @@ class LauncherUseFuzzy : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, actions, false)
     CONFIG_PROPERTY(bool, schemes, false)
     CONFIG_PROPERTY(bool, wallpapers, false)
+    CONFIG_PROPERTY(bool, fonts, false)
 };
 
 class LauncherAction : public settings::ObjectNode {
@@ -50,6 +51,7 @@ class LauncherConfig : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(bool, vimKeybinds, false)
     CONFIG_GLOBAL_PROPERTY(QStringList, favouriteApps, {})
     CONFIG_GLOBAL_PROPERTY(QStringList, hiddenApps, {})
+    CONFIG_GLOBAL_PROPERTY(QStringList, fontApplyCommand, {})
     CONFIG_GLOBAL_SUBOBJECT(LauncherUseFuzzy, useFuzzy)
     CONFIG_GLOBAL_LIST(LauncherActionList, actions,
         DEFAULT_ARG({
@@ -70,6 +72,18 @@ class LauncherConfig : public settings::ObjectNode {
                 { u"icon"_s, u"image"_s },
                 { u"description"_s, mark(u"Change the current wallpaper"_s) },
                 { u"command"_s, QStringList{ u"autocomplete"_s, u"wallpaper"_s } },
+            }),
+            vmap({
+                { u"name"_s, markCtx(u"Font"_s, u"launcher action"_s) },
+                { u"icon"_s, u"font_download"_s },
+                { u"description"_s, mark(u"Change the UI font"_s) },
+                { u"command"_s, QStringList{ u"autocomplete"_s, u"font"_s } },
+            }),
+            vmap({
+                { u"name"_s, markCtx(u"Mono font"_s, u"launcher action"_s) },
+                { u"icon"_s, u"code"_s },
+                { u"description"_s, mark(u"Change the monospace font"_s) },
+                { u"command"_s, QStringList{ u"autocomplete"_s, u"monofont"_s } },
             }),
             vmap({
                 { u"name"_s, markCtx(u"Random"_s, u"launcher action"_s) },
