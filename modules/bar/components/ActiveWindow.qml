@@ -90,7 +90,7 @@ Item {
     Loader {
         asynchronous: true
         anchors.fill: parent
-        active: !Config.bar.activeWindow.showOnHover
+        active: !Config.bar.activeWindow.showOnHover && Config.bar.popouts.activeWindow
 
         sourceComponent: MouseArea {
             cursorShape: Qt.PointingHandCursor
@@ -104,7 +104,7 @@ Item {
                 const popouts = root.bar.popouts;
                 if (popouts.hasCurrent) {
                     popouts.hasCurrent = false;
-                } else {
+                } else if (Hypr.activeToplevel) {
                     popouts.currentName = "activewindow";
                     popouts.currentCenter = root.mapToItem(root.bar, 0, root.implicitHeight / 2).y;
                     popouts.hasCurrent = true;
