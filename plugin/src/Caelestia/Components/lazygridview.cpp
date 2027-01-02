@@ -214,6 +214,15 @@ void LazyGridView::setAnimating(bool animating) {
     emit animatingChanged();
 }
 
+void LazyGridView::ensureVisible(int index) {
+    if (!m_model || index < 0 || index >= count())
+        return;
+
+    m_revealIndex = m_model->index(index, 0);
+    m_revealFrom = viewportTop();
+    polish();
+}
+
 // --- QQuickItem overrides ---
 
 void LazyGridView::componentComplete() {
@@ -238,6 +247,10 @@ void LazyGridView::viewWidthChanged(qreal newWidth, qreal oldWidth) {
 void LazyGridView::updatePolish() {
     m_createdThisPolish = 0;
     LazyViewBase::updatePolish();
+
+    // Newly measured delegates can shift the requested row on the next layout.
+    if (m_createdThisPolish == 0)
+        m_revealIndex = QModelIndex();
 
     // Reflow done once nothing more is created
     if (m_resizeAnim && m_createdThisPolish == 0) {
@@ -319,6 +332,16 @@ void LazyGridView::relayout() {
     setLayoutHeight(y);
     updateContentHeightSpring();
     publishRowHeights();
+
+    if (m_revealIndex.isValid()) {
+        const int row = rowOf(m_revealIndex.row());
+        const qreal top = spanTop(row);
+        const qreal bottom = top + spanHeight(row);
+        const qreal viewHeight = useCustomViewport() ? viewport().height() : height();
+        const qreal target = std::clamp(m_revealFrom, std::min(top, bottom - viewHeight), top);
+        if (!qFuzzyCompare(target, viewportTop()))
+            emit viewportAdjustNeeded(target - viewportTop());
+    }
 }
 
 void LazyGridView::publishRowHeights() {
@@ -342,8 +365,8 @@ qreal LazyGridView::contentHeightTarget() const {
 void LazyGridView::updateContentHeightSpring() {
     const qreal target = contentHeightTarget();
 
-    // First value (or springs disabled) snaps; there is nothing to animate from.
-    if (!m_contentHeightPlaced || m_stiffness <= 0) {
+    // Snap on reveal so the height spring cannot pull the last row out of view.
+    if (!m_contentHeightPlaced || m_stiffness <= 0 || m_revealIndex.isValid()) {
         m_contentHeightPlaced = true;
         m_contentHeightVel = 0;
         setContentHeight(target);
@@ -606,6 +629,7 @@ void LazyGridView::destroyDelegate(DelegateEntry& entry) {
 }
 
 void LazyGridView::resetContent() {
+    m_revealIndex = QModelIndex();
     LazyViewBase::resetContent();
 
     m_springs.clear();
