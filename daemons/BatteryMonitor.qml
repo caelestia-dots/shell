@@ -30,7 +30,9 @@ Scope {
         }
 
         if (!hibernateTimer.running && p <= GlobalConfig.general.battery.criticalLevel) {
-            Toaster.toast(Tr.tr("Hibernating in 5 seconds"), Tr.tr("Hibernating to prevent data loss"), "battery_android_alert", Toast.Error);
+            // TRANSLATORS: %n = seconds until the machine attempts to hibernate
+            const warnMessage = Tr.trN("Hibernating in %n second", "Hibernating in %n seconds", hibernateTimer.interval / 1000);
+            Toaster.toast(warnMessage, Tr.tr("Hibernating to prevent data loss"), "battery_android_alert", Toast.Error);
             hibernateTimer.start();
         }
 
