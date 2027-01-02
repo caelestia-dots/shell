@@ -215,7 +215,7 @@ Singleton {
             else if (isDdc)
                 Quickshell.execDetached(["ddcutil", "-b", busNum, "setvcp", "10", rounded]);
             else
-                Quickshell.execDetached(["brightnessctl", "s", `${rounded}%`]);
+                Quickshell.execDetached(["sh", "-c", `brightnessctl -q s ${rounded}% 2>/dev/null || { dev=$(ls /sys/class/backlight | head -n1); max=$(brightnessctl m); val=$(( (${rounded} * max + 50) / 100 )); gdbus call --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1/session/auto --method org.freedesktop.login1.Session.SetBrightness backlight "$dev" "$val" >/dev/null; }`]);
 
             if (isDdc)
                 timer.restart();
