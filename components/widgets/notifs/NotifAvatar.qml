@@ -26,7 +26,13 @@ Item {
     property real progress: 0
     property string shownImage
     property string shownIcon
+    property bool imageFailed
+    property bool iconFailed
 
+    // A missing named icon otherwise produces Quickshell's placeholder pixmap.
+    readonly property string iconSource: shownIcon ? Quickshell.iconPath(shownIcon, !shownIcon.startsWith("/")) : ""
+    readonly property bool hasImage: !!image && !imageFailed
+    readonly property bool hasIcon: !!iconSource && !iconFailed
     readonly property color fillColour: urgency === NotifData.Critical ? Colours.palette.primary : urgency === NotifData.Low ? lowFillColour : Colours.palette.secondaryContainer
     readonly property color iconColour: urgency === NotifData.Critical ? Colours.palette.onPrimary : urgency === NotifData.Low ? Colours.palette.onSurfaceVariant : Colours.palette.onSecondaryContainer
 
@@ -34,12 +40,16 @@ Item {
     implicitHeight: TokenConfig.sizes.notifs.image
 
     onImageChanged: {
-        if (image && !owner.isSameImage(shownImage))
+        if (!image || imageFailed || !owner?.isSameImage(shownImage)) {
+            imageFailed = false;
             shownImage = image;
+        }
     }
     onIconChanged: {
-        if (icon && !owner.isSameAppIcon(shownIcon))
+        if (!icon || iconFailed || !iconSource || !owner?.isSameAppIcon(shownIcon)) {
+            iconFailed = false;
             shownIcon = icon;
+        }
     }
     Component.onCompleted: {
         shownImage = image;
@@ -54,6 +64,17 @@ Item {
             width: TokenConfig.sizes.notifs.image
             height: TokenConfig.sizes.notifs.image
             fadeInLargeAnim: Anim.DefaultEffects
+
+            onStatusChanged: {
+                if (status !== Image.Error || source.toString() !== Qt.resolvedUrl(root.shownImage).toString())
+                    return;
+
+                // The cache may have finished while the original was loading.
+                if (root.shownImage !== root.image)
+                    root.shownImage = root.image;
+                else
+                    root.imageFailed = true;
+            }
         }
     }
 
@@ -108,7 +129,7 @@ Item {
 
             anchors.centerIn: parent
             anchors.verticalCenterOffset: sourceComponent === materialIconComp ? 1 : 0
-            sourceComp: root.image ? imageComp : root.icon ? appIconComp : materialIconComp
+            sourceComp: root.hasImage ? imageComp : root.hasIcon ? appIconComp : materialIconComp
         }
     }
 
@@ -117,7 +138,7 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         active: opacity > 0
-        opacity: root.icon && root.image ? 1 : 0
+        opacity: root.hasIcon && root.hasImage ? 1 : 0
 
         sourceComponent: StyledRect {
             implicitWidth: Tokens.sizes.notifs.badge
@@ -134,7 +155,7 @@ Item {
 
         Behavior on opacity {
             Anim {
-                type: root.icon && root.image ? Anim.DefaultEffects : Anim.FastEffects
+                type: root.hasIcon && root.hasImage ? Anim.DefaultEffects : Anim.FastEffects
             }
         }
     }
@@ -199,7 +220,6 @@ Item {
 
         width: size
         height: size
-        source: Quickshell.iconPath(root.shownIcon)
         fillMode: Image.PreserveAspectFit
         fadeInLargeAnim: Anim.DefaultEffects
 
@@ -211,8 +231,25 @@ Item {
             VisualAnalyser {
                 id: analyser
 
-                source: fadeIcon.source
+                source: fadeIcon.loadedSource
             }
+        }
+
+        onStatusChanged: {
+            if (status !== Image.Error || source.toString() !== root.iconSource)
+                return;
+
+            if (root.shownIcon !== root.icon)
+                root.shownIcon = root.icon;
+            else
+                root.iconFailed = true;
+        }
+
+        // Keep the outgoing icon while the loader fades to the material glyph.
+        Binding on source {
+            when: root.hasIcon
+            value: root.iconSource
+            restoreMode: Binding.RestoreNone
         }
     }
 }

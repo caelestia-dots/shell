@@ -1,8 +1,7 @@
 import QtQuick
-import Quickshell
 import qs.components
 
-Image {
+StyledImage {
     id: root
 
     property bool hadPrevious
@@ -17,14 +16,6 @@ Image {
             opacityInAnim.type = hadPrevious ? fadeInAnim : fadeInLargeAnim;
             opacityInAnim.start();
         }
-    }
-
-    asynchronous: true
-    fillMode: Image.PreserveAspectCrop
-
-    sourceSize: {
-        const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
-        return Qt.size(width * dpr, height * dpr);
     }
 
     retainWhileLoading: true

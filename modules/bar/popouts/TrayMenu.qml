@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import Quickshell
-import Quickshell.Widgets
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
@@ -130,10 +129,9 @@ StackView {
 
                             active: item.modelData.icon !== ""
 
-                            sourceComponent: IconImage {
-                                asynchronous: true
+                            sourceComponent: StyledImage {
+                                type: StyledImage.Icon
                                 implicitSize: label.implicitHeight
-
                                 source: item.modelData.icon
                             }
                         }

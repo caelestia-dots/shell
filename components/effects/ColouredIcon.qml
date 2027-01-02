@@ -1,16 +1,15 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Quickshell.Widgets
 import Caelestia.Multimedia
+import qs.components
 
-IconImage {
+StyledImage {
     id: root
 
     required property color colour
 
-    asynchronous: true
-
+    type: StyledImage.Icon
     layer.enabled: true
     layer.effect: Colouriser {
         sourceColor: analyser.dominantColour
@@ -19,7 +18,7 @@ IconImage {
         VisualAnalyser {
             id: analyser
 
-            source: root.source
+            source: root.loadedSource
         }
     }
 }
