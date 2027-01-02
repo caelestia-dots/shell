@@ -23,9 +23,22 @@ Item {
             // " - " (standard hyphen), " — " (em dash), " – " (en dash)
             const parts = title.split(/\s+[\-\u2013\u2014]\s+/);
             if (parts.length > 1)
-                return parts[parts.length - 1].trim();
+                return limitLength(parts[parts.length - 1].trim());
         }
-        return title;
+        return limitLength(title);
+    }
+
+    // Cuts the title to maxLength characters (0 = no limit). The pixel elide
+    // below still applies, this only stops short titles from filling the bar.
+    function limitLength(title: string): string {
+        const max = Config.bar.activeWindow.maxLength;
+        if (max <= 0)
+            return title;
+        // Spread so emojis and other surrogate pairs count as one character
+        const chars = [...title];
+        if (chars.length <= max)
+            return title;
+        return chars.slice(0, max).join("").replace(/\s+$/, "") + "…";
     }
 
     property bool animateTitleChange: true

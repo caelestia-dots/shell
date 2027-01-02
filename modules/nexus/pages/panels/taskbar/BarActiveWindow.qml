@@ -38,11 +38,22 @@ PageBase {
         }
 
         ToggleRow {
-            last: true
             text: Tr.tr("Popout on hover")
             subtext: Tr.tr("Show a window details popout when hovering")
             checked: Config.bar.popouts.activeWindow
             onToggled: GlobalConfig.bar.popouts.activeWindow = checked
+        }
+
+        StepperRow {
+            last: true
+            // TRANSLATORS: maximum number of characters of the window title shown in the bar
+            label: Tr.trCtx("Max title length", "taskbar active window")
+            subtext: Tr.tr("0 means no limit")
+            value: Config.bar.activeWindow.maxLength
+            from: 0
+            to: 200
+            stepSize: 5
+            onMoved: v => GlobalConfig.bar.activeWindow.maxLength = v
         }
     }
 }
