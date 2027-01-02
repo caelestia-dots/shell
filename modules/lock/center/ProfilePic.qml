@@ -15,20 +15,32 @@ Item {
 
     required property int centerWidth
     readonly property color bgColour: Colours.tPalette.surfaceContainerHighest
+    readonly property rect bounds: {
+        // Force update when the shape, its height, or its progress changes
+        CUtils.dependency(shape.height);
+        CUtils.dependency(shape.shape);
+        CUtils.dependency(shape.morphProgress);
+        return shape.pathBounds();
+    }
 
     implicitWidth: Math.round(centerWidth * 0.7)
-    implicitHeight: {
-        CUtils.dependency(shape.height); // Force update when shape height changes
-        return shape.pathBounds().height;
-    }
+    implicitHeight: bounds.height
 
     MaterialShape {
         id: shape
 
         anchors.centerIn: parent
+        anchors.verticalCenterOffset: (height - root.bounds.height) / 2 - root.bounds.y
         implicitSize: root.implicitWidth
 
-        shape: MaterialShape.ClamShell
+        shape: {
+            if (Config.lock.pfpShape === MaterialShape.Custom) {
+                console.warn(lc, `"Custom" cannot be used for pfpShape; falling back to "ClamShell"`);
+                return MaterialShape.ClamShell;
+            }
+
+            return Config.lock.pfpShape;
+        }
         color: Qt.alpha(root.bgColour, 1)
         opacity: root.bgColour.a
         layer.enabled: true
@@ -54,5 +66,12 @@ Item {
         layer.effect: Mask {
             maskSource: shape
         }
+    }
+
+    LoggingCategory {
+        id: lc
+
+        name: "caelestia.qml.lock"
+        defaultLogLevel: LoggingCategory.Info
     }
 }
