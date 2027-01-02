@@ -13,6 +13,7 @@ ScrollBar {
     property bool animating
     property bool _updatingFromFlickable: false
     property bool _updatingFromUser: false
+    property bool _initialized: false
 
     onHoveredChanged: {
         if (hovered)
@@ -44,6 +45,7 @@ ScrollBar {
                 nonAnimPosition = Math.max(0, Math.min(1, flickable.contentY / (contentHeight - height)));
             }
         }
+        _initialized = true;
     }
     implicitWidth: Tokens.padding.extraSmall
 
@@ -83,6 +85,10 @@ ScrollBar {
     // Sync nonAnimPosition with flickable when not animating
     Connections {
         function onContentYChanged() {
+            if (root._initialized && root.flickable.contentHeight > root.flickable.height) {
+                root.shouldBeActive = true;
+                hideDelay.restart();
+            }
             if (!root.animating && !fullMouse.pressed) {
                 root._updatingFromFlickable = true;
                 const contentHeight = root.flickable.contentHeight;
@@ -121,26 +127,21 @@ ScrollBar {
         id: fullMouse
 
         function onWheel(event: WheelEvent): void {
+            if (!root.flickable)
+                return;
+            const minY = root.flickable.originY - root.flickable.topMargin;
+            const maxY = Math.max(minY, root.flickable.originY + root.flickable.contentHeight + root.flickable.bottomMargin - root.flickable.height);
+            if (maxY <= minY)
+                return;
+            const step = event.angleDelta.y > 0 ? -80 : event.angleDelta.y < 0 ? 80 : 0;
+            if (step === 0)
+                return;
             root.animating = true;
             root._updatingFromUser = true;
-            let newPos = root.nonAnimPosition;
-            if (event.angleDelta.y > 0)
-                newPos = Math.max(0, root.nonAnimPosition - 0.1);
-            else if (event.angleDelta.y < 0)
-                newPos = Math.min(1 - root.size, root.nonAnimPosition + 0.1);
-            root.nonAnimPosition = newPos;
-            // Update flickable position
-            // Map scrollbar position [0, 1-size] to contentY [0, maxContentY]
-            if (root.flickable) {
-                const contentHeight = root.flickable.contentHeight;
-                const height = root.flickable.height;
-                if (contentHeight > height) {
-                    const maxContentY = contentHeight - height;
-                    const maxPos = 1 - root.size;
-                    const contentY = maxPos > 0 ? (newPos / maxPos) * maxContentY : 0;
-                    root.flickable.contentY = Math.max(0, Math.min(maxContentY, contentY));
-                }
-            }
+            const nextY = Math.max(minY, Math.min(maxY, root.flickable.contentY + step));
+            root.flickable.contentY = nextY;
+            const maxPos = 1 - root.size;
+            root.nonAnimPosition = maxPos > 0 ? ((nextY - minY) / (maxY - minY)) * maxPos : 0;
         }
 
         anchors.fill: parent
