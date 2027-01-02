@@ -54,22 +54,24 @@ in {
         default = "";
         description = "Caelestia shell extra configs written to shell.json";
       };
+      config = {
+        settings = mkOption {
+          type = types.attrsOf types.anything;
+          default = {};
+          description = "Caelestia config settings";
+        };
+        extraConfig = mkOption {
+          type = types.str;
+          default = "";
+          description = "Caelestia extra configs written to config.json";
+        };
+      };
       cli = {
         enable = mkEnableOption "Enable Caelestia CLI";
         package = mkOption {
           type = types.package;
           default = cli-default;
           description = "The package of Caelestia CLI"; # Doesn't override the shell's CLI, only change from home.packages
-        };
-        settings = mkOption {
-          type = types.attrsOf types.anything;
-          default = {};
-          description = "Caelestia CLI settings";
-        };
-        extraConfig = mkOption {
-          type = types.str;
-          default = "";
-          description = "Caelestia CLI extra configs written to cli.json";
         };
       };
     };
@@ -126,8 +128,8 @@ in {
         "caelestia/shell.json" = lib.mkIf (shouldGenerate cfg) {
           text = mkConfig cfg;
         };
-        "caelestia/cli.json" = lib.mkIf (shouldGenerate cfg.cli) {
-          text = mkConfig cfg.cli;
+        "caelestia/config.json" = lib.mkIf (shouldGenerate cfg.config) {
+          text = mkConfig cfg.config;
         };
       };
 
