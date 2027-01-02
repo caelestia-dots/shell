@@ -21,7 +21,9 @@ namespace caelestia::shell::config {
 ENUM(BarWorkspaceDisplay, Shapes, Text, Icons)
 ENUM(BarWorkspaceCapitalisation, Preserve, Upper, Lower)
 ENUM(LyricsBackend, Auto, Local, LRCLIB, NetEase)
-ENUM(GpuType, Auto, Nvidia, Generic, None)
+// Intel is appended rather than slotted next to Nvidia: modules/nexus/pages/ServicesPage.qml
+// indexes its MenuItem list by ordinal, so appending keeps existing indices intact.
+ENUM(GpuType, Auto, Nvidia, Generic, None, Intel)
 ENUM(NotifsFullscreen, On, Off)
 ENUM(TemperatureUnit, Auto, Celsius, Fahrenheit, Kelvin)
 ENUM(DataUnit, Binary, Decimal)
