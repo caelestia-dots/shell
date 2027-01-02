@@ -51,11 +51,6 @@ StyledRect {
             Layout.fillHeight: true
 
             SparklineItem {
-                id: sparkline
-
-                property real targetMax: 1024
-                property real smoothMax: targetMax
-
                 anchors.fill: parent
                 line1: NetworkUsage.uploadBuffer
                 line1Color: Colours.palette.secondary
@@ -63,32 +58,9 @@ StyledRect {
                 line2: NetworkUsage.downloadBuffer
                 line2Color: Colours.palette.tertiary
                 line2FillAlpha: 0.2
-                maxValue: smoothMax
+                maxValue: Math.max(NetworkUsage.downloadBuffer.maximum, NetworkUsage.uploadBuffer.maximum, 1024)
+                slideProgress: 1
                 historyLength: NetworkUsage.historyLength
-
-                Connections {
-                    function onValuesChanged(): void {
-                        sparkline.targetMax = Math.max(NetworkUsage.downloadBuffer.maximum, NetworkUsage.uploadBuffer.maximum, 1024);
-                        slideAnim.restart();
-                    }
-
-                    target: NetworkUsage.downloadBuffer
-                }
-
-                NumberAnimation {
-                    id: slideAnim
-
-                    target: sparkline
-                    property: "slideProgress"
-                    from: 0
-                    to: 1
-                    easing.type: Easing.Linear
-                    duration: GlobalConfig.dashboard.resourceUpdateInterval
-                }
-
-                Behavior on smoothMax {
-                    Anim {}
-                }
             }
 
             // "Collecting data" placeholder
