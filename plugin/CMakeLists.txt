@@ -34,8 +34,19 @@ qt_extract_metatypes(caelestia-util)
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/include")
 file(CREATE_LINK "${CMAKE_CURRENT_SOURCE_DIR}/src/util" "${CMAKE_CURRENT_BINARY_DIR}/include/util" SYMBOLIC)
 target_include_directories(caelestia-util PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/include")
-target_link_libraries(caelestia-util PUBLIC Qt::Core Qt::Gui Qt::Multimedia)
+target_link_libraries(caelestia-util PUBLIC Qt::Core Qt::Gui)
 set_target_properties(caelestia-util PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 add_subdirectory(3rdparty/rgbcx)
 add_subdirectory(src/Caelestia)
+
+if(BUILD_TESTING)
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    enable_testing()
+
+    qt_add_executable(tst-mediatypes tests/tst_mediatypes.cpp)
+    target_link_libraries(tst-mediatypes PRIVATE caelestia-models caelestia-util Qt::Quick Qt::Test)
+    add_test(NAME mediatypes COMMAND tst-mediatypes)
+    # Enables MangoHud's implicit Vulkan layer, see caelestia-dots/shell#2445
+    set_tests_properties(mediatypes PROPERTIES ENVIRONMENT "MANGOHUD=1")
+endif()
