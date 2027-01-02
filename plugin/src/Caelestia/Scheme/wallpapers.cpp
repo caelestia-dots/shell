@@ -28,7 +28,13 @@ Wallpapers::Wallpapers(QObject* parent)
         m_model->setPath(wallpaperDir());
     });
 
-    connect(&m_watcher, &utils::FileWatcher::changed, this, &Wallpapers::loadState);
+    connect(&m_watcher, &utils::FileWatcher::changed, this, [this] {
+        bool ok = false;
+        const auto path = wallpaper::currentWallpaper(&ok);
+        if (ok)
+            emit stateWritten(path);
+        loadState();
+    });
 
     loadState();
 }

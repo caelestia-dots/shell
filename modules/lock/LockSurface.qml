@@ -8,6 +8,7 @@ import Caelestia.Multimedia
 import Caelestia.Scheme
 import Caelestia.State
 import qs.components
+import qs.services
 
 WlSessionLockSurface {
     id: root
@@ -189,7 +190,7 @@ WlSessionLockSurface {
         id: wallpaperBackground
 
         Visual {
-            source: Wallpapers.current
+            source: WorkspaceWallpapers.forScreen(root.screen)
             playing: PersistentState.wallpaperPlaying
         }
     }

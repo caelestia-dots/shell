@@ -55,6 +55,9 @@ signals:
     void currentCommittedChanged();
     void coloursChanged();
 
+    /// Emitted for every valid wallpaper written to the state, even if it is already the current one.
+    void stateWritten(const QString& path);
+
     void analysisDone(bool committed);
 
 private:
