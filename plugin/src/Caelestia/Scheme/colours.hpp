@@ -190,6 +190,8 @@ signals:
 
 private:
     bool m_committed = true;
+    quint64 m_generation = 1;
+    quint64 m_previewGeneration = 0;
 
     ColourPalette* const m_palette;
     ColourPalette* const m_tPalette;
@@ -205,8 +207,6 @@ private:
     void loadState();
     void loadSchemes();
     void setState(const QString& scheme, const QString& flavour, lib::Mode mode, bool commit, SmartSchemeOpts smart);
-    QFuture<void> applyState(
-        const QString& scheme, const QString& flavour, lib::Mode mode, bool committed, SmartSchemeOpts smart);
     void applyState(const lib::SchemeData& data, bool committed = false);
     void syncTPalette();
 };

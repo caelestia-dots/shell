@@ -153,7 +153,10 @@ Colours::Colours(QObject* parent)
     , m_palette(new ColourPalette(this))
     , m_tPalette(new ColourPalette(this))
     , m_watcher(lib::statePath()) {
-    connect(&m_watcher, &utils::FileWatcher::changed, this, &Colours::loadState);
+    connect(&m_watcher, &utils::FileWatcher::changed, this, [this] {
+        ++m_generation;
+        loadState();
+    });
 
     const auto* transparency = config::ConfigSingleton::instance()->appearance()->transparency();
     connect(transparency, &config::AppearanceTransparency::enabledChanged, this, &Colours::updateLayer);
@@ -165,7 +168,7 @@ Colours::Colours(QObject* parent)
         if (committed || !lib::Scheme::dynamicNames().contains(m_state.name))
             return;
 
-        applyState(
+        setState(
             m_state.name, m_state.flavour, m_state.mode, false, caelestia::config::Config::instance().scheme().smart());
     });
 
@@ -209,6 +212,7 @@ void Colours::commit() {
     if (m_committed)
         return;
 
+    ++m_generation;
     theme::Theme(m_state).apply().onFailed(this, [](const std::exception& e) {
         qCWarning(lcColours) << "Failed to apply theme:" << e.what();
     });
@@ -218,7 +222,12 @@ void Colours::commit() {
 }
 
 void Colours::reset() {
-    if (!m_committed)
+    // A preview can still be resolving while the displayed colours are committed.
+    const bool preview = m_generation == m_previewGeneration;
+    if (preview)
+        ++m_generation;
+
+    if (!m_committed || (preview && m_state.name.isEmpty()))
         loadState();
 }
 
@@ -322,10 +331,13 @@ void Colours::updateLayer() {
 
 void Colours::loadState() {
     bool ok;
-    wallpaper::currentScheme(&ok).then(this, [this, ok](const lib::SchemeData& data) {
+    wallpaper::currentScheme(&ok).then(this, [this, ok, generation = m_generation](const lib::SchemeData& data) {
+        if (generation != m_generation)
+            return;
+
         applyState(data, true);
 
-        if (!ok)
+        if (!ok && generation == m_generation)
             lib::saveState(data);
     });
 }
@@ -346,18 +358,19 @@ void Colours::loadSchemes() {
 
 void Colours::setState(
     const QString& scheme, const QString& flavour, lib::Mode mode, bool commit, SmartSchemeOpts smart) {
-    applyState(scheme, flavour, mode, false, smart).then(this, [this, commit] {
-        if (commit)
-            this->commit();
-    });
-}
+    const auto generation = ++m_generation;
+    if (!commit)
+        m_previewGeneration = generation;
 
-QFuture<void> Colours::applyState(
-    const QString& scheme, const QString& flavour, lib::Mode mode, bool committed, SmartSchemeOpts smart) {
-    return resolveScheme(scheme, flavour, mode, smart)
+    resolveScheme(scheme, flavour, mode, smart)
         .then(this,
-            [this, committed](const lib::SchemeData& data) {
-                applyState(data, committed);
+            [this, generation, commit](const lib::SchemeData& data) {
+                if (generation != m_generation)
+                    return;
+
+                applyState(data);
+                if (commit && generation == m_generation)
+                    this->commit();
             })
         .onFailed(this, [](const std::exception& e) {
             qCCritical(lcColours) << "Failed to apply scheme:" << e.what();
