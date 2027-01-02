@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
 import M3Shapes
@@ -143,6 +145,7 @@ Item {
                     }
 
                     LyricsAndSelector {
+                        screenState: root.screenState
                         Layout.fillHeight: true
                         implicitWidth: Tokens.sizes.dashboard.mediaSectionWidth
                     }

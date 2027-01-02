@@ -15,4 +15,7 @@ PersistentProperties {
     // Dashboard state
     property int dashboardTab
     property date dashboardDate: new Date()
+
+    // Media tab
+    property bool showLyrics: true
 }
