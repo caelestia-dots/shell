@@ -958,6 +958,7 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
         "lyricsDir": "~/Music/lyrics/",
         "sessionGif": "root:/assets/kurukuru.gif",
         "mediaGif": "root:/assets/bongocat.gif",
+        "mediaPausedGif": "",
         "noNotifsPic": "root:/assets/dino.png",
         "lockNoNotifsPic": "root:/assets/dino.png"
     }
