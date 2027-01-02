@@ -15,10 +15,21 @@ StyledRect {
     readonly property int padding: Config.bar.clock.background ? Tokens.padding.medium : Tokens.padding.extraSmall
     readonly property var font: Tokens.font.body.builders.small.scale(1.1)
 
-    function fontFor(text: string, metricWidth: int): font {
-        // We don't count seconds for the max width because it changes too often
-        const scale = text === "11" ? 1.15 : Math.min(1.05, Math.max(hourMetrics.width, minMetrics.width) / metricWidth);
-        return root.font.width(scale * 100).letterSpacing(scale).build();
+    // Tabular figures: every digit has the same advance width, so the clock
+    // columns stop shifting as digits change (same pattern as Preview.qml)
+    function withTnum(f: font): font {
+        const out = Qt.font(f);
+        out.features = Object.assign({}, out.features, {
+            "tnum": 1
+        });
+        return out;
+    }
+
+    // Fixed font for every row: with tabular figures each digit occupies the
+    // same advance, so no per-line scaling is needed to keep columns steady.
+    // letterSpacing is absolute, tightened 1.25px from the previous scale value.
+    function fontFor(): font {
+        return root.withTnum(root.font.width(105).letterSpacing(-0.2).build());
     }
 
     implicitWidth: Tokens.sizes.bar.innerWidth
@@ -40,8 +51,21 @@ StyledRect {
             visible: active
 
             sourceComponent: MaterialIcon {
+                id: icon
+
                 text: "calendar_month"
                 color: root.colour
+
+                transform: Translate {
+                    x: Math.round(iconMetrics.advanceWidth / 2 - (iconMetrics.tightBoundingRect.x + iconMetrics.tightBoundingRect.width / 2))
+                }
+
+                TextMetrics {
+                    id: iconMetrics
+
+                    text: icon.text
+                    font: icon.font
+                }
             }
         }
 
@@ -54,17 +78,17 @@ StyledRect {
             sourceComponent: ColumnLayout {
                 spacing: layout.spacing - 4
 
-                StyledText {
+                InkCentredText {
                     Layout.alignment: Qt.AlignHCenter
                     text: Time.format("ddd")
                     font: Tokens.font.body.builders.small.scale(0.9).build()
                     color: root.colour
                 }
 
-                StyledText {
+                InkCentredText {
                     Layout.alignment: Qt.AlignHCenter
                     text: Time.format("d")
-                    font: root.font.scale(1.1).build()
+                    font: root.withTnum(root.font.scale(1.1).build())
                     color: root.colour
                 }
 
@@ -80,68 +104,75 @@ StyledRect {
             }
         }
 
-        StyledText {
+        InkCentredText {
             Layout.alignment: Qt.AlignHCenter
             text: Time.hourStr
-            font: root.fontFor(text, hourMetrics.width)
+            metricsText: "00"
+            font: root.fontFor()
             color: root.colour
-
-            TextMetrics {
-                id: hourMetrics
-
-                font: root.font.build()
-                text: Time.hourStr
-            }
         }
 
-        StyledText {
-            Layout.topMargin: -parent.spacing - 4
+        // Row margins tightened so inter-row ink gap ≈ inter-digit gap
+        InkCentredText {
+            Layout.topMargin: -parent.spacing - 7
             Layout.alignment: Qt.AlignHCenter
             text: Time.minuteStr
-            font: root.fontFor(text, minMetrics.width)
+            metricsText: "00"
+            font: root.fontFor()
             color: root.colour
-
-            TextMetrics {
-                id: minMetrics
-
-                font: root.font.build()
-                text: Time.minuteStr
-            }
         }
 
         Loader {
-            Layout.topMargin: -parent.spacing - 4
+            Layout.topMargin: -parent.spacing - 7
             Layout.alignment: Qt.AlignHCenter
             asynchronous: true
             active: Config.bar.clock.showSeconds
             visible: active
 
-            sourceComponent: StyledText {
+            sourceComponent: InkCentredText {
                 text: Time.format("ss")
-                font: root.fontFor(text, secMetrics.width)
+                metricsText: "00"
+                font: root.fontFor()
                 color: root.colour
-
-                TextMetrics {
-                    id: secMetrics
-
-                    font: root.font.build()
-                    text: Time.format("ss")
-                }
             }
         }
 
         Loader {
-            Layout.topMargin: -parent.spacing - 4
+            Layout.topMargin: -parent.spacing - 7
             Layout.alignment: Qt.AlignHCenter
             asynchronous: true
             active: Units.twelveHourClock
             visible: active
 
-            sourceComponent: StyledText {
+            sourceComponent: InkCentredText {
                 text: Time.amPmStr.toLowerCase()
                 font: Tokens.font.body.builders.small.scale(0.9).build()
                 color: root.colour
             }
+        }
+    }
+
+    // Align rows by glyph ink instead of the advance box: box-centred rows
+    // still read as misaligned because glyph side bearings put the ink off
+    // centre (tabular figures especially), so each row is shifted by the
+    // offset between its ink centre and advance centre. That puts the
+    // calendar icon, clock digits and am/pm marker on one visual axis.
+    component InkCentredText: StyledText {
+        id: row
+
+        // Ticking rows measure a fixed reference string so the shift never
+        // moves as digits change.
+        property string metricsText: row.text
+
+        transform: Translate {
+            x: Math.round(metrics.advanceWidth / 2 - (metrics.tightBoundingRect.x + metrics.tightBoundingRect.width / 2))
+        }
+
+        TextMetrics {
+            id: metrics
+
+            text: row.metricsText
+            font: row.font
         }
     }
 }
