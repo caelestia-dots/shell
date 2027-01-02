@@ -2,11 +2,11 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
-import Quickshell.Widgets
 import Caelestia.Components
 import Caelestia.Config
 import Caelestia.Models
 import Caelestia.Scheme
+import qs.components
 import qs.components.controls
 
 ButtonRow {
@@ -106,12 +106,12 @@ ButtonRow {
             implicitHeight: icon.implicitHeight + padding * 2
             onClicked: root.invoke(modelData)
 
-            IconImage {
+            StyledImage {
                 id: icon
 
                 anchors.centerIn: parent
+                type: StyledImage.Icon
                 implicitSize: Math.round(Tokens.font.icon.medium.pointSize * 1.3)
-                asynchronous: true
                 source: Quickshell.iconPath(button.modelData.identifier)
             }
         }

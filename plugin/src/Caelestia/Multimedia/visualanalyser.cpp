@@ -46,21 +46,32 @@ void VisualAnalyser::componentComplete() {
 }
 
 void VisualAnalyser::resolve() {
-    const QUrl url(m_source);
+    if (m_analysis.dominant.isValid()) {
+        m_analysis = {};
+        emit dominantColourChanged();
+        emit luminanceChanged();
+    }
+    if (m_source.isEmpty())
+        return;
+
+    const auto source =
+        m_source.startsWith(u"image://icon//") ? m_source.sliced(QStringView(u"image://icon/").size()) : m_source;
+    const QUrl url(source);
     if (RemoteCache::isRemote(url)) {
         RemoteCache::instance()->fetch(url).then(this, [this, url](const QUrl& file) {
-            if (QUrl(m_source) == url)
+            if (QUrl(m_source) == url) // image://icon// can't be remote, so this is fine
                 analyse(file.toLocalFile());
         });
     } else if (url.scheme() == u"image") {
         analyseProvider(url);
     } else {
-        analyse(url.isLocalFile() ? url.toLocalFile() : m_source);
+        analyse(url.isLocalFile() ? url.toLocalFile() : source);
     }
 }
 
 void VisualAnalyser::analyse(const QString& path) {
-    apply(media::analyseForPath(path));
+    if (!path.isEmpty())
+        apply(media::analyseForPath(path));
 }
 
 void VisualAnalyser::analyseProvider(const QUrl& url) {
@@ -75,20 +86,21 @@ void VisualAnalyser::analyseProvider(const QUrl& url) {
     // Keep the ?path= / ?fallback= query, drop only scheme, host and leading slash
     const auto id = url.toString(QUrl::RemoveScheme | QUrl::RemoveAuthority).mid(1);
 
+    QImage image;
     if (base->imageType() == QQmlImageProviderBase::Image) {
         auto* const provider = static_cast<QQuickImageProvider*>(base);
-        apply(QtConcurrent::run([provider, id] {
-            QSize size;
-            return media::analyseImage(provider->requestImage(id, &size, k_providerSize));
-        }));
+        image = provider->requestImage(id, nullptr, k_providerSize).copy();
     } else if (base->imageType() == QQmlImageProviderBase::Pixmap) {
         auto* const provider = static_cast<QQuickImageProvider*>(base);
-        QSize size;
-        auto image = provider->requestPixmap(id, &size, k_providerSize).toImage();
-        apply(QtConcurrent::run([image = std::move(image)] {
-            return media::analyseImage(image);
-        }));
+        image = provider->requestPixmap(id, nullptr, k_providerSize).toImage();
     }
+
+    if (image.isNull())
+        return;
+
+    apply(QtConcurrent::run([image = std::move(image)] {
+        return media::analyseImage(image);
+    }));
 }
 
 void VisualAnalyser::apply(QFuture<media::Analysis> future) {

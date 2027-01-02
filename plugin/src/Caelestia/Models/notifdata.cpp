@@ -5,10 +5,12 @@
 #include <qdatetime.h>
 #include <qfile.h>
 #include <qimage.h>
+#include <qimagereader.h>
 #include <qloggingcategory.h>
 #include <qmetaobject.h>
 #include <qqml.h>
 #include <qquickimageprovider.h>
+#include <qtconcurrentrun.h>
 #include <quuid.h>
 
 #include <caelestia/utils/process.hpp>
@@ -31,7 +33,7 @@ using Qt::StringLiterals::operator""_s;
 namespace {
 
 constexpr int k_cacheVersion = 1;
-constexpr QSize k_providerCacheSize(64, 64);
+constexpr QSize k_cacheSize(128, 128);
 
 template <typename T> bool assign(T& field, const T& value) {
     if (field == value)
@@ -62,19 +64,39 @@ QString keyForImage(const QImage& image) {
     return QString::fromLatin1(hash.result().toHex());
 }
 
-QByteArray readFile(const QString& path) {
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
-        return {};
-    return file.readAll();
-}
-
 QByteArray encodeImage(const QImage& image) {
     QByteArray bytes;
     QBuffer buffer(&bytes);
     buffer.open(QIODevice::WriteOnly);
     image.save(&buffer, "PNG");
     return bytes;
+}
+
+// Smallest size covering k_cacheSize, never upscaled
+QSize cacheSizeFor(const QSize& size) {
+    const auto scaled = size.scaled(k_cacheSize, Qt::KeepAspectRatioByExpanding);
+    return scaled.width() < size.width() ? scaled : size;
+}
+
+QByteArray readThumbnail(QFile& file) {
+    const auto readRaw = [&file] {
+        file.seek(0);
+        return file.readAll();
+    };
+
+    QImageReader reader(&file);
+    const auto size = reader.size();
+    const auto scaled = cacheSizeFor(size);
+    if (!size.isValid() || scaled == size)
+        return readRaw();
+
+    reader.setScaledSize(scaled);
+    const auto image = reader.read();
+    return image.isNull() ? readRaw() : encodeImage(image);
+}
+
+QString thumbnailKey(const QString& path) {
+    return utils::Cache::keyForPath(path, QString::number(k_cacheSize.width()));
 }
 
 } // namespace
@@ -367,8 +389,12 @@ void NotifData::cacheIcon() {
     if (!path.startsWith(u'/'))
         return;
 
-    storeImage(m_appIcon, utils::Cache::keyForPath(path), [path] {
-        return readFile(path);
+    auto file = std::make_shared<QFile>(path);
+    if (!file->open(QIODevice::ReadOnly))
+        return;
+
+    storeImage(m_appIcon, thumbnailKey(path), [file = std::move(file)] {
+        return readThumbnail(*file);
     });
 }
 
@@ -376,11 +402,17 @@ void NotifData::cacheImage() {
     if (m_image.isEmpty() || m_image.startsWith(imageCache().dir()))
         return;
 
-    const QUrl url(m_image);
+    const auto source =
+        m_image.startsWith(u"image://icon//") ? m_image.sliced(QStringView(u"image://icon/").size()) : m_image;
+    const QUrl url(source);
     if (url.scheme() != u"image") {
-        const auto path = url.isLocalFile() ? url.toLocalFile() : m_image;
-        storeImage(m_image, utils::Cache::keyForPath(path), [path] {
-            return readFile(path);
+        const auto path = url.isLocalFile() ? url.toLocalFile() : source;
+        auto file = std::make_shared<QFile>(path);
+        if (!file->open(QIODevice::ReadOnly))
+            return;
+
+        storeImage(m_image, thumbnailKey(path), [file = std::move(file)] {
+            return readThumbnail(*file);
         });
         return;
     }
@@ -404,51 +436,65 @@ void NotifData::cacheImage() {
     // Keep the ?path= / ?fallback= query, drop only scheme, host and leading slash
     const auto id = url.toString(QUrl::RemoveScheme | QUrl::RemoveAuthority).mid(1);
 
-    QFuture<QImage> image;
+    QImage image;
     if (base->imageType() == QQmlImageProviderBase::Image) {
         auto* const provider = static_cast<QQuickImageProvider*>(base);
-        image = QtFuture::makeReadyValueFuture(provider).then(QtFuture::Launch::Async, [id](QQuickImageProvider* p) {
-            return p->requestImage(id, nullptr, k_providerCacheSize);
-        });
+        image = provider->requestImage(id, nullptr, k_cacheSize).copy();
     } else if (base->imageType() == QQmlImageProviderBase::Pixmap) {
         auto* const provider = static_cast<QQuickImageProvider*>(base);
-        image = QtFuture::makeReadyValueFuture(provider->requestPixmap(id, nullptr, k_providerCacheSize).toImage());
+        image = provider->requestPixmap(id, nullptr, k_cacheSize).toImage();
     } else {
         qCWarning(lcNotifData) << "Failed to cache image from provider - unsupported image type";
         return;
     }
 
-    image
-        .then(QtFuture::Launch::Async,
-            [](const QImage& img) {
-                return std::pair{ keyForImage(img), img };
-            })
-        .then(this, [this](const std::pair<QString, QImage>& result) {
-            storeImage(m_image, result.first, [img = result.second] {
-                return encodeImage(img);
-            });
+    if (image.isNull())
+        return;
+
+    QtConcurrent::run([img = std::move(image)] {
+        const auto thumbnail = img.scaled(cacheSizeFor(img.size()), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        return std::pair{ keyForImage(thumbnail), thumbnail };
+    }).then(this, [this, original = m_image](const std::pair<QString, QImage>& result) {
+        if (m_image != original)
+            return;
+
+        storeImage(m_image, result.first, [img = result.second] {
+            return encodeImage(img);
         });
+    });
 }
 
 void NotifData::storeImage(QString& target, const QString& key, utils::Cache::Producer producer) {
     if (key.isEmpty())
         return;
 
-    imageCache().lookup(key).then(this, [this, &target, key, producer = std::move(producer)](const QUrl& cached) {
-        if (!cached.isEmpty()) {
-            target = cached.toLocalFile();
-            emit changed();
-            return;
-        }
-
-        imageCache().store(key, producer).then(this, [this, &target, key](bool ok) {
-            if (!ok)
+    imageCache().lookup(key).then(
+        this, [this, &target, original = target, key, producer = std::move(producer)](const QUrl& cached) {
+            if (target != original)
                 return;
 
-            target = imageCache().pathFor(key);
-            emit changed();
+            if (!cached.isEmpty()) {
+                target = cached.toLocalFile();
+                if (&target == &m_image)
+                    emit imageChanged();
+                else
+                    emit appIconChanged();
+                emit changed();
+                return;
+            }
+
+            imageCache().store(key, producer).then(this, [this, &target, original, key](bool ok) {
+                if (!ok || target != original)
+                    return;
+
+                target = imageCache().pathFor(key);
+                if (&target == &m_image)
+                    emit imageChanged();
+                else
+                    emit appIconChanged();
+                emit changed();
+            });
         });
-    });
 }
 
 } // namespace caelestia::shell::models
