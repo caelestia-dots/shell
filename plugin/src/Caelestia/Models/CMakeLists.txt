@@ -2,6 +2,7 @@ qml_module(caelestia-models
     URI Caelestia.Models
     INCLUDE_PREFIX models
     SOURCES
+        fileshelfmodel.cpp
         filesystemmodel.cpp
         filtermodel.cpp
         appdb.cpp
