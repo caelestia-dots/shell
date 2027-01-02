@@ -14,5 +14,6 @@ qml_module(caelestia-settings
         changebatcher.cpp
     LIBRARIES
         caelestia-util
-        caelestia::caelestia
 )
+# settingsfile.hpp exposes the lib's FileWatcher
+target_link_libraries(caelestia-settings PUBLIC caelestia::caelestia)
