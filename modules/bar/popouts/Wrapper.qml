@@ -28,6 +28,8 @@ Item {
     property alias currentName: popoutState.currentName
     property alias hasCurrent: popoutState.hasCurrent
     property real currentCenter
+    property real currentTop
+    property real currentBottom
 
     property string detachedMode
     property string queuedMode
