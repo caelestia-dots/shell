@@ -37,3 +37,9 @@ qml_module(caelestia-services
         Caelestia
         Caelestia.Config
 )
+
+option(BUILD_TESTING "Build the tests" ON)
+if(BUILD_TESTING)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
