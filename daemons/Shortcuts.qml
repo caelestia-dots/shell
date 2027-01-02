@@ -141,6 +141,37 @@ Scope {
 
     InternalIpc.Handler {
         function open(): void {
+            if (root.hasFullscreen)
+                return;
+            const screenState = ShellState.forActive();
+            if (!screenState)
+                return;
+            const dashCfg = Config.forScreen(screenState.modelData.name).dashboard;
+            if (!dashCfg.enabled || !dashCfg.showAgenda)
+                return;
+            screenState.dashboard = true;
+            screenState.dashboardTab = dashCfg.showDashboard ? 1 : 0;
+        }
+
+        function openDate(date: string): void {
+            if (!date || root.hasFullscreen)
+                return;
+            const screenState = ShellState.forActive();
+            if (!screenState)
+                return;
+            const dashCfg = Config.forScreen(screenState.modelData.name).dashboard;
+            if (!dashCfg.enabled || !dashCfg.showAgenda)
+                return;
+            screenState.pendingAgendaDate = date;
+            screenState.dashboard = true;
+            screenState.dashboardTab = dashCfg.showDashboard ? 1 : 0;
+        }
+
+        target: "agenda"
+    }
+
+    InternalIpc.Handler {
+        function open(): void {
             WindowFactory.create();
         }
 

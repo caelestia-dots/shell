@@ -4,6 +4,11 @@ project(caelestia-shell LANGUAGES CXX)
 
 include(GNUInstallDirs)
 
+option(BUILD_TESTING "Build tests" OFF)
+if(BUILD_TESTING)
+    include(CTest)
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)

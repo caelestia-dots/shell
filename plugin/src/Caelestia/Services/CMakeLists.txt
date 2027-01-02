@@ -21,6 +21,12 @@ qml_module(caelestia-services
         hyprdevices.cpp
         hyprextras.cpp
         recorder.cpp
+        Agenda/agendatypes.cpp
+        Agenda/icalparser.cpp
+        Agenda/todotxt.cpp
+        Agenda/providers.cpp
+        Agenda/secretstore.cpp
+        Agenda/agendaservice.cpp
     LIBRARIES
         Qt::Concurrent
         Qt::DBus
@@ -37,3 +43,10 @@ qml_module(caelestia-services
         Caelestia
         Caelestia.Config
 )
+
+target_include_directories(caelestia-services PRIVATE Agenda)
+
+if(Libsecret_FOUND)
+    target_link_libraries(caelestia-services PRIVATE PkgConfig::Libsecret)
+    target_compile_definitions(caelestia-services PRIVATE CAELESTIA_HAVE_LIBSECRET=1)
+endif()
