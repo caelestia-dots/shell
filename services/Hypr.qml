@@ -70,6 +70,10 @@ Singleton {
         return '"' + value.replace(/[\x00-\x1f\\"]/g, c => "\\" + c.charCodeAt(0).toString().padStart(3, "0")) + '"';
     }
 
+    function moveWindowToWorkspace(address: string, ws: var, follow: bool): void {
+        dispatch(`hl.dsp.window.move({ window = "address:0x${address}", workspace = ${luaString(String(ws))}, follow = ${follow} })`);
+    }
+
     function focusWorkspace(ws: var): void {
         dispatch(`hl.dsp.focus({ workspace = ${luaString(String(ws))} })`);
     }

@@ -137,6 +137,7 @@ ColumnLayout {
                         objectName: "taskbarWorkspaces"
                         screen: root.screen
                         fullscreen: root.fullscreen
+                        screenState: root.screenState
                     }
                 }
             }

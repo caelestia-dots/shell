@@ -25,6 +25,8 @@ ShellRoot {
         Brightness;
         LibConfig;
         Weather.reload();
+        WindowDrag;
+        WorkspacePolicy;
 
         if (GlobalConfig.utilities.vpn.enabled)
             VPN;

@@ -19,6 +19,7 @@ Item {
     required property real sdfBorderOffset
 
     readonly property alias dashboard: dashBg
+    readonly property alias missionControl: missionBg
     readonly property alias launcher: launcherBg
     readonly property alias session: sessionBg
     readonly property alias sidebar: sidebarBg
@@ -50,6 +51,13 @@ Item {
 
         panel: root.panels.dashboard
         deformAmount: 0.1
+    }
+
+    PanelBg {
+        id: missionBg
+
+        panel: root.panels.missionControl
+        deformAmount: 0.03
     }
 
     PanelBg {

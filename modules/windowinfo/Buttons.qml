@@ -14,6 +14,46 @@ ColumnLayout {
     required property var client
     property bool moveToWsExpanded
 
+    // The group grid is the sequential-numbering surface: ordinals over the
+    // monitor's own workspaces plus the New chip. With sequential numbering
+    // off, windowinfo reverts to the classic 1-10 decade grid of raw IDs.
+    readonly property bool smartWs: GlobalConfig.missionControl.sequentialNumbering
+    readonly property var group: {
+        if (!root.smartWs)
+            return null;
+        const monName = String(root.client?.workspace?.monitor?.name ?? "");
+        return WorkspaceGroups.groups.find(g => g.name === monName) ?? null;
+    }
+
+    // Only a no-op with auto compaction on, where the emptied source closes up
+    // and compaction renumbers the window back where it was; under vanilla
+    // numbering it is a real "next workspace", so the chip stays.
+    readonly property bool aloneOnLastWs: {
+        const wss = root.group?.workspaces ?? [];
+        const clientWs = String(root.client?.workspace?.address ?? "");
+        return wss.length > 0 && clientWs === wss[wss.length - 1] && Hypr.toplevelsForWs(clientWs).length === 1;
+    }
+
+    // First free ID above the group's own max, skipping IDs held anywhere else,
+    // so the new workspace appends to this monitor's strip and never steals a
+    // number from another monitor. Not WorkspaceGroups.nextFreeId(), which uses
+    // the global max and would jump past other monitors' numbers.
+    readonly property int newWsId: {
+        if (!root.smartWs)
+            return 0;
+        const own = (root.group?.workspaces ?? []).map(Number).filter(n => n > 0);
+        if (own.length === 0)
+            return 0;
+        const taken = new Set(Array.from(Hypr.workspaces?.values ?? []).map(w => {
+            const n = Number(w?.address);
+            return n > 0 && !Hypr.isSpecialWorkspace(w) ? n : 0;
+        }));
+        let id = Math.max(...own) + 1;
+        while (id < 10000 && taken.has(id))
+            id++;
+        return id < 10000 ? id : 0;
+    }
+
     anchors.fill: parent
     spacing: Tokens.spacing.small
 
@@ -89,7 +129,7 @@ ColumnLayout {
         }
 
         Repeater {
-            model: 10
+            model: root.smartWs ? 0 : 10
 
             WButton {
                 required property int index
@@ -105,6 +145,40 @@ ColumnLayout {
                 text: wsId
                 disabled: isCurrent
             }
+        }
+
+        Repeater {
+            model: root.smartWs ? root.group?.workspaces ?? [] : []
+
+            WButton {
+                required property string modelData
+
+                readonly property string wsId: modelData
+                readonly property bool isCurrent: root.client?.workspace?.address === wsId
+
+                onClicked: {
+                    if (root.client)
+                        Hypr.moveWindowToWorkspace(root.client.address, wsId, true);
+                }
+
+                color: isCurrent ? Colours.tPalette.surfaceContainerHighest : Colours.palette.tertiaryContainer
+                textColor: isCurrent ? Colours.palette.onSurface : Colours.palette.onTertiaryContainer
+                text: WorkspaceGroups.labelFor(wsId)
+                disabled: isCurrent
+            }
+        }
+
+        WButton {
+            visible: root.smartWs && root.newWsId > 0 && (GlobalConfig.missionControl.dynamicWorkspaces || !root.aloneOnLastWs)
+            text: Tr.tr("New")
+
+            onClicked: {
+                if (root.client && root.newWsId > 0)
+                    Hypr.moveWindowToWorkspace(root.client.address, root.newWsId, true);
+            }
+
+            color: Colours.palette.tertiaryContainer
+            textColor: Colours.palette.onTertiaryContainer
         }
     }
 

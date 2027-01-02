@@ -48,6 +48,15 @@ Item {
     SearchBar {
         id: search
 
+        function takeQuery(): void {
+            if (!root.screenState.launcherQuery)
+                return;
+            text += root.screenState.launcherQuery;
+            root.screenState.launcherQuery = "";
+            cursorPosition = text.length;
+            forceActiveFocus();
+        }
+
         objectName: "launcherSearch"
 
         anchors.left: parent.left
@@ -105,9 +114,16 @@ Item {
             }
         }
 
-        Component.onCompleted: forceActiveFocus()
+        Component.onCompleted: {
+            forceActiveFocus();
+            takeQuery();
+        }
 
         Connections {
+            function onLauncherQueryChanged(): void {
+                search.takeQuery();
+            }
+
             function onLauncherChanged(): void {
                 if (!root.screenState.launcher)
                     search.text = "";
