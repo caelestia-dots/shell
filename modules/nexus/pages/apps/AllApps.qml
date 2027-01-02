@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Widgets
 import Caelestia.Config
 import Caelestia.I18n
 import Caelestia.Scheme
@@ -55,8 +54,8 @@ PageBase {
                     anchors.rightMargin: Tokens.padding.largeIncreased
                     spacing: Tokens.spacing.medium
 
-                    IconImage {
-                        asynchronous: true
+                    StyledImage {
+                        type: StyledImage.Icon
                         implicitSize: Math.round(Tokens.font.icon.large.pointSize * 1.8)
                         source: Quickshell.iconPath(appItem.modelData.icon, "image-missing")
                     }

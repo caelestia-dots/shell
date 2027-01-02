@@ -29,11 +29,11 @@ Item {
             anchors.right: parent.right
             spacing: Tokens.spacing.medium
 
-            IconImage {
+            StyledImage {
                 id: icon
 
-                asynchronous: true
                 Layout.alignment: Qt.AlignVCenter
+                type: StyledImage.Icon
                 implicitSize: details.implicitHeight
                 source: Icons.getAppIcon(Hypr.activeToplevel?.lastIpcObject.class ?? "", "image-missing")
             }
