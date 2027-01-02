@@ -90,7 +90,6 @@ Item {
         playing: PersistentState.wallpaperPlaying && root.playing
         unloadDelay: 10000
         animate: false
-        layer.enabled: true
 
         onReadyChanged: {
             if (ready && source === root.source)
@@ -98,11 +97,22 @@ Item {
         }
     }
 
+    // Not a layer on `live`: while a texture source is live, Qt presents a second, identical frame after
+    // every update, so it must only be live while the transition needs it.
+    ShaderEffectSource {
+        id: liveTexture
+
+        anchors.fill: parent
+        sourceItem: live
+        live: transition.visible
+        visible: false
+    }
+
     ShaderEffect {
         id: transition
 
         property Item from
-        property Item to: live
+        property Item to: liveTexture
         property real progress: root.transitionProgress
 
         anchors.fill: parent
