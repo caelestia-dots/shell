@@ -113,7 +113,7 @@ Item {
         }
     }
 
-    MaterialIcon {
+    WindowIcon {
         id: icon
 
         anchors.horizontalCenter: parent.horizontalCenter

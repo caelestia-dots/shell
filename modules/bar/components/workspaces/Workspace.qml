@@ -221,7 +221,7 @@ Item {
                     }
                 }
 
-                delegate: MaterialIcon {
+                delegate: WindowIcon {
                     id: win
 
                     required property var modelData
