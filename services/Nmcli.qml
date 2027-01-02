@@ -552,7 +552,7 @@ Singleton {
                 const type = parts[1];
                 connections.push(name);
 
-                if (type === root.connectionTypeWireless) {
+                if (type === root.connectionTypeWireless && name !== Hotspot.connectionName) {
                     wifiConnections.push(name);
                 }
             }
@@ -973,7 +973,8 @@ Singleton {
                 return;
             }
 
-            const allNetworks = parseNetworkOutput(result.output);
+            // Our own hotspot shows up as a network we're connected to
+            const allNetworks = parseNetworkOutput(result.output).filter(n => !(Hotspot.active && n.active && n.ssid === Hotspot.ssid));
             const networks = deduplicateNetworks(allNetworks);
             const rNetworks = root.networks;
 
