@@ -56,7 +56,7 @@ Singleton {
     readonly property string connectionListFields: "NAME,TYPE"
     readonly property string wirelessSsidField: "802-11-wireless.ssid"
     readonly property string networkListFields: "SSID,SIGNAL,SECURITY"
-    readonly property string networkDetailFields: "ACTIVE,SIGNAL,FREQ,SSID,BSSID,SECURITY"
+    readonly property string networkDetailFields: "ACTIVE,SIGNAL,FREQ,SSID,BSSID,SECURITY,DEVICE"
     readonly property string securityKeyMgmt: "802-11-wireless-security.key-mgmt"
     readonly property string securityPsk: "802-11-wireless-security.psk"
     readonly property string keyMgmtWpaPsk: "wpa-psk"
@@ -95,7 +95,8 @@ Singleton {
                 frequency: parseInt(net[2] || "0", 10) || 0,
                 ssid: (net[3]?.replace(rep2, ":") ?? "").trim(),
                 bssid: (net[4]?.replace(rep2, ":") ?? "").trim(),
-                security: (net[5] ?? "").trim()
+                security: (net[5] ?? "").trim(),
+                iface: net[6]?.replace(rep2, ":") ?? ""
             };
         }).filter(n => n.ssid && n.ssid.length > 0);
 
@@ -816,6 +817,17 @@ Singleton {
                     callback(result.success ? result.output : "");
             });
         }
+    }
+
+    // An explicit disconnect should also stop NetworkManager from auto-activating
+    // another saved profile on this device. Switching networks is handled separately.
+    function disconnectWifiDevice(iface: string): void {
+        if (!iface || iface === "--")
+            return;
+
+        executeCommand([root.nmcliCommandDevice, "disconnect", iface], () => {
+            getNetworks(() => {});
+        });
     }
 
     function disconnectFromNetwork(): void {
@@ -1803,6 +1815,7 @@ Singleton {
         required property var lastIpcObject
         readonly property string ssid: lastIpcObject.ssid
         readonly property string bssid: lastIpcObject.bssid
+        readonly property string iface: lastIpcObject.iface
         readonly property int strength: lastIpcObject.strength
         readonly property int frequency: lastIpcObject.frequency
         readonly property bool active: lastIpcObject.active

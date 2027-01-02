@@ -163,7 +163,7 @@ PageBase {
                 implicitHeight: disconnectLayout.implicitHeight + Tokens.padding.medium * 2
 
                 onClicked: {
-                    Nmcli.disconnectFromNetwork();
+                    Nmcli.disconnectWifiDevice(Nmcli.active?.iface ?? "");
                     root.nState.closeSubPage();
                 }
 
