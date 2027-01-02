@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import Quickshell.Wayland
+import Quickshell.Services.UPower
 import Caelestia.Config
 import Caelestia.Multimedia
 import Caelestia.Scheme
@@ -190,7 +191,7 @@ WlSessionLockSurface {
 
         Visual {
             source: Wallpapers.current
-            playing: PersistentState.wallpaperPlaying
+            playing: PersistentState.wallpaperPlaying && !(Config.background.wallpaperPauseOnBattery && (UPower.onBattery || UPower.displayDevice.state === UPowerDeviceState.Discharging))
         }
     }
 
