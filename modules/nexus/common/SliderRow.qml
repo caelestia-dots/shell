@@ -60,17 +60,30 @@ ConnectedRect {
                 }
             }
 
-            CustomMouseArea {
-                function onWheel(event: WheelEvent): void {
-                    const step = GlobalConfig.services.audioIncrement;
-                    if (event.angleDelta.y > 0)
-                        root.moved(Math.min(1, root.value + step));
-                    else if (event.angleDelta.y < 0)
-                        root.moved(Math.max(0, root.value - step));
-                }
-
+            Item {
                 Layout.fillWidth: true
                 implicitHeight: Tokens.padding.medium * 2
+
+                WheelHandler {
+                    property int scrollAccumulatedY: 0
+
+                    acceptedModifiers: Qt.ShiftModifier
+                    target: null
+
+                    onWheel: event => {
+                        if (Math.sign(event.angleDelta.y) !== Math.sign(scrollAccumulatedY))
+                            scrollAccumulatedY = 0;
+                        scrollAccumulatedY += event.angleDelta.y;
+                        if (Math.abs(scrollAccumulatedY) >= 120) {
+                            const step = GlobalConfig.services.audioIncrement;
+                            if (scrollAccumulatedY > 0)
+                                root.moved(Math.min(1, root.value + step));
+                            else
+                                root.moved(Math.max(0, root.value - step));
+                            scrollAccumulatedY = 0;
+                        }
+                    }
+                }
 
                 StyledSlider {
                     anchors.left: parent.left
