@@ -15,6 +15,8 @@ Variants {
         Exclusions {
             screen: scope.modelData
             bar: content.bar
+            topExtra: content.screenState.missionControl ? content.panels.missionControl.implicitHeight : 0
+            edgePad: content.screenState.missionControl ? MissionControlState.edgePad : 0
         }
 
         ContentWindow {

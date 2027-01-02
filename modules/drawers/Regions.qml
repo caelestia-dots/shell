@@ -28,6 +28,12 @@ Region {
     }
 
     R {
+        panel: root.panels.missionControl
+        y: 0
+        height: panel.visible ? panel.height * (1 - root.panels.missionControl.offsetScale) + root.borderThickness : 0
+    }
+
+    R {
         panel: root.panels.launcher
         y: root.win.height - height
         height: panel.height * (1 - root.panels.launcher.offsetScale) + root.borderThickness
@@ -58,7 +64,7 @@ Region {
     R {
         panel: root.panels.notifications
         y: 0
-        height: panel.height + root.borderThickness
+        height: Math.max(0, panel.y) + panel.height + root.borderThickness
     }
 
     R {
