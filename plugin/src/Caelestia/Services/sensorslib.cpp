@@ -1,5 +1,6 @@
 #include "sensorslib.hpp"
 
+#include <qlist.h>
 #include <qloggingcategory.h>
 
 #include <sensors/sensors.h>
@@ -155,6 +156,42 @@ std::optional<double> cpuPackageTemp() {
         });
 
     return primary.has_value() ? primary : fallback;
+}
+
+QMap<int, double> cpuPackageTemps() {
+    ensureInit();
+    if (!g_initOk.load(std::memory_order_acquire))
+        return {};
+
+    QMap<int, double> result;
+    QList<double> unlabelled;
+    std::optional<double> fallback;
+
+    forEachTempFeature(
+        SENSORS_BUS_TYPE_ANY, [&](const sensors_chip_name* chip, const sensors_feature* feat, const QByteArray& label) {
+            if (labelStartsWith(label, "Package id ")) {
+                bool ok = false;
+                const int id = label.mid(11).toInt(&ok);
+                if (!ok)
+                    return;
+                if (const auto v = readTempInput(chip, feat))
+                    result[id] = *v;
+            } else if (labelEquals(label, "Tdie")) {
+                if (const auto v = readTempInput(chip, feat))
+                    unlabelled.append(*v);
+            } else if (labelEquals(label, "Tctl")) {
+                if (const auto v = readTempInput(chip, feat))
+                    fallback = v;
+            }
+        });
+
+    if (result.isEmpty() && !unlabelled.isEmpty()) {
+        for (qsizetype i = 0; i < unlabelled.size(); ++i)
+            result[static_cast<int>(i)] = unlabelled.at(i);
+    } else if (result.isEmpty() && fallback.has_value()) {
+        result[0] = *fallback;
+    }
+    return result;
 }
 
 std::optional<double> gpuPciAverageTemp() {

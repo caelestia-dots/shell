@@ -3,7 +3,16 @@
 #include <qdir.h>
 #include <qdiriterator.h>
 #include <qfile.h>
+#include <qhash.h>
+#include <qjsonarray.h>
+#include <qjsondocument.h>
+#include <qjsonobject.h>
 #include <qregularexpression.h>
+#include <qstandardpaths.h>
+
+#include <array>
+#include <cmath>
+#include <utility>
 
 #include "config/rootnodes.hpp"
 #include "config/serviceconfig.hpp"
@@ -22,13 +31,12 @@ QStringList gpuBusyFiles() {
     QDirIterator it(u"/sys/class/drm"_s, QDir::Dirs | QDir::NoDotAndDotDot);
     while (it.hasNext()) {
         const QString path = it.next();
-        if (!k_cardRe.match(it.fileName()).hasMatch()) {
+        if (!k_cardRe.match(it.fileName()).hasMatch())
             continue;
-        }
+
         const QString busy = path + u"/device/gpu_busy_percent"_s;
-        if (QFile::exists(busy)) {
+        if (QFile::exists(busy))
             files << busy;
-        }
     }
     return files;
 }
@@ -49,23 +57,19 @@ QString parseNvidiaName(const QByteArray& out) {
 QString parseGlxinfoName(const QByteArray& out) {
     const QStringList lines = QString::fromUtf8(out).split(u'\n');
     for (const QString& line : lines) {
-        const qsizetype idx = line.indexOf(u"Device:");
-        if (idx < 0) {
+        const qsizetype idx = line.indexOf(u"Device:"_s);
+        if (idx < 0)
             continue;
-        }
 
         QString rest = line.mid(idx + 7);
         const qsizetype paren = rest.indexOf(u'(');
-        if (paren >= 0) {
+        if (paren >= 0)
             rest = rest.left(paren);
-        }
 
         const QString cleaned = cleanName(rest);
-        if (!cleaned.isEmpty()) {
+        if (!cleaned.isEmpty())
             return cleaned;
-        }
     }
-
     return {};
 }
 
@@ -80,25 +84,20 @@ QString parseLspciName(const QByteArray& out) {
             break;
         }
     }
-
-    if (match.isEmpty()) {
+    if (match.isEmpty())
         return {};
-    }
 
     static const QRegularExpression k_bracketRe(u"\\[([^\\]]+)\\][^\\[]*$"_s);
     const auto bracket = k_bracketRe.match(match);
-    if (bracket.hasMatch()) {
+    if (bracket.hasMatch())
         return cleanName(bracket.captured(1));
-    }
 
     // Split on a colon followed by whitespace so the PCI slot ("00:02.0") is not
     // mistaken for the class/name separator ("controller: Device").
     static const QRegularExpression k_colonRe(u":\\s+(.+)"_s);
     const auto colon = k_colonRe.match(match);
-    if (colon.hasMatch()) {
+    if (colon.hasMatch())
         return cleanName(colon.captured(1));
-    }
-
     return {};
 }
 
@@ -139,17 +138,83 @@ constexpr int k_firstGenericSource = 1;
 
 } // namespace
 
+GpuDevice::GpuDevice(QObject* parent)
+    : QObject(parent) {}
+
+GpuType GpuDevice::type() const {
+    return m_type;
+}
+
+QString GpuDevice::name() const {
+    return m_name;
+}
+
+bool GpuDevice::detecting() const {
+    return m_detecting;
+}
+
+qreal GpuDevice::percentage() const {
+    return m_percentage;
+}
+
+qreal GpuDevice::temperature() const {
+    return m_temperature;
+}
+
+QString GpuDevice::key() const {
+    return m_key;
+}
+
+void GpuDevice::setType(GpuType value) {
+    if (value == m_type)
+        return;
+    m_type = value;
+    emit typeChanged();
+}
+
+void GpuDevice::setName(QString value) {
+    if (value == m_name)
+        return;
+    m_name = std::move(value);
+    emit nameChanged();
+}
+
+void GpuDevice::setDetecting(bool value) {
+    if (value == m_detecting)
+        return;
+    m_detecting = value;
+    emit detectingChanged();
+}
+
+void GpuDevice::setPercentage(qreal value) {
+    if (std::abs(value - m_percentage) <= 0.0001)
+        return;
+    m_percentage = value;
+    emit percentageChanged();
+}
+
+void GpuDevice::setTemperature(qreal value) {
+    if (std::abs(value - m_temperature) <= 0.05)
+        return;
+    m_temperature = value;
+    emit temperatureChanged();
+}
+
+void GpuDevice::setKey(QString value) {
+    m_key = std::move(value);
+}
+
 Gpu::Gpu(QObject* parent)
     : TickingService(parent) {
     m_busyFiles = gpuBusyFiles();
+    m_nvtopAvailable = !QStandardPaths::findExecutable(u"nvtop"_s).isEmpty();
 
     const auto* svc = caelestia::shell::config::ConfigSingleton::instance()->services();
     m_userType = svc->gpuType();
     QObject::connect(svc, &caelestia::shell::config::ServiceConfig::gpuTypeChanged, this, [this, svc] {
         const GpuType value = svc->gpuType();
-        if (value == m_userType) {
+        if (value == m_userType)
             return;
-        }
         m_userType = value;
         resolveGpu();
     });
@@ -177,34 +242,46 @@ qreal Gpu::temperature() const {
     return m_temperature;
 }
 
+QVariantList Gpu::devices() const {
+    QVariantList list;
+    list.reserve(m_devices.size());
+    for (auto* device : std::as_const(m_devices))
+        list.append(QVariant::fromValue(static_cast<QObject*>(device)));
+    return list;
+}
+
 void Gpu::setType(GpuType value) {
-    if (value == m_type) {
+    if (value == m_type)
         return;
-    }
     m_type = value;
-    if (m_type == GpuType::None) {
+    if (m_type == GpuType::None)
         resetUsage();
-    }
     emit typeChanged();
+    syncLegacyDevice();
 }
 
 void Gpu::setName(QString value) {
-    if (value == m_name) {
+    if (value == m_name)
         return;
-    }
     m_name = std::move(value);
     emit nameChanged();
+    syncLegacyDevice();
 }
 
 void Gpu::setDetecting(bool value) {
-    if (value == m_detecting) {
+    if (value == m_detecting)
         return;
-    }
     m_detecting = value;
     emit detectingChanged();
+    syncLegacyDevice();
 }
 
 void Gpu::tick() {
+    if (m_nvtopAvailable) {
+        startNvtopUsage(m_generation);
+        return;
+    }
+
     if (m_type == GpuType::Generic) {
         readGenericUsage();
         readGpuTemperature();
@@ -213,25 +290,41 @@ void Gpu::tick() {
     } else {
         resetUsage();
     }
+    syncLegacyDevice();
 }
 
 void Gpu::resolveGpu() {
     // Supersede any chain still in flight so its callbacks cannot write stale state
     const int generation = ++m_generation;
 
-    if (m_userType != GpuType::Auto) {
-        setType(m_userType);
-    }
-
     if (m_userType == GpuType::None) {
+        clearDevices();
+        setType(GpuType::None);
         setName({});
         setDetecting(false);
+        resetUsage();
         return;
     }
+
+    if (m_nvtopAvailable) {
+        resolveNvtop();
+        return;
+    }
+
+    clearDevices();
+
+    if (m_userType != GpuType::Auto)
+        setType(m_userType);
 
     setName({});
     setDetecting(true);
     tryNameSource(m_userType == GpuType::Generic ? k_firstGenericSource : k_nvidiaSource, generation);
+}
+
+void Gpu::resolveNvtop() {
+    clearDevices();
+    setDetecting(true);
+    startNvtopUsage(m_generation);
 }
 
 int Gpu::probeEnd() const {
@@ -246,9 +339,8 @@ void Gpu::tryNameSource(int index, int generation) {
 }
 
 void Gpu::finishNameSource(int index, int generation, QString name) {
-    if (generation != m_generation) {
+    if (generation != m_generation)
         return; // superseded by a newer resolution
-    }
 
     // Under Auto the NVIDIA name probe doubles as the type probe: a non-empty result
     // means an NVIDIA GPU is present and queryable.
@@ -273,9 +365,9 @@ void Gpu::finishNameSource(int index, int generation, QString name) {
 
     // Fall through to the next applicable source
     const int next = index + 1;
-    if (next < probeEnd()) {
+    if (next < probeEnd())
         tryNameSource(next, generation);
-    } else {
+    else {
         setName({});
         setDetecting(false);
     }
@@ -298,12 +390,165 @@ void Gpu::runProcess(const QString& program, const QStringList& args, std::funct
         finish(ok ? proc->readAllStandardOutput() : QByteArray());
     });
     QObject::connect(proc, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError err) {
-        if (err == QProcess::FailedToStart) {
+        if (err == QProcess::FailedToStart)
             finish(QByteArray());
-        }
     });
 
     proc->start(program, args);
+}
+
+void Gpu::startNvtopUsage(int generation) {
+    if (m_nvtopQuerying || m_userType == GpuType::None)
+        return;
+
+    m_nvtopQuerying = true;
+    runProcess(u"nvtop"_s, { u"--snapshot"_s, u"--no-processes"_s }, [this, generation](const QByteArray& out) {
+        m_nvtopQuerying = false;
+        if (generation != m_generation) {
+            startNvtopUsage(m_generation);
+            return;
+        }
+        if (out.isEmpty()) {
+            m_nvtopAvailable = false;
+            resolveGpu();
+            return;
+        }
+        applyNvtopSnapshot(out);
+    });
+}
+
+void Gpu::applyNvtopSnapshot(const QByteArray& out) {
+    QJsonParseError error;
+    const QJsonDocument doc = QJsonDocument::fromJson(out, &error);
+    if (error.error != QJsonParseError::NoError || !doc.isObject()) {
+        m_nvtopAvailable = false;
+        resolveGpu();
+        return;
+    }
+
+    QHash<QString, GpuDevice*> oldDevices;
+    QStringList oldKeys;
+    for (const auto* device : std::as_const(m_devices)) {
+        oldDevices.insert(device->key(), const_cast<GpuDevice*>(device));
+        oldKeys << device->key();
+    }
+
+    QList<GpuDevice*> newDevices;
+    QStringList newKeys;
+    const auto devices = doc.object().value(u"devices"_s).toArray();
+    for (const auto& value : devices) {
+        if (!value.isObject())
+            continue;
+        const QJsonObject object = value.toObject();
+
+        const QString processingUnit = object.value(u"processing_unit"_s).toString();
+        if (!processingUnit.isEmpty() && processingUnit != u"GPU"_s)
+            continue;
+
+        const QString vendor = object.value(u"vendor"_s).toString();
+        if (m_userType == GpuType::Nvidia && vendor != u"NVIDIA"_s)
+            continue;
+        if (m_userType == GpuType::Generic && vendor == u"NVIDIA"_s)
+            continue;
+
+        const QString name = cleanName(object.value(u"device_name"_s).toString());
+        if (name.isEmpty())
+            continue;
+
+        QString key = object.value(u"pci"_s).toString();
+        if (key.isEmpty())
+            key = name;
+
+        auto* device = oldDevices.take(key);
+        if (!device)
+            device = new GpuDevice(this);
+        device->setKey(key);
+        device->setType(vendor == u"NVIDIA"_s ? GpuType::Nvidia : GpuType::Generic);
+        device->setName(name);
+        device->setDetecting(false);
+
+        qreal percentage = 0.0;
+        if (object.value(u"gpu_util"_s).isDouble())
+            percentage = object.value(u"gpu_util"_s).toDouble() / 100.0;
+        device->setPercentage(percentage);
+
+        qreal temperature = 0.0;
+        const QString tempKey = object.contains(u"hotspot_temp"_s) ? u"hotspot_temp"_s : u"temp"_s;
+        if (object.value(tempKey).isDouble())
+            temperature = object.value(tempKey).toDouble() / 1000.0 - 273.15;
+        device->setTemperature(temperature);
+
+        newDevices.append(device);
+        newKeys << key;
+    }
+
+    for (auto* device : std::as_const(oldDevices))
+        device->deleteLater();
+
+    const bool changed = oldKeys != newKeys;
+    m_devices = std::move(newDevices);
+    if (changed)
+        emit devicesChanged();
+    updateLegacyFromDevices();
+}
+
+void Gpu::updateLegacyFromDevices() {
+    if (m_devices.isEmpty()) {
+        setType(GpuType::None);
+        setName({});
+        setDetecting(false);
+        resetUsage();
+        return;
+    }
+
+    const auto* device = m_devices.first();
+    setType(device->type());
+    setName(device->name());
+    setDetecting(false);
+
+    const qreal percentage = device->percentage();
+    if (std::abs(percentage - m_percentage) > 0.0001) {
+        m_percentage = percentage;
+        emit percentageChanged();
+    }
+    const qreal temperature = device->temperature();
+    if (std::abs(temperature - m_temperature) > 0.05) {
+        m_temperature = temperature;
+        emit temperatureChanged();
+    }
+}
+
+void Gpu::clearDevices() {
+    if (m_devices.isEmpty())
+        return;
+    for (auto* device : std::as_const(m_devices))
+        device->deleteLater();
+    m_devices.clear();
+    emit devicesChanged();
+}
+
+void Gpu::syncLegacyDevice() {
+    if (m_nvtopAvailable)
+        return;
+
+    if (m_type == GpuType::None) {
+        clearDevices();
+        return;
+    }
+
+    GpuDevice* device = m_devices.value(0);
+    if (!device) {
+        device = new GpuDevice(this);
+        device->setKey(u"legacy"_s);
+        m_devices.append(device);
+        emit devicesChanged();
+    }
+
+    device->setType(m_type);
+    device->setName(m_name);
+    device->setDetecting(m_detecting);
+    device->setPercentage(m_percentage);
+    device->setTemperature(m_temperature);
 }
 
 void Gpu::readGenericUsage() {
@@ -311,9 +556,8 @@ void Gpu::readGenericUsage() {
     int count = 0;
     for (const QString& path : std::as_const(m_busyFiles)) {
         QFile f(path);
-        if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
             continue;
-        }
         bool ok = false;
         const qreal v = f.readAll().trimmed().toDouble(&ok);
         f.close();
@@ -330,9 +574,8 @@ void Gpu::readGenericUsage() {
 }
 
 void Gpu::startNvidiaUsage() {
-    if (m_nvidiaQuerying) {
+    if (m_nvidiaQuerying)
         return;
-    }
     m_nvidiaQuerying = true;
     const int generation = m_generation;
     runProcess(u"nvidia-smi"_s,
@@ -341,14 +584,12 @@ void Gpu::startNvidiaUsage() {
             m_nvidiaQuerying = false;
 
             // The type moved out from under the sample, so it no longer describes the GPU
-            if (generation != m_generation) {
+            if (generation != m_generation)
                 return;
-            }
 
             const QList<QByteArray> parts = out.trimmed().split(',');
-            if (parts.size() < 2) {
+            if (parts.size() < 2)
                 return;
-            }
             bool ok1 = false;
             bool ok2 = false;
             const qreal usage = parts.at(0).trimmed().toDouble(&ok1) / 100.0;
@@ -361,6 +602,7 @@ void Gpu::startNvidiaUsage() {
                 m_temperature = temp;
                 emit temperatureChanged();
             }
+            syncLegacyDevice();
         });
 }
 
