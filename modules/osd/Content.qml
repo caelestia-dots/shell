@@ -89,9 +89,9 @@ Item {
                     if (!monitor)
                         return;
                     if (event.angleDelta.y > 0)
-                        monitor.setBrightness(monitor.brightness + GlobalConfig.services.brightnessIncrement);
+                        monitor.stepBrightness(GlobalConfig.services.brightnessIncrement);
                     else if (event.angleDelta.y < 0)
-                        monitor.setBrightness(monitor.brightness - GlobalConfig.services.brightnessIncrement);
+                        monitor.stepBrightness(-GlobalConfig.services.brightnessIncrement);
                 }
 
                 implicitWidth: Tokens.sizes.osd.sliderWidth
@@ -102,7 +102,12 @@ Item {
 
                     icon: `brightness_${(Math.round(value * 6) + 1)}`
                     value: root.brightness
-                    onMoved: root.monitor?.setBrightness(value)
+                    // Dragging stops at the minimum step, it never turns the screen off
+                    onMoved: {
+                        const monitor = root.monitor;
+                        if (monitor)
+                            monitor.setBrightness(Math.max(monitor.minBrightness, value));
+                    }
                 }
             }
         }
