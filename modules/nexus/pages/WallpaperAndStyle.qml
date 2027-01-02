@@ -9,6 +9,7 @@ import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.components.widgets
+import qs.utils
 import qs.modules.nexus.common
 
 PageBase {
@@ -126,6 +127,18 @@ PageBase {
             subtext: Tr.tr("Base %1, layers %2").arg(Tokens.transparency.base).arg(Tokens.transparency.layers)
             checked: Tokens.transparency.enabled
             onToggled: GlobalConfig.appearance.transparency.enabled = checked
+        }
+
+        SliderRow {
+            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
+
+            enabled: Tokens.transparency.enabled
+            icon: "opacity"
+            label: Tr.tr("Panel opacity")
+            valueLabel: Strings.percentOne(value)
+            value: Tokens.transparency.base
+            // Floor of 0.2 so panels can't disappear, two decimals to keep the config tidy
+            onMoved: v => GlobalConfig.appearance.transparency.base = Math.round(Math.max(0.2, v) * 100) / 100
         }
 
         ToggleRow {
