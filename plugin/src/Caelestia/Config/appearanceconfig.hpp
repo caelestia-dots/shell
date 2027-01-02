@@ -2,6 +2,7 @@
 
 #include <qfont.h>
 #include <qstring.h>
+#include <qurl.h>
 #include <qvariantmap.h>
 
 #include "settings/objectnode.hpp"
@@ -271,10 +272,30 @@ class AppearanceTransparency : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, blurEnabled, true)
 };
 
+class AppearanceEffect : public settings::ObjectNode {
+    CONFIG_NODE(AppearanceEffect, settings::ObjectNode)
+
+    CONFIG_PROPERTY(QString, shader, {})
+    CONFIG_PROPERTY(QList<qreal>, parameters, {})
+
+    Q_PROPERTY(QUrl shaderUrl READ shaderUrl NOTIFY shaderChanged)
+
+public:
+    [[nodiscard]] QUrl shaderUrl() const;
+};
+
+class AppearanceEffects : public settings::ObjectNode {
+    CONFIG_NODE(AppearanceEffects, settings::ObjectNode)
+
+    CONFIG_SUBOBJECT(AppearanceEffect, panels)
+    CONFIG_SUBOBJECT(AppearanceEffect, background)
+};
+
 class AppearanceConfig : public settings::ObjectNode {
     CONFIG_NODE(AppearanceConfig, settings::ObjectNode)
 
     CONFIG_PROPERTY(qreal, deformScale, 1)
+    CONFIG_SUBOBJECT(AppearanceEffects, effects)
     CONFIG_SUBOBJECT(AppearanceRounding, rounding)
     CONFIG_SUBOBJECT(AppearanceSpacing, spacing)
     CONFIG_SUBOBJECT(AppearancePadding, padding)

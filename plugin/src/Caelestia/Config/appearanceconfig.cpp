@@ -192,4 +192,22 @@ int AnimDurations::expressiveSlowEffects() const {
     return m_tokens ? static_cast<int>(m_tokens->expressiveSlowEffects() * m_scale) : 0;
 }
 
+// AppearanceEffect
+
+QUrl AppearanceEffect::shaderUrl() const {
+    if (!m_shader.endsWith(u".qsb"))
+        return {};
+
+    if (m_shader.startsWith(u"file:///"))
+        return { m_shader };
+
+    if (m_shader.startsWith(u'/'))
+        return QUrl::fromLocalFile(m_shader);
+
+    if (m_shader.contains(u'/') || m_shader.contains(u':'))
+        return {};
+
+    return QUrl::fromLocalFile(configDir() + u"/shaders/"_s + m_shader);
+}
+
 } // namespace caelestia::shell::config

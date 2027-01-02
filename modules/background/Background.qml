@@ -7,6 +7,7 @@ import Caelestia.Config
 import Caelestia.Services
 import qs.components
 import qs.components.containers
+import qs.components.effects
 import qs.components.widgets
 import qs.services
 
@@ -43,6 +44,15 @@ Variants {
 
             Loader {
                 id: wallpaper
+
+                readonly property CustomEffect backgroundEffect: CustomEffect {
+                    shader: wallpaper.Config.appearance.effects.background.shaderUrl
+                    parameters: wallpaper.Config.appearance.effects.background.parameters
+                }
+
+                layer.enabled: active && backgroundEffect.enabled
+                layer.smooth: true
+                layer.effect: backgroundEffect.effect
 
                 asynchronous: true
 

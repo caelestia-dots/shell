@@ -154,6 +154,15 @@ StyledWindow {
         PanelBlobs {
             id: blobs
 
+            readonly property CustomEffect panelEffect: CustomEffect {
+                shader: blobs.Config.appearance.effects.panels.shaderUrl
+                parameters: blobs.Config.appearance.effects.panels.parameters
+            }
+
+            layer.enabled: panelEffect.enabled
+            layer.smooth: true
+            layer.effect: panelEffect.effect
+
             anchors.fill: parent
             panels: panels
             bar: bar

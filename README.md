@@ -270,6 +270,16 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
     "enabled": true,
     "appearance": {
         "deformScale": 1,
+        "effects": {
+            "panels": {
+                "shader": "",
+                "parameters": []
+            },
+            "background": {
+                "shader": "",
+                "parameters": []
+            }
+        },
         "rounding": {
             "scale": 1
         },
@@ -965,6 +975,19 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
 ```
 
 </details>
+
+### Custom effects
+
+Place a compiled Qt fragment shader in `~/.config/caelestia/shaders/` and set
+`appearance.effects.panels.shader` to its filename, e.g. `bevel.frag.qsb`. Absolute paths and
+local `file:///` URLs also work. Use `appearance.effects.background.shader` for the wallpaper.
+An empty string disables the effect and skips its extra render pass.
+
+The panel shader runs on the merged panel background before shadows. The wallpaper shader runs
+before desktop widgets. Both receive the `source` sampler and follow the
+[Qt ShaderEffect](https://doc.qt.io/qt-6/qml-qtquick-shadereffect.html) uniform layout.
+Optional uniforms include `vec2 itemSize` in logical pixels and `vec4 parameters`.
+For example, `"parameters": [0.8, 12]` supplies `vec4(0.8, 12, 0, 0)`. Extra values are ignored.
 
 ### Advanced configuration
 
