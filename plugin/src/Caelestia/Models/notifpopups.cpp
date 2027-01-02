@@ -74,29 +74,28 @@ void NotifPopups::release(NotifData* notif) {
 
 void NotifPopups::dismiss(NotifData* notif) {
     if (m_store)
-        m_store->closePopup(notif);
+        m_store->popupSeen(notif);
 }
 
-void NotifPopups::offer(NotifData* notif) {
+bool NotifPopups::offer(NotifData* notif) {
     const auto* const cfg = config::ConfigSingleton::instance()->notifs();
     if (m_fullscreen && cfg->fullscreen() == config::NotifsFullscreen::Off)
-        return;
+        return false;
 
     auto* const timer = new QTimer(this);
     timer->setSingleShot(true);
-    QObject::connect(timer, &QTimer::timeout, this, [this, notif] {
-        close(notif);
-    });
+    QObject::connect(timer, &QTimer::timeout, this, [this, notif] { dismiss(notif); });
     m_popups.insert(notif, { .timer = timer });
 
     if (m_groups.add(notif))
         emit groupsChanged();
 
     if (!cfg->expire())
-        return;
+        return true;
 
     const auto useFullscreenTimeout = m_fullscreen && !notif->hasCustomTimeout();
     timer->start(useFullscreenTimeout ? cfg->fullscreenExpireTimeout() : notif->expireTimeout());
+    return true;
 }
 
 void NotifPopups::close(NotifData* notif) {
