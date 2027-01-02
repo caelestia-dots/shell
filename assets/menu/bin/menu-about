@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+
+# Display system information in the configured terminal.
+
+if command -v fastfetch >/dev/null; then
+  exec menu-term fastfetch
+fi
+exec menu-term uname -a

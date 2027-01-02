@@ -4,15 +4,44 @@ import Caelestia
 import Caelestia.Config
 import Caelestia.Scheme
 import Caelestia.State
+import qs.components
 import qs.components.misc
 import qs.services
 import qs.modules.nexus
+import qs.modules.launcher.services
 
 Scope {
     id: root
 
+    property int menuRequest: 0
+    property string menuResult: "cancelled"
+    property string menuRoute: ""
+    property ScreenState menuScreen: null
     property bool launcherInterrupted
     readonly property bool hasFullscreen: Hypr.hasFullscreenWindow(Hypr.focusedMonitor)
+
+    function cancelMenuRequest(): void {
+        menuTimeout.stop();
+        root.menuScreen = null;
+        root.menuRequest++;
+        root.menuResult = "cancelled";
+    }
+
+    // Opens the launcher in the given mode (i.e. "emoji"), or closes it if it's already in that mode
+    function togglePicker(mode: string): void {
+        if (hasFullscreen || !GlobalConfig.launcher.enabled)
+            return;
+
+        const screenState = ShellState.forActive();
+        if (!screenState)
+            return;
+        if (screenState.launcher && screenState.navigation.action === mode) {
+            screenState.launcher = false;
+        } else {
+            screenState.navigation.openAction(mode);
+            screenState.launcher = true;
+        }
+    }
 
     // qmllint disable unresolved-type
     CustomShortcut {
@@ -79,9 +108,130 @@ Scope {
     // qmllint disable unresolved-type
     CustomShortcut {
         // qmllint enable unresolved-type
+        name: "emoji"
+        description: "Toggle emoji picker"
+        onPressed: root.togglePicker("emoji")
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "kaomoji"
+        description: "Toggle kaomoji picker"
+        onPressed: root.togglePicker("kaomoji")
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "symbol"
+        description: "Toggle symbol picker"
+        onPressed: root.togglePicker("symbol")
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
         name: "launcherInterrupt"
         description: "Interrupt launcher keybind"
         onPressed: root.launcherInterrupted = true
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "menu"
+        description: "Toggle launcher menu"
+        onPressed: if (!root.hasFullscreen)
+            menu.toggle()
+    }
+
+    Timer {
+        id: menuTimeout
+
+        interval: 5000
+        onTriggered: {
+            root.menuScreen = null;
+            root.menuResult = "timeout";
+        }
+    }
+
+    Connections {
+        function onConditionsReady(success: bool): void {
+            if (!menuTimeout.running)
+                return;
+            menuTimeout.stop();
+            const screen = root.menuScreen;
+            root.menuScreen = null;
+            if (!success || !screen) {
+                root.menuResult = "error";
+            } else if (!GlobalConfig.launcher.enabled || !MenuService.routes[root.menuRoute] || !screen.navigation.openMenu(root.menuRoute)) {
+                root.menuResult = "disabled";
+            } else {
+                screen.launcher = true;
+                root.menuResult = "ok";
+            }
+        }
+
+        target: MenuService
+    }
+
+    InternalIpc.Handler {
+        id: menu
+
+        function open(route: string): string {
+            root.cancelMenuRequest();
+            if (!GlobalConfig.launcher.enabled)
+                return "disabled";
+            const screenState = ShellState.forActive();
+            if (!screenState)
+                return "error";
+            const path = route.replace(/\//g, ".");
+            if (!screenState.navigation.menuAvailable || (path && !MenuService.canRequestRoute(path)))
+                return "disabled";
+            if (path) {
+                root.menuScreen = screenState;
+                root.menuRoute = path;
+                root.menuResult = "pending";
+                menuTimeout.start();
+                MenuService.evalConds();
+                return menuTimeout.running ? "pending:" + root.menuRequest : root.menuResult;
+            }
+            screenState.navigation.openMenu("");
+            screenState.launcher = true;
+            return "ok";
+        }
+
+        function openResult(request: string): string {
+            return request === String(root.menuRequest) ? root.menuResult : "cancelled";
+        }
+
+        function toggle(): string {
+            const screenState = ShellState.forActive();
+            if (!screenState?.launcher)
+                return menu.open("");
+            root.cancelMenuRequest();
+            if (!GlobalConfig.launcher.enabled || !screenState.navigation.menuAvailable)
+                return "disabled";
+            screenState.launcher = false;
+            return "ok";
+        }
+
+        function refresh(): string {
+            MenuService.evalConds();
+            return "ok";
+        }
+
+        target: "menu"
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "clipboard"
+        description: "Toggle clipboard history"
+        onPressed: if (GlobalConfig.launcher.clipboard.enabled)
+            root.togglePicker("clipboard")
     }
 
     // qmllint disable unresolved-type
