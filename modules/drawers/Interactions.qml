@@ -47,6 +47,18 @@ CustomMouseArea {
         return y < Math.max(Config.border.minThickness, Config.border.thickness + panelHeight) && withinPanelWidth(panel, x, y);
     }
 
+    // Compact notch width while collapsed, full panel width otherwise
+    function inDashboardHover(x: real, y: real): bool {
+        const panel = panels.dashboard;
+        if (!inTopPanel(panel, x, y))
+            return false;
+        const twoStageActive = Config.dashboard.twoStage && Config.dashboard.enabled && Config.dashboard.showOnHover;
+        if (!twoStageActive || (screenState.dashboard && !screenState.dashboardCompact) || screenState.dashboardCompactWidth <= 0)
+            return true;
+        const centre = bar.implicitWidth + panel.x + panel.width / 2;
+        return Math.abs(x - centre) <= screenState.dashboardCompactWidth / 2 + Config.border.rounding;
+    }
+
     function inBottomPanel(panel: Item, x: real, y: real, isCorner = false): bool {
         const panelHeight = panel.height * (1 - (panel.offsetScale ?? 0)); // qmllint disable missing-property
         return y > height - Math.max(Config.border.minThickness, Config.border.thickness + panelHeight) - (isCorner ? Config.border.rounding : 0) && withinPanelWidth(panel, x, y);
@@ -65,6 +77,12 @@ CustomMouseArea {
     hoverEnabled: true
 
     onPressed: event => dragStart = Qt.point(event.x, event.y)
+    onClicked: event => {
+        if (!fullscreen && root.screenState.dashboard && !root.panels.dashboard.expanded && root.inTopPanel(root.panels.dashboard, event.x, event.y)) {
+            root.screenState.dashboardTab = root.panels.dashboard.previewTabAt(event.x - root.bar.implicitWidth - root.panels.dashboard.x);
+            root.screenState.dashboardCompact = false;
+        }
+    }
     onContainsMouseChanged: {
         if (!containsMouse) {
             // Only hide if not activated by shortcut
@@ -214,11 +232,18 @@ CustomMouseArea {
         }
 
         // Show dashboard on hover
-        const showDashboard = Config.dashboard.showOnHover && inTopPanel(panels.dashboard, x, y);
+        const showDashboard = Config.dashboard.showOnHover && inDashboardHover(x, y);
 
         // Always update visibility based on hover if not in shortcut mode
         if (!dashboardShortcutActive) {
-            screenState.dashboard = showDashboard;
+            if (showDashboard) {
+                if (!screenState.dashboard) {
+                    screenState.dashboardCompact = true;
+                    screenState.dashboard = true;
+                }
+            } else {
+                screenState.dashboard = false;
+            }
         } else if (showDashboard) {
             // If hovering over dashboard area while in shortcut mode, transition to hover control
             dashboardShortcutActive = false;
@@ -226,10 +251,12 @@ CustomMouseArea {
 
         // Show/hide dashboard on drag (for touchscreen devices)
         if (pressed && inTopPanel(panels.dashboard, dragStart.x, dragStart.y) && withinPanelWidth(panels.dashboard, x, y)) {
-            if (dragY > Config.dashboard.dragThreshold)
+            if (dragY > Config.dashboard.dragThreshold) {
+                screenState.dashboardCompact = false;
                 screenState.dashboard = true;
-            else if (dragY < -Config.dashboard.dragThreshold)
+            } else if (dragY < -Config.dashboard.dragThreshold) {
                 screenState.dashboard = false;
+            }
         }
 
         // Show utilities on hover
@@ -263,7 +290,7 @@ CustomMouseArea {
                 root.sidebarShortcutActive = false;
 
                 // Also hide dashboard and OSD if they're not being hovered
-                const inDashboardArea = root.inTopPanel(root.panels.dashboard, root.mouseX, root.mouseY);
+                const inDashboardArea = root.inDashboardHover(root.mouseX, root.mouseY);
                 const inOsdArea = root.inRightPanel(root.panels.osdWrapper, root.mouseX, root.mouseY);
 
                 if (!inDashboardArea) {
@@ -278,11 +305,9 @@ CustomMouseArea {
 
         function onDashboardChanged() {
             if (root.screenState.dashboard) {
-                // Dashboard became visible, immediately check if this should be shortcut mode
-                const inDashboardArea = root.inTopPanel(root.panels.dashboard, root.mouseX, root.mouseY);
-                if (!inDashboardArea) {
-                    root.dashboardShortcutActive = true;
-                }
+                // Shortcuts open the dashboard expanded while no pointer button is held;
+                // hover previews and drag-to-open are handled by the interaction logic below.
+                root.dashboardShortcutActive = !root.screenState.dashboardCompact && !root.pressed;
             } else {
                 // Dashboard hidden, clear shortcut flag
                 root.dashboardShortcutActive = false;

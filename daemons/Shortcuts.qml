@@ -126,7 +126,7 @@ Scope {
 
         function list(): string {
             const screenState = ShellState.forActive();
-            return Object.keys(screenState).filter(k => typeof screenState[k] === "boolean").join("\n");
+            return Object.keys(screenState).filter(k => typeof screenState[k] === "boolean" && k !== "dashboardCompact").join("\n");
         }
 
         function isOpen(drawer: string): string {
