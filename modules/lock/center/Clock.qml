@@ -11,6 +11,17 @@ Item {
     id: root
 
     required property real centerScale
+    property real maxWidth: 600
+
+    readonly property real hourScale: 7 * root.centerScale
+    readonly property real minuteScale: (Units.twelveHourClock ? 3.8 : 7) * root.centerScale
+    readonly property real fitScale: {
+        const textNeeded = hourFitMetrics.advanceWidth + minuteFitMetrics.advanceWidth;
+        // Leave room for the hour/minute gap and hinting/rounding differences
+        // so the rendered text stays inside the column.
+        const available = Math.max(0, root.maxWidth - 4 - Tokens.spacing.small);
+        return textNeeded > 0 ? Math.min(1, available / textNeeded) : 1;
+    }
 
     function calcTopOff(metrics: TextMetrics): real {
         return metrics.tightBoundingRect.y - metrics.boundingRect.y;
@@ -19,13 +30,27 @@ Item {
     implicitWidth: hours.implicitWidth + minutes.implicitWidth + Tokens.spacing.small
     implicitHeight: hourMetrics.tightBoundingRect.height
 
+    TextMetrics {
+        id: hourFitMetrics
+
+        text: Time.hourStr
+        font: Tokens.font.headline.builders.large.scale(root.hourScale).width(30).build()
+    }
+
+    TextMetrics {
+        id: minuteFitMetrics
+
+        text: Time.minuteStr
+        font: Tokens.font.headline.builders.large.scale(root.minuteScale).width(30).build()
+    }
+
     StyledText {
         id: hours
 
         y: -root.calcTopOff(hourMetrics)
         text: Time.hourStr
         color: Colours.palette.primary
-        font: Tokens.font.headline.builders.large.scale(7 * root.centerScale).width(30).build()
+        font: Tokens.font.headline.builders.large.scale(root.hourScale * root.fitScale).width(30).build()
 
         TextMetrics {
             id: hourMetrics
@@ -43,7 +68,7 @@ Item {
 
         text: Time.minuteStr
         color: Colours.palette.secondary
-        font: Tokens.font.headline.builders.large.scale((Units.twelveHourClock ? 3.8 : 7) * root.centerScale).width(30).build()
+        font: Tokens.font.headline.builders.large.scale(root.minuteScale * root.fitScale).width(30).build()
 
         TextMetrics {
             id: minuteMetrics
@@ -81,7 +106,7 @@ Item {
 
                 text: Time.amPmStr
                 color: Colours.palette.onSurface
-                font: Tokens.font.headline.builders.small.scale(2 * root.centerScale).width(30).build()
+                font: Tokens.font.headline.builders.small.scale(2 * root.centerScale * root.fitScale).width(30).build()
 
                 TextMetrics {
                     id: amPmMetrics
