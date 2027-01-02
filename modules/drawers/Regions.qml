@@ -28,6 +28,13 @@ Region {
     }
 
     R {
+        panel: root.panels.todo
+        y: 0
+        width: panel.visible ? panel.width : 0
+        height: Math.max(0, panel.height * (1 - panel.offsetScale)) + root.borderThickness
+    }
+
+    R {
         panel: root.panels.launcher
         y: root.win.height - height
         height: panel.height * (1 - root.panels.launcher.offsetScale) + root.borderThickness

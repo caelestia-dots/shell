@@ -57,13 +57,14 @@ StyledWindow {
         screenState.launcher = false;
         screenState.session = false;
         screenState.dashboard = false;
+        panels.todo.hideBoard();
         panels.popouts.close();
     }
 
     name: "drawers"
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
-    WlrLayershell.keyboardFocus: screenState.launcher || screenState.session ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: screenState.launcher || screenState.session || panels.todo.presented ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: hasFullscreen ? emptyRegion : regions
 
@@ -108,6 +109,8 @@ StyledWindow {
         id: focusGrab
 
         active: {
+            if (panels.todo.presented)
+                return true;
             const s = root.screenState;
             const conf = root.contentItem.Config;
             if ((s.launcher && conf.launcher.enabled) || (s.session && conf.session.enabled) || (s.sidebar && conf.sidebar.enabled))
@@ -124,6 +127,7 @@ StyledWindow {
             root.screenState.session = false;
             root.screenState.sidebar = false;
             root.screenState.dashboard = false;
+            panels.todo.hideBoard();
             panels.popouts.hasCurrent = false;
             bar.closeTray();
         }
@@ -191,6 +195,9 @@ StyledWindow {
 
             dashboard.transform: Matrix4x4 {
                 matrix: blobs.dashboard.deformMatrix
+            }
+            todo.transform: Matrix4x4 {
+                matrix: blobs.todo.deformMatrix
             }
             launcher.transform: Matrix4x4 {
                 matrix: blobs.launcher.deformMatrix
