@@ -8,12 +8,15 @@ import Caelestia.Config
 import Caelestia.I18n
 import qs.components
 import qs.components.filedialog
+import qs.modules.sidebar as Sidebar
 
 Item {
     id: root
 
     required property ScreenState screenState
     required property FileDialog facePicker
+    required property Sidebar.Wrapper sidebar
+    required property real maxWidth
 
     readonly property var dashboardTabs: {
         const allTabs = [
@@ -60,7 +63,7 @@ Item {
         anchors.topMargin: CUtils.clamp(anchors.margins - Config.border.thickness, 0, anchors.margins)
         anchors.margins: Tokens.padding.large
 
-        nonAnimWidth: root.nonAnimWidth - anchors.margins * 2
+        nonAnimWidth: (root.sidebar.shouldBeActive ? Math.min(root.nonAnimWidth, root.maxWidth) : root.nonAnimWidth) - anchors.margins * 2
         screenState: root.screenState
         tabs: root.dashboardTabs
     }
@@ -141,8 +144,11 @@ Item {
 
                         required property int index
                         required property var modelData
+                        readonly property real overflow: Math.max(0, implicitWidth + viewWrapper.anchors.margins * 2 - root.maxWidth) * (1 - root.sidebar.offsetScale)
 
                         Layout.alignment: Qt.AlignTop
+                        Layout.preferredWidth: implicitWidth - overflow
+                        Layout.rightMargin: overflow // Keep the other tabs in place
 
                         sourceComponent: modelData.component
 

@@ -9,11 +9,14 @@ import Caelestia.Models
 import qs.components
 import qs.components.filedialog
 import qs.utils
+import qs.modules.sidebar as Sidebar
 
 Item {
     id: root
 
     required property ScreenState screenState
+    required property Sidebar.Wrapper sidebar
+    required property real maxWidth // Max width when the sidebar is open
     readonly property FileDialog facePicker: FileDialog {
         title: Tr.tr("Select a profile picture")
         filters: FileSystemModel.Images | FileSystemModel.Videos
@@ -28,13 +31,14 @@ Item {
     }
 
     readonly property real nonAnimHeight: (content.item as Content)?.nonAnimHeight ?? 0
+    readonly property real naturalWidth: content.implicitWidth || 854 // Hard coded fallback for first open
     readonly property bool shouldBeActive: screenState.dashboard && Config.dashboard.enabled
     property real offsetScale: shouldBeActive ? 0 : 1
 
     visible: offsetScale < 1
     anchors.topMargin: (-implicitHeight - 5) * offsetScale
     implicitHeight: content.implicitHeight
-    implicitWidth: content.implicitWidth || 854 // Hard coded fallback for first open
+    implicitWidth: naturalWidth - Math.max(0, naturalWidth - maxWidth) * (1 - sidebar.offsetScale)
     opacity: 1 - offsetScale
 
     Behavior on offsetScale {
@@ -44,7 +48,8 @@ Item {
     Loader {
         id: content
 
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.left: parent.left
+        anchors.right: parent.right
         anchors.bottom: parent.bottom
 
         active: root.shouldBeActive || root.visible
@@ -52,6 +57,8 @@ Item {
         sourceComponent: Content {
             screenState: root.screenState
             facePicker: root.facePicker
+            sidebar: root.sidebar
+            maxWidth: root.maxWidth
         }
     }
 }
